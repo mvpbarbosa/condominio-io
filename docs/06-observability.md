@@ -19,6 +19,21 @@ Obrigatória desde o MVP. Três pilares via OpenTelemetry: Logs, Metrics, Traces
 sensível desnecessário. `requestId` obrigatório em toda requisição e propagado para
 operações internas (jobs, eventos).
 
+### Implementação atual ([ADR-0005](adr/0005-plataforma-http.md))
+
+- `nestjs-pino` em `apps/api/src/core/logging`: JSON em todos os ambientes, `pino-pretty` apenas
+  em `development`. Nível por `LOG_LEVEL`.
+- `requestId` vem do header `x-request-id` (se válido) ou é gerado como UUID; é devolvido na
+  resposta e incluído em todas as linhas de log da requisição, inclusive as geradas por
+  `Logger` do NestJS dentro do fluxo.
+- Log de acesso por requisição com `req.method`, `req.url` (sem query string e com o token de
+  convite mascarado), `res.statusCode` e `responseTime`. Headers e corpo não são logados.
+  Probes em `/health/*` não geram log de acesso.
+- Redação automática de `password`, `passwordHash`, `token`, `refreshToken` e `cpf` (raiz e um
+  nível de profundidade) em logs manuais.
+- Erros 5xx são logados pelo filtro global com o erro completo e o `requestId`; o cliente
+  recebe apenas a mensagem genérica.
+
 ## Métricas
 
 Técnicas: latência/erros HTTP, latência/erros de DB, latência Redis, tamanho e falhas de fila.
@@ -45,8 +60,9 @@ Observabilidade nunca vira lógica de negócio (não decidir fluxo com base em m
 
 ## Health checks
 
-`GET /health/live` — processo respondendo.
-`GET /health/ready` — Postgres, Redis e fila acessíveis.
+`GET /health/live`: processo respondendo.
+`GET /health/ready`: Postgres e Redis acessíveis (a fila entra junto com o BullMQ). Contrato em
+docs/04.
 
 ## Error tracking
 

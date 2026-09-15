@@ -15,9 +15,52 @@ contrato de infraestrutura (probes), não de produto — ver seção Health.
 }
 ```
 
-Códigos centrais: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`,
-`TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_POLICY_VIOLATION`,
+Erros de validação incluem `details` por campo (campos aninhados usam caminho com ponto):
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Request validation failed",
+  "requestId": "req_123",
+  "details": [{ "field": "guests.0.name", "messages": ["name must be a string"] }]
+}
+```
+
+Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_POLICY_VIOLATION`,
 `INVITATION_EXPIRED`, `INVITATION_INVALID`.
+
+Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
+
+| Status     | `code`                |
+| ---------- | --------------------- |
+| 400        | `VALIDATION_ERROR`    |
+| 401        | `UNAUTHORIZED`        |
+| 403        | `FORBIDDEN`           |
+| 404        | `NOT_FOUND`           |
+| 409        | `CONFLICT`            |
+| 413        | `PAYLOAD_TOO_LARGE`   |
+| 429        | `TOO_MANY_REQUESTS`   |
+| 503        | `SERVICE_UNAVAILABLE` |
+| outros 4xx | `REQUEST_ERROR`       |
+| outros 5xx | `INTERNAL_ERROR`      |
+
+Respostas 5xx nunca trazem a mensagem original do erro. Rota inexistente responde 404
+`NOT_FOUND` com `message: "Route not found"`, sem ecoar a URL requisitada. Implementação e motivos
+em [ADR-0005](adr/0005-plataforma-http.md).
+
+## Cabeçalhos e limites
+
+- `x-request-id`: enviado pelo cliente é reaproveitado se tiver até 64 caracteres
+  `[A-Za-z0-9._-]`; caso contrário a API gera um UUID. Sempre volta na resposta e no campo
+  `requestId` dos erros.
+- Rate limiting global por IP: `RATE_LIMIT_MAX` requisições a cada `RATE_LIMIT_TTL_MS`
+  (padrão 100 por 60 s). Excedido, responde 429 `TOO_MANY_REQUESTS`. Health checks não contam.
+- CORS restrito às origens de `CORS_ORIGINS`.
+
+## OpenAPI
+
+Swagger UI em `/api/docs` e documento JSON em `/api/docs-json`. Habilitado por padrão fora de
+produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 
 ## Auth / Identity
 
@@ -116,6 +159,15 @@ Códigos centrais: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`,
 `GET /resource?page=1&limit=20&sort=field:asc`
 Resposta: `{ "data": [...], "meta": { "page": 1, "limit": 20, "total": 123 } }`
 
+O helper de paginação é implementado junto com o primeiro endpoint de listagem.
+
 ## Health
 
-`GET /health/live`, `GET /health/ready` (verifica Postgres, Redis, filas).
+Fora do prefixo `/api/v1`, com `Cache-Control: no-store` e sem rate limiting.
+
+| Rota                | Verifica                                                    | Sucesso                                                                 | Falha                                            |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| `GET /health/live`  | processo respondendo                                        | 200 `{ "status": "ok" }`                                                | nunca depende de terceiros                       |
+| `GET /health/ready` | Postgres (`SELECT 1`) e Redis (`PING`), timeout de 3 s cada | 200 `{ "status": "ok", "info": { "database": {...}, "redis": {...} } }` | 503 `SERVICE_UNAVAILABLE`, sem detalhes internos |
+
+A verificação de filas entra no readiness junto com o BullMQ.

@@ -76,13 +76,13 @@ Regras aplicadas pelos scripts em `scripts/git/`:
 
 Roda em todo PR e push para `dev`/`master`:
 
-| Job         | Etapas                                                                  |
-| ----------- | ----------------------------------------------------------------------- |
-| Convenções  | origem do PR para master, nome da branch, commitlint no intervalo do PR |
-| Quality     | `npm ci` → format check → lint → typecheck → unit → build               |
-| Integration | Postgres 17 + Redis 7 como services → testes de integração              |
-| E2E         | Playwright contra a API buildada (relatório anexado em caso de falha)   |
-| Security    | `npm audit --audit-level=high --omit=dev` + gitleaks                    |
+| Job         | Etapas                                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Convenções  | origem do PR para master, nome da branch, commitlint no intervalo do PR                                     |
+| Quality     | `npm ci` → format check → lint → typecheck → unit → build                                                   |
+| Integration | Postgres 17 + Redis 7 como services → testes de integração                                                  |
+| E2E         | Postgres 17 + Redis 7 como services → Playwright contra a API buildada (relatório anexado em caso de falha) |
+| Security    | `npm audit --audit-level=high --omit=dev` + gitleaks                                                        |
 
 ## Documentação técnica
 

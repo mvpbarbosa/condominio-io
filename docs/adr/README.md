@@ -10,6 +10,7 @@ como `Substituído por ADR-XXXX`).
 | [0002](0002-estrategia-de-testes-e-hooks.md)   | Estratégia de testes e git hooks         | Aceito |
 | [0003](0003-fluxo-git.md)                      | Fluxo Git, branches e Pull Requests      | Aceito |
 | [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7 | Aceito |
+| [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                   | Aceito |
 
 ## Template
 
