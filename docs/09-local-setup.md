@@ -37,7 +37,11 @@ npm run prisma:studio --workspace @condominio/api          # inspeção visual d
 - Constraints que o Prisma não gera (EXCLUDE de reserva, CHECK, extensões) ficam no SQL da
   migration — use a skill `condominio-prisma-migration` ao alterar o schema.
 - Testes de integração usam um banco separado (`DATABASE_URL_TEST`, padrão
-  `condominio_test`), recriado com `prisma migrate reset` a cada execução.
+  `condominio_test`). O global setup só aceita bancos cujo nome termina em `_test`, cria o banco
+  se não existir e aplica as migrations com `prisma migrate deploy` (não destrutivo); cada teste
+  começa com `TRUNCATE` das tabelas.
+- Se uma migration já aplicada for alterada durante o desenvolvimento, recrie o banco de teste
+  manualmente: `docker compose exec postgres dropdb -U condominio condominio_test`.
 
 ## Rodando a API
 
