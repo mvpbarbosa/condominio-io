@@ -17,6 +17,10 @@ primeira migration (aprovados como C2–C4 no planejamento):
   existe no Tenant A (vazamento cross-tenant de dado pessoal, RN-001/RN-021).
 - **C4** — "hash do CPF" sem chave: o espaço de CPFs (~10⁹) permite reverter SHA-256 por força
   bruta em minutos.
+- **C5** — índices únicos com coluna anulável (`units [condominium_id, block_id, identifier]`,
+  `roles [condominium_id, name]`) aceitam duplicatas quando a coluna é NULL, pois o Postgres trata
+  cada NULL como distinto: duas unidades "101" sem bloco no mesmo condomínio, ou duas roles
+  globais com o mesmo nome.
 
 Paralelamente, a linha estável do Prisma passou a ser a 7, que remove `url` do datasource,
 exige `prisma.config.ts`, driver adapter no `PrismaClient` e trata `extensions` como experimental.
@@ -34,11 +38,14 @@ exige `prisma.config.ts`, driver adapter no `PrismaClient` e trata `extensions` 
 4. **Constraints fora do Prisma** (`btree_gist`, `EXCLUDE`, `CHECK end_at > start_at`) ficam no
    SQL da migration inicial; `prisma/migrations_manual/` guarda a referência canônica e o
    changelog.
-5. **Prisma 7.10**: generator `prisma-client` com saída em `src/generated/prisma` (CommonJS,
+5. **Unicidade com NULL (C5)**: os dois índices são recriados com `NULLS NOT DISTINCT`
+   (PostgreSQL 15+) no SQL da migration, mantendo os nomes gerados pelo Prisma. Rejeitada a
+   validação apenas na aplicação, que não resiste a requisições concorrentes.
+6. **Prisma 7.10**: generator `prisma-client` com saída em `src/generated/prisma` (CommonJS,
    ignorado no git e gerado no install/build), `prisma.config.ts` com `DATABASE_URL`, e
    `PrismaClient` instanciado com `@prisma/adapter-pg`. A conexão é aberta sob demanda, para a
    API subir sem banco (liveness); a verificação de banco fica no readiness.
-6. **Overrides de segurança** do CLI do Prisma: `deepmerge-ts ^8` e `mysql2 ^3.24.4`
+7. **Overrides de segurança** do CLI do Prisma: `deepmerge-ts ^8` e `mysql2 ^3.24.4`
    (vulnerabilidades altas nas versões transitivas do `prisma@7.10.0`).
 
 ## Alternativas consideradas

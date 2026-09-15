@@ -67,6 +67,9 @@ Regras aplicadas pelos scripts em `scripts/git/`:
 2. Preencher: o que muda, por quê (RF/RN), como foi testado e o checklist da Definition of Done.
 3. Documentação técnica atualizada no mesmo PR (docs/, ADR, CLAUDE.md, OpenAPI).
 4. CI verde é obrigatório. O merge é feito após revisão.
+   **Branch protection** ativa no GitHub para `master` e `dev`: PR obrigatório, os 5 checks do CI
+   (Convenções, Quality, Integration, E2E, Security) precisam passar com a branch atualizada,
+   conversas resolvidas, sem force-push e sem deleção. Admins podem contornar apenas em emergência.
 5. Release: PR de `dev` para `master` (o CI rejeita PR para `master` vindo de outra branch).
 
 ## CI (GitHub Actions — `.github/workflows/ci.yml`)

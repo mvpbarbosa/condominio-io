@@ -64,3 +64,4 @@ erDiagram
 - Constraint de **não sobreposição de reserva** (EXCLUDE gist por `space_id` + `tstzrange(start_at, end_at, '[)')` filtrando status ativo) e `CHECK (end_at > start_at)` não são representáveis em Mermaid/Prisma — estão no SQL da migration inicial, com referência canônica em `apps/api/prisma/migrations_manual/`.
 - **Person.cpfHash**: único por tenant (`[tenant_id, cpf_hash]`), nunca global — evita vazamento de existência de CPF entre tenants (ADR-0004).
 - **Nomenclatura física**: tabelas, colunas e enums em `snake_case`; instantes em `timestamptz` (ADR-0004).
+- **Unit `[condominiumId, blockId, identifier]`** e **Role `[condominiumId, name]`**: únicos com `NULLS NOT DISTINCT` — unidade sem bloco não repete identificador no condomínio e role global não repete nome (ADR-0004, C5).
