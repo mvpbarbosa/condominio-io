@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { NodeEnv, validateEnv } from './env.validation';
+
+const REQUIRED = {
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+  REDIS_URL: 'redis://localhost:6379',
+};
+
+describe('validateEnv', () => {
+  it('aplica os valores padrão', () => {
+    const env = validateEnv({ ...REQUIRED });
+
+    expect(env).toMatchObject({
+      NODE_ENV: NodeEnv.Development,
+      PORT: 3000,
+      LOG_LEVEL: 'info',
+      CORS_ORIGINS: [],
+      RATE_LIMIT_TTL_MS: 60_000,
+      RATE_LIMIT_MAX: 100,
+      SWAGGER_ENABLED: true,
+    });
+  });
+
+  it('converte os tipos recebidos como string', () => {
+    const env = validateEnv({
+      ...REQUIRED,
+      PORT: '8080',
+      CORS_ORIGINS: 'https://app.condominio.io, https://admin.condominio.io',
+      RATE_LIMIT_MAX: '10',
+      SWAGGER_ENABLED: 'false',
+    });
+
+    expect(env.PORT).toBe(8080);
+    expect(env.CORS_ORIGINS).toEqual(['https://app.condominio.io', 'https://admin.condominio.io']);
+    expect(env.RATE_LIMIT_MAX).toBe(10);
+    expect(env.SWAGGER_ENABLED).toBe(false);
+  });
+
+  it('desabilita o Swagger por padrão em produção', () => {
+    expect(validateEnv({ ...REQUIRED, NODE_ENV: 'production' }).SWAGGER_ENABLED).toBe(false);
+  });
+
+  it.each(['DATABASE_URL', 'REDIS_URL'])('rejeita configuração sem %s', (key) => {
+    const raw: Record<string, unknown> = { ...REQUIRED };
+    delete raw[key];
+
+    expect(() => validateEnv(raw)).toThrow(key);
+  });
+
+  it('rejeita porta inválida sem expor o valor recebido', () => {
+    expect(() => validateEnv({ ...REQUIRED, PORT: 'segredo-123' })).toThrow(
+      /^(?!.*segredo-123).*PORT/,
+    );
+  });
+
+  it('rejeita nível de log desconhecido', () => {
+    expect(() => validateEnv({ ...REQUIRED, LOG_LEVEL: 'verbose' })).toThrow('LOG_LEVEL');
+  });
+
+  it('rejeita CORS com * em produção', () => {
+    expect(() => validateEnv({ ...REQUIRED, NODE_ENV: 'production', CORS_ORIGINS: '*' })).toThrow(
+      'CORS_ORIGINS',
+    );
+  });
+
+  it('permite CORS com * fora de produção', () => {
+    expect(validateEnv({ ...REQUIRED, CORS_ORIGINS: '*' }).CORS_ORIGINS).toEqual(['*']);
+  });
+});
