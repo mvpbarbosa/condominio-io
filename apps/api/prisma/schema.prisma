@@ -1,0 +1,651 @@
+// Condomín.io — Prisma Schema
+// Ver docs/01-domain-model.md para justificativa de cada entidade/relacionamento.
+// Convenções: UUID como PK, timestamps em todas as tabelas mutáveis, enums em snake/UPPER,
+// tenant isolation via tenantId (direto ou via condominiumId -> tenantId).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [btree_gist]
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// PLATFORM / TENANT
+// ─────────────────────────────────────────────────────────────────────────
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  status    TenantStatus @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  condominiums  Condominium[]
+  people        Person[]
+  users         User[]
+  invitations   Invitation[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  subscriptions Subscription[]
+
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+model Plan {
+  id     String  @id @default(uuid())
+  name   String
+  limits Json
+  price  Decimal @db.Decimal(10, 2)
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                String             @id @default(uuid())
+  tenantId          String
+  planId            String
+  status            SubscriptionStatus @default(TRIALING)
+  currentPeriodEnd  DateTime
+  createdAt         DateTime           @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  plan   Plan   @relation(fields: [planId], references: [id])
+
+  @@index([tenantId])
+  @@map("subscriptions")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// IDENTITY / ACCESS
+// ─────────────────────────────────────────────────────────────────────────
+
+model Person {
+  id         String    @id @default(uuid())
+  tenantId   String
+  fullName   String
+  birthDate  DateTime? @db.Date
+  phone      String?
+  cpfHash    String?   @unique // hash do CPF, nunca texto puro
+  cpfLast4   String? // apenas para exibição parcial
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+  user       User?
+  personUnits PersonUnit[]
+  invitations Invitation[]
+
+  @@index([tenantId])
+  @@map("people")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  tenantId     String
+  personId     String     @unique
+  email        String
+  passwordHash String?
+  status       UserStatus @default(INVITED)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  tenant      Tenant                  @relation(fields: [tenantId], references: [id])
+  person      Person                  @relation(fields: [personId], references: [id])
+  memberships CondominiumMembership[]
+  reservationsRequested Reservation[] @relation("ReservationRequestedBy")
+  requestsCreated  Request[]          @relation("RequestCreatedBy")
+  requestsReviewed Request[]          @relation("RequestReviewedBy")
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("users")
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  BLOCKED
+}
+
+model CondominiumMembership {
+  id             String           @id @default(uuid())
+  userId         String
+  condominiumId  String
+  status         MembershipStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+
+  user        User            @relation(fields: [userId], references: [id])
+  condominium Condominium     @relation(fields: [condominiumId], references: [id])
+  roles       MembershipRole[]
+
+  @@unique([userId, condominiumId])
+  @@index([condominiumId])
+  @@map("condominium_memberships")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Role {
+  id              String   @id @default(uuid())
+  condominiumId   String? // null = role global de plataforma
+  name            String
+  isSystemDefault Boolean  @default(false)
+
+  condominium Condominium?     @relation(fields: [condominiumId], references: [id])
+  permissions RolePermission[]
+  memberships MembershipRole[]
+
+  @@unique([condominiumId, name])
+  @@map("roles")
+}
+
+model Permission {
+  id  String @id @default(uuid())
+  key String @unique // ex: "reservation.approve"
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model MembershipRole {
+  membershipId String
+  roleId       String
+
+  membership CondominiumMembership @relation(fields: [membershipId], references: [id])
+  role       Role                  @relation(fields: [roleId], references: [id])
+
+  @@id([membershipId, roleId])
+  @@map("membership_roles")
+}
+
+model Invitation {
+  id            String           @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  personId      String
+  channel       String // email | phone — canal configurável
+  destination   String
+  tokenHash     String           @unique
+  status        InvitationStatus @default(PENDING)
+  context       String // ex: "onboarding", "reset_access"
+  expiresAt     DateTime
+  createdAt     DateTime         @default(now())
+  usedAt        DateTime?
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  person      Person      @relation(fields: [personId], references: [id])
+
+  @@index([tenantId])
+  @@index([condominiumId])
+  @@map("invitations")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// CONDOMÍNIO / ESTRUTURA
+// ─────────────────────────────────────────────────────────────────────────
+
+model Condominium {
+  id         String            @id @default(uuid())
+  tenantId   String
+  name       String
+  legalName  String
+  document   String // CNPJ
+  phone      String?
+  email      String?
+  address    Json
+  settings   Json              @default("{}")
+  status     CondominiumStatus @default(ACTIVE)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id])
+  blocks       Block[]
+  units        Unit[]
+  roles        Role[]
+  memberships  CondominiumMembership[]
+  spaces       Space[]
+  reservations Reservation[]
+  invitations  Invitation[]
+  communications Communication[]
+  requests     Request[]
+  parkingSpaces ParkingSpace[]
+  auditLogs    AuditLog[]
+
+  @@unique([tenantId, document])
+  @@index([tenantId])
+  @@map("condominiums")
+}
+
+enum CondominiumStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Block {
+  id            String @id @default(uuid())
+  condominiumId String
+  name          String
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  units       Unit[]
+
+  @@unique([condominiumId, name])
+  @@map("blocks")
+}
+
+model Unit {
+  id            String     @id @default(uuid())
+  condominiumId String
+  blockId       String? // opcional — nem todo condomínio tem blocos
+  identifier    String // ex: "101"
+  type          UnitType   @default(APARTMENT)
+  status        UnitStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now())
+
+  condominium   Condominium    @relation(fields: [condominiumId], references: [id])
+  block         Block?         @relation(fields: [blockId], references: [id])
+  personUnits   PersonUnit[]
+  parkingSpaces ParkingSpace[]
+  vehicles      Vehicle[]
+  reservations  Reservation[]
+
+  @@unique([condominiumId, blockId, identifier])
+  @@index([condominiumId])
+  @@map("units")
+}
+
+enum UnitType {
+  APARTMENT
+  // futuro: HOUSE, COMMERCIAL — não implementar sem necessidade real (seção 8 master spec)
+}
+
+enum UnitStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model PersonUnit {
+  id           String       @id @default(uuid())
+  personId     String
+  unitId       String
+  relationType RelationType
+  startDate    DateTime     @db.Date
+  endDate      DateTime?    @db.Date
+  createdAt    DateTime     @default(now())
+
+  person Person @relation(fields: [personId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@index([personId])
+  @@index([unitId])
+  @@map("person_units")
+}
+
+enum RelationType {
+  OWNER
+  RESIDENT
+  TENANT
+  DEPENDENT
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// GARAGEM
+// ─────────────────────────────────────────────────────────────────────────
+
+model ParkingSpace {
+  id            String   @id @default(uuid())
+  condominiumId String
+  unitId        String?
+  identifier    String
+  createdAt     DateTime @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  unit        Unit?       @relation(fields: [unitId], references: [id])
+
+  @@unique([condominiumId, identifier])
+  @@map("parking_spaces")
+}
+
+model Vehicle {
+  id        String   @id @default(uuid())
+  unitId    String
+  plate     String // VO LicensePlate normalizado na camada de domínio
+  model     String?
+  color     String?
+  createdAt DateTime @default(now())
+
+  unit Unit @relation(fields: [unitId], references: [id])
+
+  @@index([unitId])
+  @@map("vehicles")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// ESPAÇOS
+// ─────────────────────────────────────────────────────────────────────────
+
+model Space {
+  id                  String      @id @default(uuid())
+  condominiumId       String
+  name                String
+  type                String // ex: "party_hall", "grill", "sports_court" — não hardcode no domínio
+  capacity             Int
+  guestLimit           Int
+  approvalRequired     Boolean     @default(false)
+  reservationDuration  Int // minutos
+  minimumAdvance       Int // minutos
+  maximumAdvance       Int // minutos
+  cancellationPolicy   Json        @default("{}")
+  reservationLimit     Int? // maxReservationsPerPeriod
+  fee                  Decimal?    @db.Decimal(10, 2) // cobrança externa — apenas referência
+  status               SpaceStatus @default(ACTIVE)
+  createdAt            DateTime    @default(now())
+
+  condominium Condominium              @relation(fields: [condominiumId], references: [id])
+  schedules   SpaceSchedule[]
+  exceptions  SpaceScheduleException[]
+  blocks      SpaceBlock[]
+  reservations Reservation[]
+
+  @@index([condominiumId])
+  @@map("spaces")
+}
+
+enum SpaceStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model SpaceSchedule {
+  id        String @id @default(uuid())
+  spaceId   String
+  weekday   Int // 0=domingo .. 6=sábado
+  startTime String // "08:00"
+  endTime   String // "22:00"
+
+  space Space @relation(fields: [spaceId], references: [id])
+
+  @@index([spaceId])
+  @@map("space_schedules")
+}
+
+model SpaceScheduleException {
+  id        String   @id @default(uuid())
+  spaceId   String
+  date      DateTime @db.Date
+  isClosed  Boolean  @default(true)
+  startTime String?
+  endTime   String?
+
+  space Space @relation(fields: [spaceId], references: [id])
+
+  @@unique([spaceId, date])
+  @@map("space_schedule_exceptions")
+}
+
+model SpaceBlock {
+  id        String   @id @default(uuid())
+  spaceId   String
+  startAt   DateTime
+  endAt     DateTime
+  reason    String
+  createdBy String
+  createdAt DateTime @default(now())
+
+  space Space @relation(fields: [spaceId], references: [id])
+
+  @@index([spaceId])
+  @@map("space_blocks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// RESERVAS
+// ─────────────────────────────────────────────────────────────────────────
+
+model Reservation {
+  id                 String            @id @default(uuid())
+  condominiumId      String
+  spaceId            String
+  unitId             String
+  requestedByUserId  String
+  status             ReservationStatus @default(PENDING)
+  startAt            DateTime
+  endAt              DateTime
+  expiresAt          DateTime?
+  guestCount         Int               @default(0)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  condominium Condominium                  @relation(fields: [condominiumId], references: [id])
+  space       Space                        @relation(fields: [spaceId], references: [id])
+  unit        Unit                         @relation(fields: [unitId], references: [id])
+  requestedBy User                         @relation("ReservationRequestedBy", fields: [requestedByUserId], references: [id])
+  guests      ReservationGuest[]
+  visitorVehicles ReservationVisitorVehicle[]
+
+  @@index([condominiumId])
+  @@index([spaceId, startAt, endAt])
+  @@index([unitId])
+  // Constraint de exclusão contra sobreposição de horário no mesmo espaço,
+  // apenas para reservas ativas (PENDING/CONFIRMED). Criada via migration manual
+  // (Prisma não gera EXCLUDE nativamente) — ver docs/01-domain-model.md §7.
+  @@map("reservations")
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+
+model ReservationGuest {
+  id            String  @id @default(uuid())
+  reservationId String
+  name          String
+  phone         String?
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([reservationId])
+  @@map("reservation_guests")
+}
+
+model ReservationVisitorVehicle {
+  id            String  @id @default(uuid())
+  reservationId String
+  plate         String
+  model         String?
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([reservationId])
+  @@map("reservation_visitor_vehicles")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// COMUNICAÇÃO / NOTIFICAÇÃO
+// ─────────────────────────────────────────────────────────────────────────
+
+model Communication {
+  id            String    @id @default(uuid())
+  condominiumId String
+  title         String
+  body          String
+  publishedAt   DateTime?
+  createdBy     String
+  createdAt     DateTime  @default(now())
+
+  condominium Condominium             @relation(fields: [condominiumId], references: [id])
+  audiences   CommunicationAudience[]
+
+  @@index([condominiumId])
+  @@map("communications")
+}
+
+model CommunicationAudience {
+  id              String              @id @default(uuid())
+  communicationId String
+  scope           AudienceScope
+  targetId        String? // null quando scope=CONDOMINIUM; blockId/unitId/userId conforme scope
+
+  communication Communication @relation(fields: [communicationId], references: [id])
+
+  @@index([communicationId])
+  @@map("communication_audiences")
+}
+
+enum AudienceScope {
+  CONDOMINIUM
+  BLOCK
+  UNIT
+  USERS
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  tenantId  String
+  userId    String
+  type      String
+  payload   Json
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id])
+  user       User                  @relation(fields: [userId], references: [id])
+  deliveries NotificationDelivery[]
+
+  @@index([tenantId])
+  @@index([userId])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id             String             @id @default(uuid())
+  notificationId String
+  channel        NotificationChannel
+  status         DeliveryStatus     @default(PENDING)
+  attemptedAt    DateTime?
+  errorReason    String?
+
+  notification Notification @relation(fields: [notificationId], references: [id])
+
+  @@index([notificationId])
+  @@map("notification_deliveries")
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+  PUSH
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// SOLICITAÇÕES
+// ─────────────────────────────────────────────────────────────────────────
+
+model Request {
+  id                String        @id @default(uuid())
+  condominiumId     String
+  requestedByUserId String
+  type              String // RESIDENT_UPDATE | RESIDENT_CREATE | VEHICLE_UPDATE | ...
+  payload           Json
+  status            RequestStatus @default(PENDING)
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  createdAt         DateTime      @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  requestedBy User        @relation("RequestCreatedBy", fields: [requestedByUserId], references: [id])
+  reviewedBy  User?       @relation("RequestReviewedBy", fields: [reviewedByUserId], references: [id])
+
+  @@index([condominiumId])
+  @@map("requests")
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// AUDITORIA
+// ─────────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  tenantId      String
+  condominiumId String?
+  actorUserId   String?
+  action        String
+  resource      String
+  resourceId    String
+  before        Json?
+  after         Json?
+  requestId     String
+  createdAt     DateTime @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  condominium Condominium? @relation(fields: [condominiumId], references: [id])
+  actor       User?        @relation(fields: [actorUserId], references: [id])
+
+  @@index([tenantId])
+  @@index([condominiumId])
+  @@index([resource, resourceId])
+  @@map("audit_logs")
+}

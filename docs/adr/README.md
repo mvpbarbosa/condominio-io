@@ -1,0 +1,36 @@
+# Architecture Decision Records
+
+Cada decisão técnica relevante do Condomín.io é registrada aqui, numerada e imutável.
+Para mudar uma decisão, crie um ADR novo que substitui o anterior (e marque o antigo
+como `Substituído por ADR-XXXX`).
+
+| ADR                                          | Título                              | Status |
+| -------------------------------------------- | ----------------------------------- | ------ |
+| [0001](0001-monorepo-e-stack.md)             | Monorepo e versões da stack         | Aceito |
+| [0002](0002-estrategia-de-testes-e-hooks.md) | Estratégia de testes e git hooks    | Aceito |
+| [0003](0003-fluxo-git.md)                    | Fluxo Git, branches e Pull Requests | Aceito |
+
+## Template
+
+```markdown
+# ADR-XXXX: <título>
+
+- Status: Proposto | Aceito | Substituído por ADR-YYYY
+- Data: AAAA-MM-DD
+
+## Contexto
+
+<o problema e as restrições>
+
+## Decisão
+
+<o que foi decidido>
+
+## Alternativas consideradas
+
+<opções descartadas e por quê>
+
+## Consequências
+
+<impactos positivos, negativos e o que passa a ser obrigatório>
+```

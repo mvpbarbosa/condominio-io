@@ -1,0 +1,80 @@
+# Condomín.io
+
+SaaS multi-tenant de gestão de condomínios: identidade e acesso, onboarding por convite,
+condomínios/blocos/unidades, pessoas e vínculos, veículos, espaços reserváveis, reservas,
+comunicados, notificações, solicitações e auditoria.
+
+Arquitetura: **Modular Monolith** com camadas Presentation → Application → Domain ← Infrastructure.
+
+## Stack
+
+| Camada        | Tecnologia                                       |
+| ------------- | ------------------------------------------------ |
+| API           | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
+| Persistência  | PostgreSQL 17, Prisma                            |
+| Filas / cache | Redis 7, BullMQ                                  |
+| Testes        | Vitest (unit + integration), Playwright (E2E)    |
+| Qualidade     | ESLint, Prettier, Husky, lint-staged, commitlint |
+| CI            | GitHub Actions                                   |
+
+Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
+
+## Estrutura
+
+```
+condominio-io/
+├── apps/
+│   └── api/                 ← backend NestJS
+│       ├── prisma/          ← schema + migrations manuais
+│       ├── src/
+│       │   ├── core/        ← infraestrutura transversal (health, ...)
+│       │   └── modules/     ← bounded contexts (identity, reservation, ...)
+│       └── test/
+│           ├── integration/
+│           └── e2e/
+├── docs/                    ← documentação técnica + ADRs + fontes (.docx)
+├── scripts/git/             ← validações usadas pelos git hooks
+├── .claude/                 ← agents e skills do projeto
+├── .github/                 ← CI e template de PR
+└── docker-compose.yml       ← Postgres + Redis locais
+```
+
+## Começando
+
+```bash
+npm ci
+docker compose up -d
+npm run start:dev --workspace @condominio/api
+```
+
+Passo a passo completo: [docs/09-local-setup.md](docs/09-local-setup.md).
+
+## Comandos
+
+| Comando                    | O que faz                                |
+| -------------------------- | ---------------------------------------- |
+| `npm run lint`             | ESLint em todo o monorepo                |
+| `npm run typecheck`        | `tsc --noEmit` em todos os workspaces    |
+| `npm run test:unit`        | Testes unitários (Vitest)                |
+| `npm run test:integration` | Testes de integração (Vitest + Postgres) |
+| `npm run test:e2e`         | Build + testes E2E (Playwright)          |
+| `npm run build`            | Build de todos os workspaces             |
+| `npm run format`           | Prettier em todo o repositório           |
+
+## Documentação
+
+1. [Domain Model](docs/01-domain-model.md)
+2. [ERD](docs/02-erd.md)
+3. [Arquitetura](docs/03-architecture.md)
+4. [API](docs/04-api.md)
+5. [Estratégia de testes](docs/05-testing-strategy.md)
+6. [Observabilidade](docs/06-observability.md)
+7. [Plano de desenvolvimento](docs/07-development-plan.md)
+8. [Workflow de engenharia](docs/08-engineering-workflow.md)
+9. [Setup local](docs/09-local-setup.md)
+10. [ADRs](docs/adr/README.md)
+
+## Contribuindo
+
+Toda mudança segue o fluxo `branch com prefixo → commits semânticos → PR para dev`.
+Leia [docs/08-engineering-workflow.md](docs/08-engineering-workflow.md) antes do primeiro commit.

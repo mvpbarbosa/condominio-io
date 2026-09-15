@@ -1,0 +1,107 @@
+# Condomín.io — Instruções de projeto
+
+SaaS multi-tenant de gestão de condomínios. Modular Monolith em monorepo (npm workspaces).
+Backend (`apps/api`): NestJS 11 + TypeScript 5.9 + Prisma + PostgreSQL 17 + Redis + BullMQ.
+Frontend (`apps/web`, futuro): Next.js + React + TypeScript + Tailwind + shadcn/ui + TanStack Query.
+Testes: Vitest (unit/integration) + Playwright (E2E).
+Observabilidade: OpenTelemetry (logs/metrics/traces) desde o MVP.
+Versões e motivos: `docs/adr/0001-monorepo-e-stack.md`.
+
+## Documentação (ler antes de codificar)
+
+| Doc                               | Conteúdo                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `docs/01-domain-model.md`         | Entities, Value Objects, Aggregates, Policies, Specifications, Domain Events |
+| `docs/02-erd.md`                  | ERD (Mermaid) + notas de cardinalidade                                       |
+| `apps/api/prisma/schema.prisma`   | Schema real do banco                                                         |
+| `docs/03-architecture.md`         | Camadas, módulos, multi-tenancy                                              |
+| `docs/04-api.md`                  | Contratos REST, códigos de erro, paginação                                   |
+| `docs/05-testing-strategy.md`     | Estratégia de testes, fluxos E2E oficiais                                    |
+| `docs/06-observability.md`        | Logs, métricas, traces obrigatórios                                          |
+| `docs/07-development-plan.md`     | Fases, Definition of Done                                                    |
+| `docs/08-engineering-workflow.md` | Git flow, branches, commits, hooks, PRs, CI                                  |
+| `docs/09-local-setup.md`          | Setup local e comandos                                                       |
+| `docs/adr/`                       | Decisões de arquitetura registradas (ADRs)                                   |
+
+## Ordem de trabalho obrigatória
+
+```
+Requisito → Regra de negócio → Domain Model → Entities/VOs/Aggregates
+→ Cardinalidades/Constraints/Indexes → ERD → Prisma Schema → Migration
+→ Module boundaries → Use Cases → Policies/Specifications → Repositories
+→ Domain Events → API → Implementação → Unit tests → Integration tests
+→ Playwright → Observability → CI/CD
+```
+
+Não pule direto para código. Se uma decisão de domínio não estiver documentada,
+pare, explique a questão, proponha alternativas com o impacto de cada uma, recomende
+uma — e aguarde confirmação quando a escolha alterar o domínio de forma significativa.
+
+## Regra absoluta
+
+Nunca modifique uma regra de negócio para facilitar a implementação. Em caso de
+conflito entre requisito, arquitetura, banco e implementação: pare e explique o
+conflito em vez de decidir silenciosamente.
+
+## Workflow Git (resumo — detalhes em `docs/08-engineering-workflow.md`)
+
+- `master` ← `dev` ← `<prefixo>/<descricao>` (feat, fix, docs, refactor, test, chore, ci, build, perf, style, revert).
+- Nunca commitar/pushar direto em `master` ou `dev`: toda mudança entra por PR para `dev`.
+- Commits seguem Conventional Commits (validados por commitlint).
+- **Nenhum commit ou PR pode ter autoria ou co-autoria do Claude** (sem `Co-Authored-By`,
+  sem "Generated with Claude Code"). Commits usam apenas a identidade git do desenvolvedor.
+- Hooks: `pre-commit` = branch check + lint-staged + typecheck + unit + build;
+  `pre-push` = integration + E2E. Nunca usar `--no-verify`.
+- Documentação técnica é atualizada no mesmo PR da mudança; decisões novas viram ADR.
+
+## Três áreas que exigem cuidado redobrado
+
+1. **Multi-tenancy** — nenhum acesso sem a cadeia User → Membership ativa →
+   Permission → resource pertence ao tenant/condomínio.
+2. **Reserva / disponibilidade / concorrência** — validação de aplicação **e**
+   constraint de exclusão no Postgres (`apps/api/prisma/migrations_manual/001_reservation_no_overlap.sql`)
+   como fonte final de verdade.
+3. **Pessoas ↔ Unidades ↔ Permissões** — histórico nunca é apagado
+   (`PersonUnit.endDate`), pessoa não pode ser residente de duas unidades ao mesmo
+   tempo.
+
+## Agents disponíveis (`.claude/agents/`)
+
+| Agent                  | Quando usar                                                     |
+| ---------------------- | --------------------------------------------------------------- |
+| `domain-architect`     | Nova regra de negócio, entidade, aggregate, policy, event       |
+| `database-architect`   | Mudança em `apps/api/prisma/schema.prisma`, migrations, índices |
+| `backend-engineer`     | Implementar módulos/use cases/controllers NestJS                |
+| `frontend-engineer`    | Telas Next.js consumindo a API                                  |
+| `qa-engineer`          | Testes unit/integration/E2E                                     |
+| `devops-observability` | Docker, CI/CD, jobs BullMQ, OpenTelemetry                       |
+| `security-reviewer`    | Revisão de auth, tenant isolation, dados pessoais, IDOR         |
+
+Fluxo recomendado por feature: `domain-architect` → `database-architect` →
+`backend-engineer` (+ `condominio-use-case` skill) → `qa-engineer` →
+`frontend-engineer` → `security-reviewer` antes do merge.
+
+## Skills disponíveis (`.claude/skills/`)
+
+- `condominio-use-case` — criar/alterar um Use Case seguindo o padrão do projeto.
+- `condominio-prisma-migration` — alterar schema e gerar migration com segurança.
+- `condominio-reservation-policy` — adicionar/alterar regra de reserva como Policy,
+  nunca hardcoded.
+- `condominio-domain-event` — adicionar evento de domínio e seus consumidores.
+- `condominio-e2e-playwright` — escrever teste E2E reaproveitando fixtures.
+- `condominio-module-scaffold` — criar um bounded context novo com a estrutura certa.
+
+## Convenções de código e testes
+
+- Código da API em `apps/api/src`: `core/` (infra transversal: health, logger, erros, config)
+  e `modules/<bounded-context>/` (estrutura em camadas de `docs/03-architecture.md`).
+- A camada `domain/` não importa `@nestjs/*` nem `@prisma/*` — o ESLint bloqueia.
+- Testes: `*.spec.ts` ao lado do código (unit), `apps/api/test/integration/**/*.int-spec.ts`
+  (integration), `apps/api/test/e2e/**/*.e2e.ts` (Playwright).
+
+## Anti-overengineering
+
+Preparar o domínio para o futuro (financeiro, portaria, assembleias) não significa
+implementar tudo agora. Só introduza abstração quando ela reduz risco real ou
+sustenta uma decisão já tomada nos docs. Ver `docs/source/05-decisoes-e-roadmap.docx`
+(seção "Anti-overengineering") para o raciocínio original.

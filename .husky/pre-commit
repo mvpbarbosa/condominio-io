@@ -1,0 +1,5 @@
+node scripts/git/check-commit-branch.mjs
+npx lint-staged
+npm run typecheck
+npm run test:unit
+npm run build

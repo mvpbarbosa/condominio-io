@@ -1,0 +1,165 @@
+# Condomín.io — Documento 01: Domain Model
+
+Baseline de engenharia — Agosto de 2026
+Fonte: 00-05 (documentação consolidada) + master spec.
+
+## 1. Aggregates e seus roots
+
+| Aggregate           | Root          | Entidades internas                                | Por quê é um aggregate                                                                                                |
+| ------------------- | ------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Tenant              | Tenant        | —                                                 | Fronteira de isolamento SaaS                                                                                          |
+| Condominium         | Condominium   | Block, Unit                                       | Unit/Block só existem no contexto de um condomínio; mudanças de settings afetam ambos                                 |
+| Person              | Person        | —                                                 | Identidade física, independente de User                                                                               |
+| Identity            | User          | CondominiumMembership, MembershipRole             | Acesso e papéis são alterados sempre via User/Membership, nunca soltos                                                |
+| Unit                | Unit          | PersonUnit, ParkingSpace, Vehicle                 | Vínculos, vagas e veículos só fazem sentido presos à unidade e ao seu histórico                                       |
+| Space               | Space         | SpaceSchedule, SpaceScheduleException, SpaceBlock | Regras de disponibilidade do espaço não podem ser alteradas fora do root (evita horário inconsistente)                |
+| Reservation         | Reservation   | ReservationGuest, ReservationVisitorVehicle       | Convidados/veículos não têm existência própria fora da reserva; toda regra de capacidade/conflito é resolvida no root |
+| Communication       | Communication | CommunicationAudience                             | Audiência é parte do ato de publicar, não editável isoladamente depois                                                |
+| Invitation          | Invitation    | —                                                 | Ciclo de vida próprio (token, expiração)                                                                              |
+| Request             | Request       | —                                                 | Fluxo de aprovação próprio, referencia outras entidades por id                                                        |
+| AuditLog            | AuditLog      | —                                                 | Append-only, nunca é root de nada                                                                                     |
+| Plan / Subscription | Subscription  | —                                                 | Escopo de billing da plataforma, fora do domínio operacional do condomínio                                            |
+
+Regra geral (RN e seção 40 do master spec): nenhuma entidade interna de um aggregate é
+modificada diretamente por um Use Case — sempre passa pelo root (ex.: não existe
+`ReservationGuestRepository.update()`; existe `Reservation.addGuest()` +
+`ReservationRepository.save(reservation)`).
+
+## 2. Entidades (por módulo)
+
+### 2.1 Identity / Access
+
+- **Tenant**(id, name, status, createdAt)
+- **Person**(id, tenantId, fullName, birthDate?, phone?, cpfHash, cpfLast4, createdAt, updatedAt)
+  — CPF nunca fica em texto puro fora de uso pontual (ver VO CPF).
+- **User**(id, tenantId, personId, email, passwordHash, status[ACTIVE|INVITED|BLOCKED], lastLoginAt?)
+- **CondominiumMembership**(id, userId, condominiumId, status[ACTIVE|SUSPENDED], createdAt)
+  — é o que torna "um usuário pode ter papéis diferentes por condomínio" (RN-061) possível.
+- **Role**(id, condominiumId? [null = role global da plataforma], name, isSystemDefault)
+- **Permission**(id, key) — catálogo fixo, ex. `reservation.approve`.
+- **RolePermission**(roleId, permissionId) — N:N.
+- **MembershipRole**(membershipId, roleId) — N:N (uma membership pode ter mais de um role).
+- **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, expiresAt, createdAt, usedAt?)
+
+### 2.2 Condomínio / Estrutura
+
+- **Condominium**(id, tenantId, name, legalName, document, phone?, email?, address(VO), settings(jsonb), status, createdAt, updatedAt)
+- **Block**(id, condominiumId, name) — opcional, Unit não depende dele.
+- **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
+
+### 2.3 Pessoas ↔ Unidades
+
+- **PersonUnit**(id, personId, unitId, relationType[OWNER|RESIDENT|TENANT|DEPENDENT], startDate, endDate?, createdAt)
+  — histórico nunca é apagado; RN-008 (não morar em 2 unidades ao mesmo tempo) é uma invariante
+  de domínio validada na criação, não uma constraint pura de banco (depende de "residente" x "proprietário").
+
+### 2.4 Garagem
+
+- **ParkingSpace**(id, unitId?, condominiumId, identifier, createdAt)
+- **Vehicle**(id, unitId, plate(VO LicensePlate), model?, color?, createdAt)
+
+### 2.5 Espaços
+
+- **Space**(id, condominiumId, name, type/category, capacity, guestLimit, approvalRequired, reservationDuration, minimumAdvance, maximumAdvance, cancellationPolicy(jsonb), reservationLimit, fee?, status, createdAt)
+- **SpaceSchedule**(id, spaceId, weekday[0-6], startTime, endTime)
+- **SpaceScheduleException**(id, spaceId, date, isClosed, startTime?, endTime?)
+- **SpaceBlock**(id, spaceId, startAt, endAt, reason, createdBy)
+
+### 2.6 Reservas
+
+- **Reservation**(id, condominiumId, spaceId, unitId, requestedByUserId, status[PENDING|CONFIRMED|REJECTED|CANCELLED|EXPIRED|COMPLETED], startAt, endAt, expiresAt?, guestCount, createdAt, updatedAt)
+- **ReservationGuest**(id, reservationId, name, phone?)
+- **ReservationVisitorVehicle**(id, reservationId, plate(VO), model?)
+
+### 2.7 Comunicação / Notificação
+
+- **Communication**(id, condominiumId, title, body, publishedAt?, createdBy)
+- **CommunicationAudience**(id, communicationId, scope[CONDOMINIUM|BLOCK|UNIT|USERS], targetId?)
+- **Notification**(id, tenantId, userId, type, payload(jsonb), createdAt, readAt?)
+- **NotificationDelivery**(id, notificationId, channel[EMAIL|WHATSAPP|SMS|PUSH], status[PENDING|SENT|FAILED], attemptedAt?, errorReason?)
+
+### 2.8 Solicitações
+
+- **Request**(id, condominiumId, requestedByUserId, type[RESIDENT_UPDATE|RESIDENT_CREATE|VEHICLE_UPDATE|...], payload(jsonb), status[PENDING|APPROVED|REJECTED], reviewedByUserId?, reviewedAt?, createdAt)
+
+### 2.9 Auditoria
+
+- **AuditLog**(id, tenantId, condominiumId?, actorUserId?, action, resource, resourceId, before(jsonb)?, after(jsonb)?, requestId, createdAt)
+
+### 2.10 Plataforma / SaaS
+
+- **Plan**(id, name, limits(jsonb), price)
+- **Subscription**(id, tenantId, planId, status[TRIALING|ACTIVE|PAST_DUE|CANCELLED], currentPeriodEnd)
+
+## 3. Value Objects
+
+Critério aplicado (seção 41 do master spec: só criar VO se justifica invariante ou
+comportamento, não por "estética DDD"):
+
+| VO                                    | Justificativa                                                             | Não vira VO                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) | —                                                                                 |
+| **Phone**                             | Formato E.164 + normalização                                              | —                                                                                 |
+| **Email**                             | Formato + normalização (lowercase)                                        | —                                                                                 |
+| **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)            | —                                                                                 |
+| **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap  | —                                                                                 |
+| **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                  | —                                                                                 |
+| **Address**                           | Agrupa campos do Condominium, sem regra de negócio forte                  | Avaliar: pode ficar como colunas simples (`address` jsonb) sem VO dedicado no MVP |
+| **Money**                             | Não há cobrança processada no MVP (RN-047)                                | **Não criar agora** — `fee` fica como decimal simples até existir Charge/Payment  |
+
+## 4. Policies (regras configuráveis, não hardcoded)
+
+- **SpaceCapacityPolicy** — valida `guestCount <= space.capacity` e `<= space.guestLimit`.
+- **ReservationAdvancePolicy** — valida `minimumAdvance <= (startAt - now) <= maximumAdvance`.
+- **ReservationDurationPolicy** — valida duração da reserva contra `reservationDuration`.
+- **ReservationLimitPolicy** — valida `maxReservationsPerPeriod` por unidade (RN-038/28).
+- **ReservationCancellationPolicy** — decide se `allowCancellation` e se respeita `minimumCancellationAdvance`.
+- **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
+- **DebtReservationPolicy** — interface preparada (RN-052/053); implementação default = "sempre permite" até existir módulo financeiro. Nunca acoplar Reservation ao FinancialModule diretamente.
+- **PersonUnitConcurrencyPolicy** — impede pessoa com vínculo `RESIDENT` ativo simultâneo em duas units (RN-008); permite múltiplos vínculos `OWNER`.
+- **TenantIsolationPolicy** (cross-cutting, aplicada via Guard) — toda leitura/escrita valida `resource.tenantId === context.tenantId` e, quando aplicável, `resource.condominiumId` está entre os memberships ativos do usuário.
+
+## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
+
+- **SpaceIsOpenAtSpecification(space, dateRange)** — combina SpaceSchedule + SpaceScheduleException + SpaceBlock.
+- **NoConflictingReservationSpecification(space, dateRange)** — não existe outra reserva `PENDING`/`CONFIRMED` sobrepondo o período (ver §7 concorrência).
+- **PersonHasActiveResidencySpecification(person)**.
+- **MembershipHasPermissionSpecification(membership, permissionKey)**.
+- **InvitationIsValidSpecification(invitation)** — status `PENDING` e `expiresAt > now`.
+
+## 6. Domain Events
+
+| Evento                                | Disparado por                  | Consumidores típicos  |
+| ------------------------------------- | ------------------------------ | --------------------- |
+| ReservationCreated                    | CreateReservationUseCase       | Notification, Audit   |
+| ReservationApproved                   | ApproveReservationUseCase      | Notification, Audit   |
+| ReservationRejected                   | RejectReservationUseCase       | Notification, Audit   |
+| ReservationCancelled                  | CancelReservationUseCase       | Notification, Audit   |
+| ReservationExpired                    | ExpireReservationUseCase (job) | Notification, Audit   |
+| InvitationSent                        | SendInvitationUseCase          | Notification          |
+| InvitationAccepted                    | AcceptInvitationUseCase        | Audit, ativa User     |
+| RequestCreated                        | CreateRequestUseCase           | Notification (admins) |
+| RequestReviewed                       | ReviewRequestUseCase           | Notification, Audit   |
+| CommunicationPublished                | PublishCommunicationUseCase    | Notification          |
+| PersonUnitLinked / PersonUnitUnlinked | LinkPersonToUnitUseCase        | Audit                 |
+| PermissionChanged                     | UpdateRolePermissionsUseCase   | Audit                 |
+
+Eventos são publicados **depois** do commit da transação (outbox ou hook pós-commit do
+Prisma) — nunca dentro da mesma transação que ainda pode sofrer rollback.
+
+## 7. Concorrência de reserva (regra crítica — RN-039/040)
+
+Não confiar só em lock de aplicação/Redis. Estratégia em duas camadas:
+
+1. **Aplicação**: `NoConflictingReservationSpecification` roda dentro da mesma transação
+   que insere a reserva.
+2. **Banco**: constraint de exclusão (`EXCLUDE USING gist` com `tsrange(start_at, end_at)`
+   - `space_id`) filtrando `status IN ('PENDING','CONFIRMED')`, via extensão `btree_gist`.
+     Isso é a fonte final de verdade — mesmo uma race condition na aplicação é barrada pelo
+     Postgres, que retorna erro de constraint traduzido para `RESERVATION_CONFLICT`.
+
+## 8. Multi-tenancy (regra crítica)
+
+Toda entidade tenant-scoped carrega `tenantId` (direto ou via `condominiumId`).
+Todo acesso passa por: `autenticação → membership ativa → permission → resource.tenantId/condominiumId`.
+Nunca expor `GET /resource/:id` sem essa cadeia (ver seção IDOR do master spec).

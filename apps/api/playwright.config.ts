@@ -1,0 +1,25 @@
+import { defineConfig } from '@playwright/test';
+
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+const isCI = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: './test/e2e',
+  testMatch: '**/*.e2e.ts',
+  fullyParallel: true,
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    extraHTTPHeaders: { accept: 'application/json' },
+  },
+  // Sobe a API buildada (pretest:e2e) numa porta dedicada, nunca reaproveita um servidor de dev.
+  webServer: {
+    command: 'node dist/main.js',
+    url: `http://127.0.0.1:${PORT}/health/live`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: { NODE_ENV: 'test', PORT: String(PORT) },
+  },
+});

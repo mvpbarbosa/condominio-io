@@ -1,0 +1,93 @@
+# Condomín.io — Documento 04: Architecture
+
+## Camadas (Modular Monolith)
+
+```
+Presentation   → Controllers, DTOs, Guards, OpenAPI
+Application    → Use Cases, Commands, Queries, Application Services
+Domain         → Entities, Value Objects, Policies, Specifications, Domain Events
+Infrastructure → Prisma repositories, Redis, BullMQ, external integrations
+```
+
+Regra de dependência: `Presentation → Application → Domain ← Infrastructure`.
+**Domain nunca importa Prisma, NestJS ou qualquer framework.**
+
+## Módulos (bounded contexts do monolito)
+
+| Módulo          | Responsabilidade                                             | Depende de                         |
+| --------------- | ------------------------------------------------------------ | ---------------------------------- |
+| `identity`      | Person, User, Membership, Role, Permission, Invitation, Auth | —                                  |
+| `condominium`   | Tenant, Condominium, Block, Unit                             | `identity` (para membership)       |
+| `people`        | PersonUnit, Request (RESIDENT_*)                             | `identity`, `condominium`          |
+| `parking`       | ParkingSpace, Vehicle                                        | `condominium`                      |
+| `space`         | Space, Schedule, Exception, Block                            | `condominium`                      |
+| `reservation`   | Reservation, Guest, VisitorVehicle                           | `space`, `condominium`, `identity` |
+| `communication` | Communication, Audience                                      | `condominium`                      |
+| `notification`  | Notification, Delivery, NotificationStrategy                 | consumido por outros via evento    |
+| `audit`         | AuditLog                                                     | consumido por outros via evento    |
+| `platform`      | Tenant admin, Plan, Subscription                             | —                                  |
+
+Comunicação entre módulos é feita por **Domain Events** (in-process event bus do
+NestJS/CQRS) sempre que o consumidor não precisa de resposta síncrona (ex.:
+`reservation` → `notification`/`audit`). Chamadas síncronas diretas só quando o
+caso de uso exige leitura imediata (ex.: `reservation` lê `space` para validar
+policy).
+
+## Organização do código (`apps/api/src`)
+
+```
+apps/api/src/
+├── main.ts          ← bootstrap
+├── app.setup.ts     ← prefixo /api/v1 e configuração global compartilhada com os testes
+├── app.module.ts
+├── core/            ← infraestrutura transversal sem regra de negócio (health, logger, erros, config)
+└── modules/         ← um diretório por bounded context da tabela acima
+```
+
+A regra "Domain nunca importa Prisma/NestJS" é verificada pelo ESLint
+(`no-restricted-imports` em `modules/*/domain/**`).
+
+## Cada módulo internamente
+
+```
+module/
+├── domain/
+│   ├── entities/
+│   ├── value-objects/
+│   ├── policies/
+│   ├── specifications/
+│   └── events/
+├── application/
+│   ├── use-cases/
+│   ├── dto/
+│   └── ports/           (interfaces de repository)
+├── infrastructure/
+│   ├── prisma/          (implementação de repository)
+│   └── persistence-mappers/
+└── presentation/
+    ├── controllers/
+    └── dto/
+```
+
+## Multi-tenancy — implementação
+
+- `TenantContext` (request-scoped provider) resolvido no `AuthGuard` a partir do JWT.
+- `TenantGuard`/`MembershipGuard` aplicados globalmente, exceto rotas de plataforma e
+  autenticação.
+- Repositories tenant-scoped **sempre** recebem `tenantId`/`condominiumId` como parâmetro
+  obrigatório — não existe método `findById(id)` puro para entidades tenant-scoped, apenas
+  `findByIdForCondominium(id, condominiumId)`.
+- Testes de integração dedicados garantem que Tenant A nunca lê/escreve dado do Tenant B
+  (ver docs/05-testing-strategy.md).
+
+## Stack
+
+Monorepo npm workspaces: `apps/api` (backend) e, futuramente, `apps/web` (frontend).
+Frontend: Next.js, React, TypeScript, TanStack Query, Tailwind, shadcn/ui, React Hook Form + Zod.
+Backend: Node.js 24 LTS, NestJS 11, TypeScript 5.9, Prisma 7, PostgreSQL 17, Redis 7, BullMQ.
+API: REST, versionada (`/api/v1`), documentada via OpenAPI/Swagger.
+Observabilidade: OpenTelemetry (logs/metrics/traces).
+Testes: Vitest (unit/integration), Playwright (E2E).
+Infra: Docker Compose local; CI via GitHub Actions.
+
+Versões e justificativas: [ADR-0001](adr/0001-monorepo-e-stack.md).

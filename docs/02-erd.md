@@ -1,0 +1,64 @@
+# Condomín.io — Documento 03: ERD
+
+```mermaid
+erDiagram
+    TENANT ||--o{ CONDOMINIUM : has
+    TENANT ||--o{ PERSON : has
+    TENANT ||--o{ USER : has
+    TENANT ||--o{ SUBSCRIPTION : has
+    PLAN ||--o{ SUBSCRIPTION : has
+
+    CONDOMINIUM ||--o{ BLOCK : has
+    CONDOMINIUM ||--o{ UNIT : has
+    CONDOMINIUM ||--o{ ROLE : defines
+    CONDOMINIUM ||--o{ CONDOMINIUM_MEMBERSHIP : has
+    CONDOMINIUM ||--o{ SPACE : has
+    CONDOMINIUM ||--o{ RESERVATION : has
+    CONDOMINIUM ||--o{ COMMUNICATION : has
+    CONDOMINIUM ||--o{ REQUEST : has
+    CONDOMINIUM ||--o{ PARKING_SPACE : has
+    CONDOMINIUM ||--o{ INVITATION : has
+
+    BLOCK ||--o{ UNIT : contains
+
+    UNIT ||--o{ PERSON_UNIT : links
+    UNIT ||--o{ PARKING_SPACE : has
+    UNIT ||--o{ VEHICLE : has
+    UNIT ||--o{ RESERVATION : has
+
+    PERSON ||--o| USER : "may have"
+    PERSON ||--o{ PERSON_UNIT : links
+    PERSON ||--o{ INVITATION : receives
+
+    USER ||--o{ CONDOMINIUM_MEMBERSHIP : has
+    USER ||--o{ RESERVATION : requests
+    USER ||--o{ REQUEST : creates
+    USER ||--o{ NOTIFICATION : receives
+    USER ||--o{ AUDIT_LOG : performs
+
+    CONDOMINIUM_MEMBERSHIP ||--o{ MEMBERSHIP_ROLE : has
+    ROLE ||--o{ MEMBERSHIP_ROLE : assigned
+    ROLE ||--o{ ROLE_PERMISSION : has
+    PERMISSION ||--o{ ROLE_PERMISSION : granted
+
+    SPACE ||--o{ SPACE_SCHEDULE : has
+    SPACE ||--o{ SPACE_SCHEDULE_EXCEPTION : has
+    SPACE ||--o{ SPACE_BLOCK : has
+    SPACE ||--o{ RESERVATION : hosts
+
+    RESERVATION ||--o{ RESERVATION_GUEST : has
+    RESERVATION ||--o{ RESERVATION_VISITOR_VEHICLE : has
+
+    COMMUNICATION ||--o{ COMMUNICATION_AUDIENCE : targets
+    NOTIFICATION ||--o{ NOTIFICATION_DELIVERY : has
+```
+
+## Notas de leitura
+
+- **Tenant → Condominium**: 1:N (um tenant pode ter mais de um condomínio no futuro, ex. administradoras — RN-071/futuro).
+- **Condominium → Block**: 1:N, **opcional** (RN-003). `Unit.blockId` é nullable.
+- **Person ↔ User**: 1:0..1 — pessoa pode existir sem conta (dependente sem login, RN-011).
+- **User → CondominiumMembership → Role**: caminho de autorização. Um `User` tem N `CondominiumMembership` (uma por condomínio em que participa), cada membership tem N `Role` via `MembershipRole`.
+- **PersonUnit**: tabela de histórico (não é apagada); `endDate` nulo = vínculo ativo.
+- **Reservation** é o aggregate mais sensível: liga `Space`, `Unit` e `User` (requestedBy), e é pai de `ReservationGuest`/`ReservationVisitorVehicle`.
+- Constraint de **não sobreposição de reserva** (EXCLUDE gist por `spaceId` + `tsrange(startAt,endAt)` filtrando status ativo) não é representável em Mermaid/Prisma — está documentada como migration manual em `apps/api/prisma/migrations_manual/`.

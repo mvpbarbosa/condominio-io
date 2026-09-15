@@ -1,0 +1,79 @@
+# Condomín.io — Documento 06: Testing Strategy
+
+## Pirâmide
+
+- **Unit (Vitest)** — Entities, Value Objects, Policies, Specifications, Use Cases
+  (com repositories mockados), Domain Services.
+- **Integration (Vitest + Postgres real via Docker)** — Repositories, transactions,
+  constraints (inclui a EXCLUDE de reserva), tenant isolation.
+- **E2E (Playwright)** — fluxos completos ponta-a-ponta.
+
+## Convenções de arquivo
+
+| Camada      | Local                               | Padrão          | Comando                    |
+| ----------- | ----------------------------------- | --------------- | -------------------------- |
+| Unit        | ao lado do código em `apps/api/src` | `*.spec.ts`     | `npm run test:unit`        |
+| Integration | `apps/api/test/integration`         | `*.int-spec.ts` | `npm run test:integration` |
+| E2E         | `apps/api/test/e2e`                 | `*.e2e.ts`      | `npm run test:e2e`         |
+
+- Vitest usa `unplugin-swc` para manter `emitDecoratorMetadata` (DI do NestJS em testes).
+- O Playwright builda a API e sobe `node dist/main.js` na porta 3100; até existir frontend os
+  E2E usam o fixture `request` (sem browser).
+- Onde cada camada roda localmente: `pre-commit` (unit + build) e `pre-push` (integration + E2E)
+  — ver [ADR-0002](adr/0002-estrategia-de-testes-e-hooks.md) e `docs/08-engineering-workflow.md`.
+
+## Unit — exemplo de cobertura obrigatória (CreateReservationUseCase)
+
+```
+✓ cria reserva
+✓ rejeita espaço inexistente
+✓ rejeita espaço inativo
+✓ rejeita conflito de horário
+✓ respeita capacidade
+✓ respeita limite de convidados
+✓ respeita antecedência mínima/máxima
+✓ respeita duração configurada
+✓ respeita limite de reservas por período
+✓ respeita permissão do usuário
+✓ respeita inadimplência quando policy habilitada
+✓ cria PENDING quando approvalRequired=true
+✓ cria CONFIRMED quando approvalRequired=false
+✓ publica ReservationCreated
+```
+
+Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escrita.
+
+## Integration — focos obrigatórios
+
+1. **Multi-tenancy**: usuário do Tenant A nunca lê/escreve recurso do Tenant B, mesmo
+   com ID válido (teste de IDOR).
+2. **Concorrência**: duas requisições concorrentes tentando confirmar reservas
+   sobrepostas — apenas uma pode ter sucesso; a outra recebe `RESERVATION_CONFLICT`
+   vindo da constraint do banco, não de lock de aplicação.
+3. **Transações**: falha ao inserir `ReservationGuest` deve fazer rollback da
+   `Reservation` inteira (nada parcialmente persistido).
+4. **Idempotência do job de expiração**: rodar `ExpireReservationUseCase` duas vezes
+   sobre a mesma reserva não duplica eventos nem corrompe o estado.
+
+## E2E (Playwright) — fluxos oficiais
+
+| ID     | Fluxo                                                                              |
+| ------ | ---------------------------------------------------------------------------------- |
+| E2E-01 | Onboarding completo (cadastro → convite → aceite → senha → dashboard)              |
+| E2E-02 | Reserva (login morador → espaço → data/horário → convidados → veículo → confirmar) |
+| E2E-03 | Aprovação (reserva PENDING → admin aprova → CONFIRMED)                             |
+| E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                     |
+| E2E-05 | Permissões (morador não pode aprovar; admin pode)                                  |
+| E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)     |
+
+## Fixtures Playwright (evitar duplicação de setup)
+
+`authenticatedUser`, `residentUser`, `adminUser`, `condominium`, `unit`, `space`, `reservation`.
+Cada fixture cria e limpa seu próprio dado via API/seed — nunca depende de estado
+deixado por outro teste.
+
+## Onde rodar cada camada no CI
+
+Install → Lint → Typecheck → Unit → Integration (Postgres em container) → Build → E2E →
+Security (dependência + secrets scan) → Deploy. Nenhum merge para `dev` ou `master` sem os
+checks obrigatórios passando.

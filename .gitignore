@@ -1,0 +1,32 @@
+# dependências
+node_modules/
+
+# build
+dist/
+*.tsbuildinfo
+
+# testes
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# prisma client gerado
+**/generated/
+
+# ambiente
+.env
+.env.*
+!.env.example
+
+# logs / SO / editores
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code — overrides pessoais
+.claude/settings.local.json
