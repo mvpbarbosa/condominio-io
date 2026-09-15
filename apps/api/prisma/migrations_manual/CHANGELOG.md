@@ -23,3 +23,17 @@ Revisão 2026-09-15 ([ADR-0004](../../../../docs/adr/0004-convencoes-de-banco-e-
 - `CHECK (end_at > start_at)` adicionado como defesa de banco da invariante do VO `DateRange`;
 - `CREATE EXTENSION btree_gist` passou a ser feito aqui (em vez de `extensions` no schema, que é
   experimental no Prisma 7).
+
+## 002_unique_nulls_not_distinct.sql
+
+Aplicado em: `prisma/migrations/20260915000000_init`.
+
+Recria dois índices únicos gerados pelo Prisma com `NULLS NOT DISTINCT` (PostgreSQL 15+). Sem
+isso, o Postgres considera cada NULL diferente e aceitaria:
+
+- duas unidades `"101"` sem bloco no mesmo condomínio (`units.block_id` nulo — RN-003 permite
+  condomínio sem blocos, mas a unidade continua precisando ser identificável);
+- duas roles globais de plataforma com o mesmo nome (`roles.condominium_id` nulo).
+
+Validação só na aplicação não basta: requisições concorrentes criariam duplicatas. Os nomes dos
+índices são mantidos para o Prisma continuar associando-os aos `@@unique` do schema.

@@ -175,6 +175,7 @@ model Role {
   permissions RolePermission[]
   memberships MembershipRole[]
 
+  // NULLS NOT DISTINCT aplicado na migration: role global não repete nome.
   @@unique([condominiumId, name])
   @@map("roles")
 }
@@ -313,6 +314,7 @@ model Unit {
   vehicles      Vehicle[]
   reservations  Reservation[]
 
+  // NULLS NOT DISTINCT aplicado na migration: unidade sem bloco não repete identificador.
   @@unique([condominiumId, blockId, identifier])
   @@index([condominiumId])
   @@map("units")
