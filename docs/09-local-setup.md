@@ -6,6 +6,7 @@
 | ----------------- | ----------------- | ---------------------------------------------------------------------------- |
 | Node.js           | 24 LTS (`.nvmrc`) | Versões ímpares (ex. 25) não são LTS; o Vitest 5 emite aviso de engine nelas |
 | npm               | 11+               | Vem com o Node                                                               |
+| WSL 2             | —                 | Obrigatório para o Docker Desktop no Windows Home (`wsl --install`, admin)   |
 | Docker Desktop    | recente           | Postgres e Redis locais; necessário para `pre-push`                          |
 | Git               | 2.4x+             | Identidade configurada (`user.name` / `user.email`)                          |
 | GitHub CLI (`gh`) | recente           | Opcional — abrir PRs pelo terminal                                           |
@@ -15,10 +16,32 @@
 ```bash
 git clone <url-do-repositorio> condominio-io
 cd condominio-io
-npm ci                      # instala dependências e ativa os git hooks (husky)
+npm ci                      # instala dependências, gera o Prisma Client e ativa os git hooks
 cp apps/api/.env.example apps/api/.env
 docker compose up -d        # Postgres 17 (5432) + Redis 7 (6379)
+npm run prisma:migrate:deploy --workspace @condominio/api
 ```
+
+## Banco de dados (Prisma 7)
+
+Configuração em `apps/api/prisma.config.ts` (lê `DATABASE_URL` do `apps/api/.env`).
+Convenções em [ADR-0004](adr/0004-convencoes-de-banco-e-prisma-7.md).
+
+```bash
+npm run prisma:generate --workspace @condominio/api        # regera o client em src/generated/prisma
+npm run prisma:migrate:dev --workspace @condominio/api     # cria/aplica migration em desenvolvimento
+npm run prisma:migrate:deploy --workspace @condominio/api  # aplica migrations pendentes
+npm run prisma:studio --workspace @condominio/api          # inspeção visual do banco
+```
+
+- Constraints que o Prisma não gera (EXCLUDE de reserva, CHECK, extensões) ficam no SQL da
+  migration — use a skill `condominio-prisma-migration` ao alterar o schema.
+- Testes de integração usam um banco separado (`DATABASE_URL_TEST`, padrão
+  `condominio_test`). O global setup só aceita bancos cujo nome termina em `_test`, cria o banco
+  se não existir e aplica as migrations com `prisma migrate deploy` (não destrutivo); cada teste
+  começa com `TRUNCATE` das tabelas.
+- Se uma migration já aplicada for alterada durante o desenvolvimento, recrie o banco de teste
+  manualmente: `docker compose exec postgres dropdb -U condominio condominio_test`.
 
 ## Rodando a API
 
@@ -54,3 +77,8 @@ npm run format              # aplica Prettier
   Corrija e faça o commit novamente; não use `--no-verify`.
 - **`pre-push` falhando em integration/E2E**: confirme que o Docker está rodando
   (`docker compose ps`) e que a porta 3100 está livre.
+- **`docker` retorna `500 Internal Server Error` em `dockerDesktopLinuxEngine`**: a engine Linux
+  não subiu — no Windows Home isso normalmente significa WSL 2 ausente. Rode `wsl --install`
+  como administrador, reinicie e abra o Docker Desktop novamente.
+- **`Cannot find module '.../generated/prisma/client'`**: rode `npm run prisma:generate
+--workspace @condominio/api`.

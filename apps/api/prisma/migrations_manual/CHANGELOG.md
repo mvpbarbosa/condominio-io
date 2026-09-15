@@ -1,9 +1,39 @@
 # Changelog de migrations manuais
 
+O Prisma não expressa `EXCLUDE`, `CHECK` nem extensões estáveis no schema. Esses trechos vivem no
+SQL das migrations em `prisma/migrations/`; este diretório guarda a referência canônica de cada um
+e o porquê. Toda migration que recriar uma tabela afetada deve reaplicar o arquivo correspondente.
+
 ## 001_reservation_no_overlap.sql
+
+Aplicado em: `prisma/migrations/20260915000000_init`.
 
 Adiciona `EXCLUDE USING gist` na tabela `reservations` para impedir, no nível do
 banco, que duas reservas ativas (PENDING/CONFIRMED) do mesmo espaço se sobreponham
 no tempo. Necessário porque a aplicação sozinha (validação + lock Redis) não é
 suficiente como garantia final sob concorrência real — ver RN-039/040 e
 docs/01-domain-model.md §7.
+
+Revisão 2026-09-15 ([ADR-0004](../../../../docs/adr/0004-convencoes-de-banco-e-prisma-7.md)):
+
+- a versão original referenciava `space_id`/`start_at`, mas o schema não mapeava colunas para
+  snake_case — a constraint falharia ao ser aplicada; o schema passou a usar `@map`;
+- `tsrange` → `tstzrange(start_at, end_at, '[)')`, pois as colunas passaram a `timestamptz`;
+  o intervalo semiaberto explícito garante que reservas encostadas não conflitem;
+- `CHECK (end_at > start_at)` adicionado como defesa de banco da invariante do VO `DateRange`;
+- `CREATE EXTENSION btree_gist` passou a ser feito aqui (em vez de `extensions` no schema, que é
+  experimental no Prisma 7).
+
+## 002_unique_nulls_not_distinct.sql
+
+Aplicado em: `prisma/migrations/20260915000000_init`.
+
+Recria dois índices únicos gerados pelo Prisma com `NULLS NOT DISTINCT` (PostgreSQL 15+). Sem
+isso, o Postgres considera cada NULL diferente e aceitaria:
+
+- duas unidades `"101"` sem bloco no mesmo condomínio (`units.block_id` nulo — RN-003 permite
+  condomínio sem blocos, mas a unidade continua precisando ser identificável);
+- duas roles globais de plataforma com o mesmo nome (`roles.condominium_id` nulo).
+
+Validação só na aplicação não basta: requisições concorrentes criariam duplicatas. Os nomes dos
+índices são mantidos para o Prisma continuar associando-os aos `@@unique` do schema.

@@ -4,11 +4,12 @@ Cada decisão técnica relevante do Condomín.io é registrada aqui, numerada e 
 Para mudar uma decisão, crie um ADR novo que substitui o anterior (e marque o antigo
 como `Substituído por ADR-XXXX`).
 
-| ADR                                          | Título                              | Status |
-| -------------------------------------------- | ----------------------------------- | ------ |
-| [0001](0001-monorepo-e-stack.md)             | Monorepo e versões da stack         | Aceito |
-| [0002](0002-estrategia-de-testes-e-hooks.md) | Estratégia de testes e git hooks    | Aceito |
-| [0003](0003-fluxo-git.md)                    | Fluxo Git, branches e Pull Requests | Aceito |
+| ADR                                            | Título                                   | Status |
+| ---------------------------------------------- | ---------------------------------------- | ------ |
+| [0001](0001-monorepo-e-stack.md)               | Monorepo e versões da stack              | Aceito |
+| [0002](0002-estrategia-de-testes-e-hooks.md)   | Estratégia de testes e git hooks         | Aceito |
+| [0003](0003-fluxo-git.md)                      | Fluxo Git, branches e Pull Requests      | Aceito |
+| [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7 | Aceito |
 
 ## Template
 
