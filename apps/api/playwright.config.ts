@@ -20,6 +20,15 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/health/live`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { NODE_ENV: 'test', PORT: String(PORT) },
+    env: {
+      NODE_ENV: 'test',
+      PORT: String(PORT),
+      LOG_LEVEL: 'silent',
+      SWAGGER_ENABLED: 'true',
+      RATE_LIMIT_MAX: '1000',
+      DATABASE_URL:
+        process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio',
+      REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+    },
   },
 });

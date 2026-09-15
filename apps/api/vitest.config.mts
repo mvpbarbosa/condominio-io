@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     environment: 'node',
+    setupFiles: ['reflect-metadata'],
     projects: [
       {
         extends: true,
