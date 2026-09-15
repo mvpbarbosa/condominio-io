@@ -108,6 +108,10 @@ jobs:
   security:
     name: Segurança (dependências + secrets)
     runs-on: ubuntu-latest
+    # gitleaks-action lista os commits do PR pela API, o que exige pull-requests: read.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
