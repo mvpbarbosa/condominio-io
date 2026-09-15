@@ -93,8 +93,12 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 
 ## Convenções de código e testes
 
-- Código da API em `apps/api/src`: `core/` (infra transversal: health, logger, erros, config)
-  e `modules/<bounded-context>/` (estrutura em camadas de `docs/03-architecture.md`).
+- Código da API em `apps/api/src`: `core/` (infra transversal: health, database, logger, erros,
+  config) e `modules/<bounded-context>/` (estrutura em camadas de `docs/03-architecture.md`).
+- Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
+  `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
+- Banco: snake_case, `timestamptz`, constraints fora do Prisma no SQL das migrations —
+  ver `docs/adr/0004-convencoes-de-banco-e-prisma-7.md` e skill `condominio-prisma-migration`.
 - A camada `domain/` não importa `@nestjs/*` nem `@prisma/*` — o ESLint bloqueia.
 - Testes: `*.spec.ts` ao lado do código (unit), `apps/api/test/integration/**/*.int-spec.ts`
   (integration), `apps/api/test/e2e/**/*.e2e.ts` (Playwright).

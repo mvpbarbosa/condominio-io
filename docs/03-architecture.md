@@ -40,7 +40,8 @@ apps/api/src/
 ├── main.ts          ← bootstrap
 ├── app.setup.ts     ← prefixo /api/v1 e configuração global compartilhada com os testes
 ├── app.module.ts
-├── core/            ← infraestrutura transversal sem regra de negócio (health, logger, erros, config)
+├── core/            ← infraestrutura transversal sem regra de negócio (health, database, logger, erros, config)
+├── generated/       ← Prisma Client gerado (não versionado)
 └── modules/         ← um diretório por bounded context da tabela acima
 ```
 

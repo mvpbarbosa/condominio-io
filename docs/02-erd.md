@@ -61,4 +61,6 @@ erDiagram
 - **User → CondominiumMembership → Role**: caminho de autorização. Um `User` tem N `CondominiumMembership` (uma por condomínio em que participa), cada membership tem N `Role` via `MembershipRole`.
 - **PersonUnit**: tabela de histórico (não é apagada); `endDate` nulo = vínculo ativo.
 - **Reservation** é o aggregate mais sensível: liga `Space`, `Unit` e `User` (requestedBy), e é pai de `ReservationGuest`/`ReservationVisitorVehicle`.
-- Constraint de **não sobreposição de reserva** (EXCLUDE gist por `spaceId` + `tsrange(startAt,endAt)` filtrando status ativo) não é representável em Mermaid/Prisma — está documentada como migration manual em `apps/api/prisma/migrations_manual/`.
+- Constraint de **não sobreposição de reserva** (EXCLUDE gist por `space_id` + `tstzrange(start_at, end_at, '[)')` filtrando status ativo) e `CHECK (end_at > start_at)` não são representáveis em Mermaid/Prisma — estão no SQL da migration inicial, com referência canônica em `apps/api/prisma/migrations_manual/`.
+- **Person.cpfHash**: único por tenant (`[tenant_id, cpf_hash]`), nunca global — evita vazamento de existência de CPF entre tenants (ADR-0004).
+- **Nomenclatura física**: tabelas, colunas e enums em `snake_case`; instantes em `timestamptz` (ADR-0004).

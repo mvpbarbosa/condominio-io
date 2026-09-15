@@ -30,8 +30,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 ### 2.1 Identity / Access
 
 - **Tenant**(id, name, status, createdAt)
-- **Person**(id, tenantId, fullName, birthDate?, phone?, cpfHash, cpfLast4, createdAt, updatedAt)
-  — CPF nunca fica em texto puro fora de uso pontual (ver VO CPF).
+- **Person**(id, tenantId, fullName, birthDate?, phone?, cpfHash?, cpfLast4?, createdAt, updatedAt)
+  — CPF nunca fica em texto puro fora de uso pontual (ver VO CPF). `cpfHash` é HMAC-SHA256 com
+  segredo da aplicação e é **único por tenant** (`[tenantId, cpfHash]`), nunca global — ver ADR-0004.
 - **User**(id, tenantId, personId, email, passwordHash, status[ACTIVE|INVITED|BLOCKED], lastLoginAt?)
 - **CondominiumMembership**(id, userId, condominiumId, status[ACTIVE|SUSPENDED], createdAt)
   — é o que torna "um usuário pode ter papéis diferentes por condomínio" (RN-061) possível.
@@ -96,16 +97,16 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 Critério aplicado (seção 41 do master spec: só criar VO se justifica invariante ou
 comportamento, não por "estética DDD"):
 
-| VO                                    | Justificativa                                                             | Não vira VO                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) | —                                                                                 |
-| **Phone**                             | Formato E.164 + normalização                                              | —                                                                                 |
-| **Email**                             | Formato + normalização (lowercase)                                        | —                                                                                 |
-| **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)            | —                                                                                 |
-| **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap  | —                                                                                 |
-| **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                  | —                                                                                 |
-| **Address**                           | Agrupa campos do Condominium, sem regra de negócio forte                  | Avaliar: pode ficar como colunas simples (`address` jsonb) sem VO dedicado no MVP |
-| **Money**                             | Não há cobrança processada no MVP (RN-047)                                | **Não criar agora** — `fee` fica como decimal simples até existir Charge/Payment  |
+| VO                                    | Justificativa                                                                                                                  | Não vira VO                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) + derivação do `cpfHash` via HMAC-SHA256 com segredo | —                                                                                 |
+| **Phone**                             | Formato E.164 + normalização                                                                                                   | —                                                                                 |
+| **Email**                             | Formato + normalização (lowercase)                                                                                             | —                                                                                 |
+| **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)                                                                 | —                                                                                 |
+| **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap                                                       | —                                                                                 |
+| **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                                                                       | —                                                                                 |
+| **Address**                           | Agrupa campos do Condominium, sem regra de negócio forte                                                                       | Avaliar: pode ficar como colunas simples (`address` jsonb) sem VO dedicado no MVP |
+| **Money**                             | Não há cobrança processada no MVP (RN-047)                                                                                     | **Não criar agora** — `fee` fica como decimal simples até existir Charge/Payment  |
 
 ## 4. Policies (regras configuráveis, não hardcoded)
 
@@ -153,10 +154,13 @@ Não confiar só em lock de aplicação/Redis. Estratégia em duas camadas:
 
 1. **Aplicação**: `NoConflictingReservationSpecification` roda dentro da mesma transação
    que insere a reserva.
-2. **Banco**: constraint de exclusão (`EXCLUDE USING gist` com `tsrange(start_at, end_at)`
-   - `space_id`) filtrando `status IN ('PENDING','CONFIRMED')`, via extensão `btree_gist`.
-     Isso é a fonte final de verdade — mesmo uma race condition na aplicação é barrada pelo
-     Postgres, que retorna erro de constraint traduzido para `RESERVATION_CONFLICT`.
+2. **Banco**: constraint de exclusão `reservations_no_overlap` (`EXCLUDE USING gist` com
+   `space_id WITH =` e `tstzrange(start_at, end_at, '[)') WITH &&`) filtrando
+   `status IN ('PENDING','CONFIRMED')`, via extensão `btree_gist`, mais
+   `CHECK (end_at > start_at)`. Isso é a fonte final de verdade — mesmo uma race condition na
+   aplicação é barrada pelo Postgres (SQLSTATE `23P01`), erro traduzido para
+   `RESERVATION_CONFLICT`. O intervalo é semiaberto: reservas encostadas não conflitam.
+   Coberto por `apps/api/test/integration/database-constraints.int-spec.ts`.
 
 ## 8. Multi-tenancy (regra crítica)
 
