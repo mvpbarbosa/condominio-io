@@ -164,6 +164,53 @@ describe('reservations_period_valid (CHECK constraint)', () => {
   });
 });
 
+describe('índices únicos com NULLS NOT DISTINCT', () => {
+  it('rejeita duas unidades com o mesmo identificador sem bloco no mesmo condomínio', async () => {
+    const ctx = await createSpaceContext('a'); // já cria a unidade "101" sem bloco
+
+    await expect(
+      prisma.unit.create({ data: { condominiumId: ctx.condominiumId, identifier: '101' } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('permite o mesmo identificador em blocos diferentes', async () => {
+    const ctx = await createSpaceContext('a');
+    const blockA = await prisma.block.create({
+      data: { condominiumId: ctx.condominiumId, name: 'A' },
+    });
+    const blockB = await prisma.block.create({
+      data: { condominiumId: ctx.condominiumId, name: 'B' },
+    });
+    await prisma.unit.create({
+      data: { condominiumId: ctx.condominiumId, blockId: blockA.id, identifier: '101' },
+    });
+
+    await expect(
+      prisma.unit.create({
+        data: { condominiumId: ctx.condominiumId, blockId: blockB.id, identifier: '101' },
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it('rejeita duas roles globais com o mesmo nome', async () => {
+    await prisma.role.create({ data: { name: 'platform-support' } });
+
+    await expect(prisma.role.create({ data: { name: 'platform-support' } })).rejects.toMatchObject({
+      code: 'P2002',
+    });
+  });
+
+  it('permite o mesmo nome de role em condomínios diferentes', async () => {
+    const tenantA = await createSpaceContext('a');
+    const tenantB = await createSpaceContext('b');
+    await prisma.role.create({ data: { condominiumId: tenantA.condominiumId, name: 'síndico' } });
+
+    await expect(
+      prisma.role.create({ data: { condominiumId: tenantB.condominiumId, name: 'síndico' } }),
+    ).resolves.toBeDefined();
+  });
+});
+
 describe('people.cpf_hash (único por tenant)', () => {
   it('rejeita o mesmo cpfHash duas vezes no mesmo tenant', async () => {
     const ctx = await createSpaceContext('a');
