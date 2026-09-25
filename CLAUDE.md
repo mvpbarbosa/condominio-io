@@ -93,8 +93,14 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 
 ## Convenções de código e testes
 
-- Código da API em `apps/api/src`: `core/` (infra transversal: health, database, logger, erros,
-  config) e `modules/<bounded-context>/` (estrutura em camadas de `docs/03-architecture.md`).
+- Código da API em `apps/api/src`: `core/` (infra transversal: config, logging, errors,
+  validation, database, redis, health, openapi) e `modules/<bounded-context>/` (estrutura em
+  camadas de `docs/03-architecture.md`).
+- Configuração: toda variável nova entra em `core/config/env.validation.ts`, `.env.example` e
+  docs/09. Injete `ConfigService<EnvironmentVariables, true>`, nunca leia `process.env` direto.
+- Erros HTTP: lance `HttpException` com `{ code, message }` quando houver `code` de negócio; o
+  filtro global monta o envelope. Nunca exponha mensagem interna em 5xx. Ver ADR-0005.
+- Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
 - Banco: snake_case, `timestamptz`, constraints fora do Prisma no SQL das migrations —

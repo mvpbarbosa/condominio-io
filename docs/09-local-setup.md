@@ -43,6 +43,24 @@ npm run prisma:studio --workspace @condominio/api          # inspeção visual d
 - Se uma migration já aplicada for alterada durante o desenvolvimento, recrie o banco de teste
   manualmente: `docker compose exec postgres dropdb -U condominio condominio_test`.
 
+## Variáveis de ambiente
+
+Validadas na inicialização por `apps/api/src/core/config/env.validation.ts`; a API não sobe com
+configuração inválida.
+
+| Variável            | Obrigatória | Padrão                                | Uso                                                  |
+| ------------------- | ----------- | ------------------------------------- | ---------------------------------------------------- |
+| `NODE_ENV`          | não         | `development`                         | `development`, `test` ou `production`                |
+| `PORT`              | não         | `3000`                                | Porta HTTP                                           |
+| `LOG_LEVEL`         | não         | `info`                                | `fatal` a `trace`, ou `silent`                       |
+| `DATABASE_URL`      | sim         |                                       | Postgres da aplicação                                |
+| `REDIS_URL`         | sim         |                                       | Redis                                                |
+| `CORS_ORIGINS`      | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção |
+| `RATE_LIMIT_TTL_MS` | não         | `60000`                               | Janela do rate limit                                 |
+| `RATE_LIMIT_MAX`    | não         | `100`                                 | Requisições por janela e por IP                      |
+| `SWAGGER_ENABLED`   | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                  |
+| `DATABASE_URL_TEST` | não         | `.../condominio_test`                 | Banco dos testes de integração                       |
+
 ## Rodando a API
 
 ```bash
@@ -50,6 +68,8 @@ npm run start:dev --workspace @condominio/api
 ```
 
 - Liveness: `GET http://localhost:3000/health/live`
+- Readiness (Postgres e Redis): `GET http://localhost:3000/health/ready`
+- Swagger: `http://localhost:3000/api/docs`
 - Rotas de produto: prefixo `/api/v1` (ver `docs/04-api.md`)
 
 ## Testes
