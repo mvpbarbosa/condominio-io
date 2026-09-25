@@ -1,5 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { DomainError, InvalidValueError } from '../../shared/domain/domain-error';
 import { ErrorCode } from './error-code';
+import { statusForDomainCode } from './domain-error-status';
 import type { FieldViolation } from './request-validation.exception';
 
 export interface ErrorBody {
@@ -90,9 +92,26 @@ function fromHttpException(exception: HttpException, requestId: string): ErrorRe
   return { status, body };
 }
 
+// Erros de domínio carregam code estável e mensagem sem dado do cliente (ADR-0007), por isso a
+// mensagem pode ir para a resposta.
+function fromDomainError(exception: DomainError, requestId: string): ErrorResponse {
+  const body: ErrorBody = {
+    code: exception.code,
+    message: exception.message,
+    requestId,
+  };
+  if (exception instanceof InvalidValueError) {
+    body.details = [{ field: exception.field, messages: [exception.message] }];
+  }
+  return { status: statusForDomainCode(exception.code), body };
+}
+
 export function buildErrorResponse(exception: unknown, requestId: string): ErrorResponse {
   if (exception instanceof HttpException) {
     return fromHttpException(exception, requestId);
+  }
+  if (exception instanceof DomainError) {
+    return fromDomainError(exception, requestId);
   }
   if (isBodyParserError(exception) && !isServerError(exception.status)) {
     const message =
