@@ -6,6 +6,7 @@ import type { AppConfigService } from '../config/app-config';
 import { NodeEnv } from '../config/env.validation';
 import { REDACTED, REDACTED_LOG_PATHS, sanitizeUrl } from './log-sanitizer';
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id';
+import { activeTraceContext } from './trace-context';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { REQUEST_ID_HEADER, resolveRequestId } from './request-id';
             return requestId;
           },
           customProps: (req: IncomingMessage & { id?: unknown }) => ({ requestId: req.id }),
+          mixin: () => activeTraceContext(),
           redact: { paths: REDACTED_LOG_PATHS, censor: REDACTED },
           serializers: {
             req: (req: { method: string; url: string }) => ({
