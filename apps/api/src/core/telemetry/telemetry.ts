@@ -22,6 +22,8 @@ export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | 
     instrumentations: [
       getNodeAutoInstrumentations({
         '@opentelemetry/instrumentation-fs': { enabled: false },
+        // O mixin de logs ja injeta traceId e spanId, e funciona tambem com a telemetria desligada.
+        '@opentelemetry/instrumentation-pino': { enabled: false },
         '@opentelemetry/instrumentation-http': {
           ignoreIncomingRequestHook: (request: IncomingMessage) =>
             request.url?.startsWith('/health/') ?? false,
