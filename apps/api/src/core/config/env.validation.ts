@@ -41,6 +41,8 @@ function parseBoolean(value: unknown): unknown {
   return value;
 }
 
+export const DEVELOPMENT_JWT_ACCESS_SECRET = 'development-jwt-access-secret-change-me';
+
 export const DEVELOPMENT_CPF_HASH_SECRET = 'development-cpf-hash-secret-change-me';
 
 export class EnvironmentVariables {
@@ -99,6 +101,20 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(16)
   CPF_HASH_SECRET: string = DEVELOPMENT_CPF_HASH_SECRET;
+
+  @IsString()
+  @MinLength(32)
+  JWT_ACCESS_SECRET: string = DEVELOPMENT_JWT_ACCESS_SECRET;
+
+  @IsInt()
+  @Min(60)
+  @Max(3600)
+  ACCESS_TOKEN_TTL_SECONDS: number = 900;
+
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  REFRESH_TOKEN_TTL_DAYS: number = 30;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
@@ -119,6 +135,12 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
   }
   if (env.NODE_ENV === NodeEnv.Production && env.CPF_HASH_SECRET === DEVELOPMENT_CPF_HASH_SECRET) {
     problems.push('CPF_HASH_SECRET must not use the development value in production');
+  }
+  if (
+    env.NODE_ENV === NodeEnv.Production &&
+    env.JWT_ACCESS_SECRET === DEVELOPMENT_JWT_ACCESS_SECRET
+  ) {
+    problems.push('JWT_ACCESS_SECRET must not use the development value in production');
   }
   if (problems.length > 0) {
     throw new Error(`Invalid environment configuration: ${problems.join('; ')}`);
