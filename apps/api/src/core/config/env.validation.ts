@@ -5,7 +5,9 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
+  IsUrl,
   Max,
   Min,
   validateSync,
@@ -74,6 +76,22 @@ export class EnvironmentVariables {
   @Transform((params) => parseBoolean(rawValue(params)))
   @IsBoolean()
   SWAGGER_ENABLED: boolean = false;
+
+  @Transform((params) => parseBoolean(rawValue(params)))
+  @IsBoolean()
+  OTEL_ENABLED: boolean = false;
+
+  @IsString()
+  @IsNotEmpty()
+  OTEL_SERVICE_NAME: string = 'condominio-api';
+
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  OTEL_EXPORTER_OTLP_ENDPOINT?: string;
+
+  @IsInt()
+  @Min(1000)
+  OTEL_METRICS_INTERVAL_MS: number = 60_000;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
@@ -88,6 +106,9 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
   const problems = validateSync(env).flatMap((error) => Object.values(error.constraints ?? {}));
   if (env.NODE_ENV === NodeEnv.Production && env.CORS_ORIGINS.includes('*')) {
     problems.push('CORS_ORIGINS must not contain * in production');
+  }
+  if (env.OTEL_ENABLED && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+    problems.push('OTEL_EXPORTER_OTLP_ENDPOINT is required when OTEL_ENABLED is true');
   }
   if (problems.length > 0) {
     throw new Error(`Invalid environment configuration: ${problems.join('; ')}`);
