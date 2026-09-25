@@ -5,6 +5,7 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: './test/e2e',
+  globalSetup: './test/e2e/global-setup.ts',
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: isCI,
