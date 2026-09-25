@@ -43,6 +43,7 @@ apps/api/src/
 ├── core/            ← infraestrutura transversal sem regra de negócio:
 │                      config, logging, errors, validation, database, redis, health, openapi
 ├── generated/       ← Prisma Client gerado (não versionado)
+├── shared/          ← base de domínio compartilhada (Entity, AggregateRoot, erros, value objects)
 └── modules/         ← um diretório por bounded context da tabela acima
 ```
 

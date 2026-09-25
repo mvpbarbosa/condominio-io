@@ -12,6 +12,7 @@ como `Substituído por ADR-XXXX`).
 | [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7 | Aceito |
 | [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                   | Aceito |
 | [0006](0006-telemetria-opentelemetry.md)       | Telemetria com OpenTelemetry             | Aceito |
+| [0007](0007-dominio-identity.md)               | Base de domínio e modelagem do identity  | Aceito |
 
 ## Template
 
