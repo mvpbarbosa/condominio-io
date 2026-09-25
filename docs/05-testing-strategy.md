@@ -65,6 +65,7 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                     |
 | E2E-05 | Permissões (morador não pode aprovar; admin pode)                                  |
 | E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)     |
+| E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)               |
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

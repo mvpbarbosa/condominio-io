@@ -34,6 +34,10 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   — CPF nunca fica em texto puro fora de uso pontual (ver VO CPF). `cpfHash` é HMAC-SHA256 com
   segredo da aplicação e é **único por tenant** (`[tenantId, cpfHash]`), nunca global — ver ADR-0004.
 - **User**(id, tenantId, personId, email, passwordHash, status[ACTIVE|INVITED|BLOCKED], lastLoginAt?)
+  — `email` é único na plataforma, não por tenant: o login não informa tenant (ADR-0008).
+- **RefreshToken**(id, userId, familyId, tokenHash, expiresAt, createdAt, revokedAt?, replacedByTokenId?)
+  — sessão de refresh; só o hash é guardado, a rotação marca o anterior como substituído e o reuso
+  de um token já substituído revoga a família inteira do login (ADR-0008).
 - **CondominiumMembership**(id, userId, condominiumId, status[ACTIVE|SUSPENDED], createdAt)
   — é o que torna "um usuário pode ter papéis diferentes por condomínio" (RN-061) possível.
 - **Role**(id, condominiumId? [null = role global da plataforma], name, isSystemDefault)
