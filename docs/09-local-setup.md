@@ -18,7 +18,7 @@ git clone <url-do-repositorio> condominio-io
 cd condominio-io
 npm ci                      # instala dependências, gera o Prisma Client e ativa os git hooks
 cp apps/api/.env.example apps/api/.env
-docker compose up -d        # Postgres 17 (5432) + Redis 7 (6379)
+docker compose up -d        # Postgres 17 (5432), Redis 7 (6379) e Jaeger (16686, OTLP 4318)
 npm run prisma:migrate:deploy --workspace @condominio/api
 ```
 
@@ -48,18 +48,22 @@ npm run prisma:studio --workspace @condominio/api          # inspeção visual d
 Validadas na inicialização por `apps/api/src/core/config/env.validation.ts`; a API não sobe com
 configuração inválida.
 
-| Variável            | Obrigatória | Padrão                                | Uso                                                  |
-| ------------------- | ----------- | ------------------------------------- | ---------------------------------------------------- |
-| `NODE_ENV`          | não         | `development`                         | `development`, `test` ou `production`                |
-| `PORT`              | não         | `3000`                                | Porta HTTP                                           |
-| `LOG_LEVEL`         | não         | `info`                                | `fatal` a `trace`, ou `silent`                       |
-| `DATABASE_URL`      | sim         |                                       | Postgres da aplicação                                |
-| `REDIS_URL`         | sim         |                                       | Redis                                                |
-| `CORS_ORIGINS`      | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção |
-| `RATE_LIMIT_TTL_MS` | não         | `60000`                               | Janela do rate limit                                 |
-| `RATE_LIMIT_MAX`    | não         | `100`                                 | Requisições por janela e por IP                      |
-| `SWAGGER_ENABLED`   | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                  |
-| `DATABASE_URL_TEST` | não         | `.../condominio_test`                 | Banco dos testes de integração                       |
+| Variável                      | Obrigatória | Padrão                                | Uso                                                  |
+| ----------------------------- | ----------- | ------------------------------------- | ---------------------------------------------------- |
+| `NODE_ENV`                    | não         | `development`                         | `development`, `test` ou `production`                |
+| `PORT`                        | não         | `3000`                                | Porta HTTP                                           |
+| `LOG_LEVEL`                   | não         | `info`                                | `fatal` a `trace`, ou `silent`                       |
+| `DATABASE_URL`                | sim         |                                       | Postgres da aplicação                                |
+| `REDIS_URL`                   | sim         |                                       | Redis                                                |
+| `CORS_ORIGINS`                | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção |
+| `RATE_LIMIT_TTL_MS`           | não         | `60000`                               | Janela do rate limit                                 |
+| `RATE_LIMIT_MAX`              | não         | `100`                                 | Requisições por janela e por IP                      |
+| `SWAGGER_ENABLED`             | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                  |
+| `OTEL_ENABLED`                | não         | `false`                               | Liga o OpenTelemetry; exige endpoint OTLP            |
+| `OTEL_SERVICE_NAME`           | não         | `condominio-api`                      | Nome do serviço nos traces                           |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | não         |                                       | Coletor OTLP HTTP, ex. `http://localhost:4318`       |
+| `OTEL_METRICS_INTERVAL_MS`    | não         | `60000`                               | Intervalo de exportação de métricas                  |
+| `DATABASE_URL_TEST`           | não         | `.../condominio_test`                 | Banco dos testes de integração                       |
 
 ## Rodando a API
 
@@ -70,6 +74,7 @@ npm run start:dev --workspace @condominio/api
 - Liveness: `GET http://localhost:3000/health/live`
 - Readiness (Postgres e Redis): `GET http://localhost:3000/health/ready`
 - Swagger: `http://localhost:3000/api/docs`
+- Traces (com OTEL_ENABLED=true): `http://localhost:16686`
 - Rotas de produto: prefixo `/api/v1` (ver `docs/04-api.md`)
 
 ## Testes

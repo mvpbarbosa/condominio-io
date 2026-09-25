@@ -8,14 +8,15 @@ Arquitetura: **Modular Monolith** com camadas Presentation → Application → D
 
 ## Stack
 
-| Camada        | Tecnologia                                       |
-| ------------- | ------------------------------------------------ |
-| API           | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
-| Persistência  | PostgreSQL 17, Prisma                            |
-| Filas / cache | Redis 7, BullMQ                                  |
-| Testes        | Vitest (unit + integration), Playwright (E2E)    |
-| Qualidade     | ESLint, Prettier, Husky, lint-staged, commitlint |
-| CI            | GitHub Actions                                   |
+| Camada          | Tecnologia                                       |
+| --------------- | ------------------------------------------------ |
+| API             | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
+| Persistência    | PostgreSQL 17, Prisma                            |
+| Filas / cache   | Redis 7, BullMQ                                  |
+| Testes          | Vitest (unit + integration), Playwright (E2E)    |
+| Qualidade       | ESLint, Prettier, Husky, lint-staged, commitlint |
+| CI              | GitHub Actions                                   |
+| Observabilidade | OpenTelemetry (OTLP), Jaeger local               |
 
 Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
 

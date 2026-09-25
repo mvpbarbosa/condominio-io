@@ -42,6 +42,21 @@ Negócio: `reservations_created`, `reservations_confirmed`, `reservations_reject
 
 ## Tracing
 
+### Implementação atual (traces e métricas)
+
+Ver [ADR-0006](adr/0006-telemetria-opentelemetry.md).
+
+- SDK Node do OpenTelemetry iniciado antes do NestJS, em `apps/api/src/core/telemetry`.
+- Liga apenas com `OTEL_ENABLED=true` e `OTEL_EXPORTER_OTLP_ENDPOINT` válido; a validação de
+  ambiente rejeita a combinação incompleta. Sem isso a API roda sem telemetria.
+- Exportação OTLP sobre HTTP para traces e métricas, com intervalo de métricas configurável
+  (`OTEL_METRICS_INTERVAL_MS`, padrão 60 s).
+- Instrumentação automática de HTTP, Express, NestJS, Postgres e Redis; `fs` desligada e
+  `/health/*` fora dos traces.
+- Logs emitidos dentro de um span carregam `traceId` e `spanId` junto do `requestId`.
+- Local: `docker compose up -d` sobe um Jaeger com UI em http://localhost:16686.
+- Métricas de negócio desta seção entram junto com os use cases que as emitem.
+
 Span por camada: `Controller → Use Case → Database → Queue → Notification`. Mesmo em
 Modular Monolith, isso facilita diagnóstico e uma futura extração de módulo para serviço
 próprio.

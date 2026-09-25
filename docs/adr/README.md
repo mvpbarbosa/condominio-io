@@ -11,6 +11,7 @@ como `Substituído por ADR-XXXX`).
 | [0003](0003-fluxo-git.md)                      | Fluxo Git, branches e Pull Requests      | Aceito |
 | [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7 | Aceito |
 | [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                   | Aceito |
+| [0006](0006-telemetria-opentelemetry.md)       | Telemetria com OpenTelemetry             | Aceito |
 
 ## Template
 
