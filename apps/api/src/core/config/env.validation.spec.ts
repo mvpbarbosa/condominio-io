@@ -66,4 +66,34 @@ describe('validateEnv', () => {
   it('permite CORS com * fora de produção', () => {
     expect(validateEnv({ ...REQUIRED, CORS_ORIGINS: '*' }).CORS_ORIGINS).toEqual(['*']);
   });
+  it('mantém a telemetria desligada por padrão', () => {
+    const env = validateEnv({ ...REQUIRED });
+
+    expect(env.OTEL_ENABLED).toBe(false);
+    expect(env.OTEL_SERVICE_NAME).toBe('condominio-api');
+    expect(env.OTEL_METRICS_INTERVAL_MS).toBe(60_000);
+  });
+
+  it('exige endpoint OTLP quando a telemetria é habilitada', () => {
+    expect(() => validateEnv({ ...REQUIRED, OTEL_ENABLED: 'true' })).toThrow(
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+    );
+  });
+
+  it('aceita telemetria habilitada com endpoint', () => {
+    const env = validateEnv({
+      ...REQUIRED,
+      OTEL_ENABLED: 'true',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318',
+    });
+
+    expect(env.OTEL_ENABLED).toBe(true);
+    expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe('http://localhost:4318');
+  });
+
+  it('rejeita endpoint OTLP inválido', () => {
+    expect(() =>
+      validateEnv({ ...REQUIRED, OTEL_EXPORTER_OTLP_ENDPOINT: 'localhost:4318' }),
+    ).toThrow('OTEL_EXPORTER_OTLP_ENDPOINT');
+  });
 });
