@@ -23,12 +23,20 @@ backend específico.
 4. **Instrumentação automática** de HTTP, Express, NestJS, Postgres (`pg`) e Redis (`ioredis`).
    A instrumentação de `fs` fica desligada por ruído, e as chamadas a `/health/*` não viram span,
    pelo mesmo motivo de não gerarem log de acesso.
-5. **Correlação com os logs**: cada linha de log emitida dentro de um span carrega `traceId` e
+5. **Consequências da instrumentação automática**, verificadas com o Jaeger local:
+   - a requisição ignorada do health suprime também os spans filhos, então as consultas de
+     Postgres e Redis feitas pelo readiness não viram trace. É o comportamento desejado: probes
+     rodam a cada poucos segundos e poluiriam o trace.
+   - a instrumentação do Redis só cria span dentro de um span pai (`requireParentSpan`), ou seja,
+     dentro de uma requisição ou job instrumentado. A do Postgres cria span mesmo sem pai.
+   - a instrumentação automática do pino fica desligada, porque injeta `trace_id`/`span_id` em
+     snake_case e duplicaria os campos do mixin do projeto.
+6. **Correlação com os logs**: cada linha de log emitida dentro de um span carrega `traceId` e
    `spanId`, ao lado do `requestId` que já existia.
-6. **Métricas** exportadas periodicamente (`OTEL_METRICS_INTERVAL_MS`, padrão 60 s), por enquanto só
+7. **Métricas** exportadas periodicamente (`OTEL_METRICS_INTERVAL_MS`, padrão 60 s), por enquanto só
    as técnicas vindas da instrumentação automática. As métricas de negócio de docs/06
    (`reservations_created` e afins) entram junto com os use cases que as emitem.
-7. **Local**: `docker-compose.yml` sobe um Jaeger all-in-one com OTLP habilitado, com UI em
+8. **Local**: `docker-compose.yml` sobe um Jaeger all-in-one com OTLP habilitado, com UI em
    `http://localhost:16686`.
 
 ## Alternativas consideradas

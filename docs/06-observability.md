@@ -55,6 +55,9 @@ Ver [ADR-0006](adr/0006-telemetria-opentelemetry.md).
   `/health/*` fora dos traces.
 - Logs emitidos dentro de um span carregam `traceId` e `spanId` junto do `requestId`.
 - Local: `docker compose up -d` sobe um Jaeger com UI em http://localhost:16686.
+- Spans de Postgres e Redis aparecem dentro da requisição que os originou. O readiness é exceção:
+  como `/health/*` é ignorado, suas consultas não viram trace.
+- A instrumentação do Redis exige um span pai; a do Postgres não.
 - Métricas de negócio desta seção entram junto com os use cases que as emitem.
 
 Span por camada: `Controller → Use Case → Database → Queue → Notification`. Mesmo em
