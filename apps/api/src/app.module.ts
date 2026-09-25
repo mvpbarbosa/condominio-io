@@ -9,6 +9,7 @@ import { HttpExceptionFilter } from './core/errors/http-exception.filter';
 import { HealthModule } from './core/health/health.module';
 import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
+import { IdentityModule } from './modules/identity/identity.module';
 import { createValidationPipe } from './core/validation/validation-pipe';
 
 @Module({
@@ -29,6 +30,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     DatabaseModule,
     RedisModule,
     HealthModule,
+    IdentityModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

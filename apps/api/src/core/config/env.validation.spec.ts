@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NodeEnv, validateEnv } from './env.validation';
+import { DEVELOPMENT_CPF_HASH_SECRET, NodeEnv, validateEnv } from './env.validation';
 
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
@@ -37,7 +37,13 @@ describe('validateEnv', () => {
   });
 
   it('desabilita o Swagger por padrão em produção', () => {
-    expect(validateEnv({ ...REQUIRED, NODE_ENV: 'production' }).SWAGGER_ENABLED).toBe(false);
+    const env = validateEnv({
+      ...REQUIRED,
+      NODE_ENV: 'production',
+      CPF_HASH_SECRET: 'segredo-de-producao-bem-longo',
+    });
+
+    expect(env.SWAGGER_ENABLED).toBe(false);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL'])('rejeita configuração sem %s', (key) => {
@@ -95,5 +101,33 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ ...REQUIRED, OTEL_EXPORTER_OTLP_ENDPOINT: 'localhost:4318' }),
     ).toThrow('OTEL_EXPORTER_OTLP_ENDPOINT');
+  });
+  it('usa o segredo de CPF de desenvolvimento por padrão', () => {
+    expect(validateEnv({ ...REQUIRED }).CPF_HASH_SECRET).toBe(DEVELOPMENT_CPF_HASH_SECRET);
+  });
+
+  it('recusa o segredo de desenvolvimento em produção', () => {
+    expect(() =>
+      validateEnv({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        CORS_ORIGINS: 'https://app.condominio.io',
+      }),
+    ).toThrow('CPF_HASH_SECRET');
+  });
+
+  it('aceita segredo próprio em produção', () => {
+    const env = validateEnv({
+      ...REQUIRED,
+      NODE_ENV: 'production',
+      CORS_ORIGINS: 'https://app.condominio.io',
+      CPF_HASH_SECRET: 'segredo-de-producao-bem-longo',
+    });
+
+    expect(env.CPF_HASH_SECRET).toBe('segredo-de-producao-bem-longo');
+  });
+
+  it('rejeita segredo de CPF curto demais', () => {
+    expect(() => validateEnv({ ...REQUIRED, CPF_HASH_SECRET: 'curto' })).toThrow('CPF_HASH_SECRET');
   });
 });

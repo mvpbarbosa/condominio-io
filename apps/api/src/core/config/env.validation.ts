@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  MinLength,
   Max,
   Min,
   validateSync,
@@ -39,6 +40,8 @@ function parseBoolean(value: unknown): unknown {
   if (value === 'false') return false;
   return value;
 }
+
+export const DEVELOPMENT_CPF_HASH_SECRET = 'development-cpf-hash-secret-change-me';
 
 export class EnvironmentVariables {
   @IsEnum(NodeEnv)
@@ -92,6 +95,10 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1000)
   OTEL_METRICS_INTERVAL_MS: number = 60_000;
+
+  @IsString()
+  @MinLength(16)
+  CPF_HASH_SECRET: string = DEVELOPMENT_CPF_HASH_SECRET;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
@@ -109,6 +116,9 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
   }
   if (env.OTEL_ENABLED && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     problems.push('OTEL_EXPORTER_OTLP_ENDPOINT is required when OTEL_ENABLED is true');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.CPF_HASH_SECRET === DEVELOPMENT_CPF_HASH_SECRET) {
+    problems.push('CPF_HASH_SECRET must not use the development value in production');
   }
   if (problems.length > 0) {
     throw new Error(`Invalid environment configuration: ${problems.join('; ')}`);
