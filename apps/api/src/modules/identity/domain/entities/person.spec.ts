@@ -55,4 +55,20 @@ describe('Person', () => {
     expect(person.fullName).toBe('Maria Silva');
     expect(() => person.rename('A')).toThrow('fullName is invalid');
   });
+  it('restaurada do banco traz apenas os últimos dígitos do CPF', () => {
+    const person = Person.restore('person-1', {
+      tenantId: 'tenant-1',
+      fullName: 'Maria da Silva',
+      cpfLast4: '4725',
+    });
+
+    expect(person.cpf).toBeUndefined();
+    expect(person.cpfLast4).toBe('4725');
+  });
+
+  it('deriva cpfLast4 do CPF completo na criação', () => {
+    const person = Person.create({ ...base, cpf: Cpf.create('529.982.247-25') }, NOW);
+
+    expect(person.cpfLast4).toBe('4725');
+  });
 });
