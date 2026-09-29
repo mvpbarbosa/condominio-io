@@ -86,6 +86,7 @@ describe('pessoas e unidades no Postgres', () => {
     const first = await createResident.execute({
       tenantId: context.tenantId,
       condominiumId: context.condominiumId,
+      timeZone: 'America/Sao_Paulo',
       fullName: 'Maria da Silva',
       unitId: context.unitIds[0],
       relationType: RelationType.Owner,
@@ -94,6 +95,7 @@ describe('pessoas e unidades no Postgres', () => {
     const second = await createResident.execute({
       tenantId: context.tenantId,
       condominiumId: context.condominiumId,
+      timeZone: 'America/Sao_Paulo',
       fullName: 'Maria da Silva',
       unitId: context.unitIds[1],
       relationType: RelationType.Owner,
@@ -112,6 +114,7 @@ describe('pessoas e unidades no Postgres', () => {
     await createResident.execute({
       tenantId: context.tenantId,
       condominiumId: context.condominiumId,
+      timeZone: 'America/Sao_Paulo',
       fullName: 'João Pereira',
       unitId: context.unitIds[0],
       relationType: RelationType.Resident,
@@ -122,6 +125,7 @@ describe('pessoas e unidades no Postgres', () => {
       createResident.execute({
         tenantId: context.tenantId,
         condominiumId: context.condominiumId,
+        timeZone: 'America/Sao_Paulo',
         fullName: 'João Pereira',
         unitId: context.unitIds[1],
         relationType: RelationType.Tenant,
@@ -136,6 +140,7 @@ describe('pessoas e unidades no Postgres', () => {
     const created = await createResident.execute({
       tenantId: context.tenantId,
       condominiumId: context.condominiumId,
+      timeZone: 'America/Sao_Paulo',
       fullName: 'Ana Costa',
       unitId: context.unitIds[0],
       relationType: RelationType.Resident,
@@ -167,6 +172,7 @@ describe('pessoas e unidades no Postgres', () => {
       await createResident.execute({
         tenantId: context.tenantId,
         condominiumId: context.condominiumId,
+        timeZone: 'America/Sao_Paulo',
         fullName: name,
         unitId: context.unitIds[index],
         relationType: RelationType.Resident,
@@ -175,6 +181,7 @@ describe('pessoas e unidades no Postgres', () => {
     await createResident.execute({
       tenantId: other.tenantId,
       condominiumId: other.condominiumId,
+      timeZone: 'America/Sao_Paulo',
       fullName: 'Pessoa de Fora',
       unitId: other.unitIds[0],
       relationType: RelationType.Resident,

@@ -60,6 +60,14 @@ async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
   const tenantId = tenant.id;
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
   await prisma.request.deleteMany({ where: { condominium: { tenantId } } });
+  const inTenant = { condominium: { tenantId } };
+  await prisma.reservationGuest.deleteMany({ where: { reservation: inTenant } });
+  await prisma.reservationVisitorVehicle.deleteMany({ where: { reservation: inTenant } });
+  await prisma.reservation.deleteMany({ where: inTenant });
+  await prisma.spaceBlock.deleteMany({ where: { space: inTenant } });
+  await prisma.spaceScheduleException.deleteMany({ where: { space: inTenant } });
+  await prisma.spaceSchedule.deleteMany({ where: { space: inTenant } });
+  await prisma.space.deleteMany({ where: inTenant });
   await prisma.personUnit.deleteMany({ where: { person: { tenantId } } });
   await prisma.invitation.deleteMany({ where: { tenantId } });
   await prisma.userRole.deleteMany({ where: { user: { tenantId } } });
