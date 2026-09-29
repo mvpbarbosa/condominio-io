@@ -13,7 +13,8 @@ import type { AuthenticatedRequest } from '../authenticated-request';
 
 const BEARER = /^Bearer (.+)$/;
 
-// Autenticação apenas. Membership e permissão entram no guard de RBAC, no próximo PR.
+// Autenticação apenas: membership e permissão ficam no CondominiumContextGuard e nos guards de
+// permissão.
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(@Inject(ACCESS_TOKEN_ISSUER) private readonly accessTokens: AccessTokenIssuer) {}

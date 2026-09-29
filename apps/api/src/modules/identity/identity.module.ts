@@ -46,6 +46,7 @@ import { RolesController } from './presentation/controllers/roles.controller';
 import { CondominiumContextGuard } from './presentation/guards/condominium-context.guard';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
 import { PermissionsGuard } from './presentation/guards/permissions.guard';
+import { PlatformPermissionsGuard } from './presentation/guards/platform-permissions.guard';
 
 @Module({
   imports: [JwtModule.register({})],
@@ -64,6 +65,7 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
     JwtAuthGuard,
     CondominiumContextGuard,
     PermissionsGuard,
+    PlatformPermissionsGuard,
     { provide: PERSON_REPOSITORY, useClass: PrismaPersonRepository },
     { provide: USER_REPOSITORY, useClass: PrismaUserRepository },
     { provide: MEMBERSHIP_REPOSITORY, useClass: PrismaMembershipRepository },
@@ -98,9 +100,11 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
     CPF_HASHER,
     ACCESS_TOKEN_ISSUER,
     AUTHORIZATION_REPOSITORY,
+    ROLE_REPOSITORY,
     JwtAuthGuard,
     CondominiumContextGuard,
     PermissionsGuard,
+    PlatformPermissionsGuard,
   ],
 })
 export class IdentityModule {}
