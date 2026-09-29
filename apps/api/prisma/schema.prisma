@@ -131,6 +131,7 @@ model User {
   notifications         Notification[]
   auditLogs             AuditLog[]
   refreshTokens         RefreshToken[]
+  globalRoles           UserRole[]
 
   @@index([tenantId])
   @@map("users")
@@ -195,10 +196,24 @@ model Role {
   condominium Condominium?     @relation(fields: [condominiumId], references: [id])
   permissions RolePermission[]
   memberships MembershipRole[]
+  users       UserRole[]
 
   // NULLS NOT DISTINCT aplicado na migration: role global não repete nome.
   @@unique([condominiumId, name])
   @@map("roles")
+}
+
+// Papéis globais de plataforma (Role.condominiumId nulo). Admin da plataforma não tem
+// membership em condomínio, então o vínculo com o papel é direto no usuário (ADR-0009).
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
 }
 
 model Permission {
