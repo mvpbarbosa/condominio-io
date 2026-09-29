@@ -59,16 +59,17 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 
 ## E2E (Playwright) — fluxos oficiais
 
-| ID     | Fluxo                                                                              |
-| ------ | ---------------------------------------------------------------------------------- |
-| E2E-01 | Onboarding completo (cadastro → convite → aceite → senha → dashboard)              |
-| E2E-02 | Reserva (login morador → espaço → data/horário → convidados → veículo → confirmar) |
-| E2E-03 | Aprovação (reserva PENDING → admin aprova → CONFIRMED)                             |
-| E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                     |
-| E2E-05 | Permissões (morador não pode aprovar; admin pode)                                  |
-| E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)     |
-| E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)               |
-| E2E-08 | Papéis (síndico administra papéis; morador é bloqueado; header e tenant validados) |
+| ID     | Fluxo                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------- |
+| E2E-01 | Onboarding completo (cadastro → convite → aceite → senha → dashboard)                                 |
+| E2E-02 | Reserva (login morador → espaço → data/horário → convidados → veículo → confirmar)                    |
+| E2E-03 | Aprovação (reserva PENDING → admin aprova → CONFIRMED)                                                |
+| E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                                        |
+| E2E-05 | Permissões (morador não pode aprovar; admin pode)                                                     |
+| E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)                        |
+| E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)                                  |
+| E2E-08 | Papéis (síndico administra papéis; morador é bloqueado; header e tenant validados)                    |
+| E2E-09 | Estrutura (plataforma cria condomínio com papéis padrão; síndico cria bloco e unidade; morador só lê) |
 
 E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
 aceite → senha → sessão → vínculo como morador); a etapa de dashboard entra com o frontend.

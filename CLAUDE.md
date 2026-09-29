@@ -101,8 +101,11 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Erros HTTP: lance `HttpException` com `{ code, message }` quando houver `code` de negócio; o
   filtro global monta o envelope. Nunca exponha mensagem interna em 5xx. Ver ADR-0005.
 - Rota escopada a condomínio usa `JwtAuthGuard`, `CondominiumContextGuard` e `PermissionsGuard` com
-  `@RequirePermissions`, e o cliente envia `X-Condominium-Id`. Permissões saem do catálogo em
-  `identity/domain/permissions.ts`. Ver ADR-0009.
+  `@RequirePermissions`, e o cliente envia `X-Condominium-Id` (rota aninhada usa o parâmetro
+  `condominiumId` do path). Rota de plataforma usa `PlatformPermissionsGuard`. Permissões saem do
+  catálogo em `identity/domain/permissions.ts`. Ver ADR-0009 e ADR-0011.
+- Listagem usa o helper de `core/pagination` (`PageQueryDto`, `parseSort` com allowlist), um único
+  DTO de query por handler. Ver ADR-0011.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados
