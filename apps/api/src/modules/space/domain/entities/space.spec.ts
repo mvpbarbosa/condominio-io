@@ -165,6 +165,55 @@ describe('Space', () => {
     space.deactivate();
 
     expect(space.openWindowsOn(SATURDAY, TZ)).toEqual([]);
+    expect(space.slotsOn(SATURDAY, TZ)).toEqual([]);
     expect(() => space.assertActive()).toThrow(SpaceInactiveError);
+  });
+
+  it('monta a grade de horários a partir da abertura, na duração da reserva', () => {
+    // Duração de 4h: 10h às 14h cabe inteira; 16h às 22h comporta só 16h às 20h.
+    expect(iso(hall().slotsOn(SATURDAY, TZ))).toEqual([
+      ['2026-10-10T13:00:00.000Z', '2026-10-10T17:00:00.000Z'],
+      ['2026-10-10T19:00:00.000Z', '2026-10-10T23:00:00.000Z'],
+    ]);
+  });
+
+  it('bloqueio tira horários da grade sem deslocar os demais', () => {
+    const space = Space.create({
+      condominiumId: 'cond-1',
+      name: 'Quadra',
+      type: 'court',
+      rules: { ...RULES, reservationDuration: 60, guestLimit: 10, capacity: 10 },
+      now: NOW,
+    });
+    space.replaceSchedule([{ weekday: 6, startTime: '10:00', endTime: '14:00' }]);
+    space.block({
+      startAt: new Date('2026-10-10T13:30:00Z'),
+      endAt: new Date('2026-10-10T14:30:00Z'),
+      reason: 'Pintura',
+      createdBy: 'user-1',
+      now: NOW,
+    });
+
+    // Grade 10h, 11h, 12h e 13h de Brasília; o bloqueio das 10h30 às 11h30 derruba 10h e 11h.
+    expect(space.slotsOn(SATURDAY, TZ).map((slot) => slot.startAt.toISOString())).toEqual([
+      '2026-10-10T15:00:00.000Z',
+      '2026-10-10T16:00:00.000Z',
+    ]);
+  });
+
+  it('oferece só o horário exato da grade', () => {
+    const space = hall();
+    const onGrid = DateRange.create(
+      new Date('2026-10-10T19:00:00Z'),
+      new Date('2026-10-10T23:00:00Z'),
+    );
+    const offGrid = DateRange.create(
+      new Date('2026-10-10T20:00:00Z'),
+      new Date('2026-10-11T00:00:00Z'),
+    );
+
+    expect(space.offersSlot(onGrid, TZ)).toBe(true);
+    expect(space.isOpenFor(offGrid, TZ)).toBe(true);
+    expect(space.offersSlot(offGrid, TZ)).toBe(false);
   });
 });

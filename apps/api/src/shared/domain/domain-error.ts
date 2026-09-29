@@ -1,5 +1,7 @@
 export abstract class DomainError extends Error {
   abstract readonly code: string;
+  // Campo da entrada que provocou o erro, quando existe um: vira details na resposta.
+  readonly field?: string;
 
   constructor(message: string) {
     super(message);
@@ -12,7 +14,7 @@ export class InvalidValueError extends DomainError {
   readonly code = 'VALIDATION_ERROR';
 
   constructor(
-    readonly field: string,
+    override readonly field: string,
     reason: string,
   ) {
     super(`${field} is invalid: ${reason}`);
