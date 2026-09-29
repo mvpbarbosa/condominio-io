@@ -9,12 +9,12 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByHash(tokenHash: string): Promise<RefreshToken | null> {
-    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    const row = await this.prisma.client().refreshToken.findUnique({ where: { tokenHash } });
     return row ? toRefreshToken(row) : null;
   }
 
   async save(token: RefreshToken): Promise<void> {
-    await this.prisma.refreshToken.create({
+    await this.prisma.client().refreshToken.create({
       data: {
         id: token.id,
         userId: token.userId,
@@ -31,15 +31,16 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   // Revogar o anterior e criar o substituto precisa ser atômico: uma falha no meio deixaria a
   // sessão sem token válido ou com dois válidos.
   async saveRotation(previous: RefreshToken, next: RefreshToken): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.refreshToken.update({
+    await this.prisma.runInTransaction(async () => {
+      const tx = this.prisma.client();
+      await tx.refreshToken.update({
         where: { id: previous.id },
         data: {
           revokedAt: previous.revokedAt ?? null,
           replacedByTokenId: previous.replacedByTokenId ?? null,
         },
-      }),
-      this.prisma.refreshToken.create({
+      });
+      await tx.refreshToken.create({
         data: {
           id: next.id,
           userId: next.userId,
@@ -48,12 +49,12 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
           expiresAt: next.expiresAt,
           createdAt: next.createdAt,
         },
-      }),
-    ]);
+      });
+    });
   }
 
   async revokeFamily(familyId: string, at: Date): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
+    await this.prisma.client().refreshToken.updateMany({
       where: { familyId, revokedAt: null },
       data: { revokedAt: at },
     });

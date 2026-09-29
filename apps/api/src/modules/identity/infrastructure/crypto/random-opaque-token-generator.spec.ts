@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RandomRefreshTokenGenerator } from './random-refresh-token-generator';
+import { RandomOpaqueTokenGenerator } from './random-opaque-token-generator';
 
-const generator = new RandomRefreshTokenGenerator();
+const generator = new RandomOpaqueTokenGenerator();
 
-describe('RandomRefreshTokenGenerator', () => {
+describe('RandomOpaqueTokenGenerator', () => {
   it('gera token opaco em base64url com o hash correspondente', () => {
     const { token, tokenHash } = generator.generate();
 

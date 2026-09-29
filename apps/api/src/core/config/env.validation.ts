@@ -123,6 +123,11 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(365)
   REFRESH_TOKEN_TTL_DAYS: number = 30;
+
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  INVITATION_TTL_HOURS: number = 72;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {

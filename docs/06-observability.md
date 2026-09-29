@@ -31,6 +31,10 @@ operações internas (jobs, eventos).
   Probes em `/health/*` não geram log de acesso.
 - Redação automática de `password`, `passwordHash`, `token`, `refreshToken` e `cpf` (raiz e um
   nível de profundidade) em logs manuais.
+- Traces seguem o mesmo critério do log de acesso: `SanitizingSpanExporter` envolve o exportador
+  OTLP e redige `http.target`, `http.url`, `url.path` e `url.full`, além de descartar `url.query`,
+  em todo span exportado. `http.route` fica intacto porque é só o template da rota. A sanitização
+  vive no exportador porque cada instrumentação grava o path por conta própria (ADR-0010).
 - Erros 5xx são logados pelo filtro global com o erro completo e o `requestId`; o cliente
   recebe apenas a mensagem genérica.
 

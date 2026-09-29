@@ -11,6 +11,11 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   USER_NOT_ACTIVE: HttpStatus.FORBIDDEN,
   SYSTEM_ROLE_IMMUTABLE: HttpStatus.FORBIDDEN,
   ROLE_NAME_TAKEN: HttpStatus.CONFLICT,
+  EMAIL_ALREADY_REGISTERED: HttpStatus.CONFLICT,
+  // Convite inválido e convite expirado respondem 400 com codes distintos: a rota é pública e
+  // não deve virar oráculo de tokens existentes.
+  INVITATION_INVALID: HttpStatus.BAD_REQUEST,
+  INVITATION_EXPIRED: HttpStatus.BAD_REQUEST,
   ROLE_PERMISSION_SCOPE: HttpStatus.BAD_REQUEST,
 };
 

@@ -94,6 +94,11 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve(this.byId.get(id) ?? null);
   }
 
+  findByPersonId(personId: string): Promise<User | null> {
+    const found = [...this.byId.values()].find((user) => user.personId === personId);
+    return Promise.resolve(found ?? null);
+  }
+
   save(user: User): Promise<void> {
     this.byId.set(user.id, user);
     this.saved.push(user);
@@ -102,7 +107,9 @@ export class InMemoryUserRepository implements UserRepository {
 }
 
 export class InMemoryPersonRepository implements PersonRepository {
+  readonly saved: Person[] = [];
   private readonly byId = new Map<string, Person>();
+  private readonly byCpfHash = new Map<string, Person>();
 
   constructor(people: Person[] = []) {
     for (const person of people) this.byId.set(person.id, person);
@@ -113,12 +120,19 @@ export class InMemoryPersonRepository implements PersonRepository {
     return Promise.resolve(person && person.tenantId === tenantId ? person : null);
   }
 
-  findByCpfHashForTenant(): Promise<Person | null> {
-    return Promise.resolve(null);
+  registerCpfHash(cpfHash: string, person: Person): void {
+    this.byCpfHash.set(cpfHash, person);
+    this.byId.set(person.id, person);
+  }
+
+  findByCpfHashForTenant(cpfHash: string, tenantId: string): Promise<Person | null> {
+    const person = this.byCpfHash.get(cpfHash);
+    return Promise.resolve(person && person.tenantId === tenantId ? person : null);
   }
 
   save(person: Person): Promise<void> {
     this.byId.set(person.id, person);
+    this.saved.push(person);
     return Promise.resolve();
   }
 }

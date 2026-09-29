@@ -28,15 +28,23 @@ export class PrismaRoleRepository implements RoleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByIdForCondominium(id: string, condominiumId: string): Promise<Role | null> {
-    const row = await this.prisma.role.findFirst({
+    const row = await this.prisma.client().role.findFirst({
       where: { id, condominiumId },
       include: withPermissions,
     });
     return row ? toRole(row) : null;
   }
 
+  async findByNameForCondominium(condominiumId: string, name: string): Promise<Role | null> {
+    const row = await this.prisma.client().role.findFirst({
+      where: { condominiumId, name },
+      include: withPermissions,
+    });
+    return row ? toRole(row) : null;
+  }
+
   async findByCondominium(condominiumId: string): Promise<Role[]> {
-    const rows = await this.prisma.role.findMany({
+    const rows = await this.prisma.client().role.findMany({
       where: { condominiumId },
       include: withPermissions,
       orderBy: { name: 'asc' },
@@ -45,7 +53,7 @@ export class PrismaRoleRepository implements RoleRepository {
   }
 
   async existsWithName(condominiumId: string, name: string): Promise<boolean> {
-    const found = await this.prisma.role.findFirst({
+    const found = await this.prisma.client().role.findFirst({
       where: { condominiumId, name },
       select: { id: true },
     });
@@ -56,7 +64,8 @@ export class PrismaRoleRepository implements RoleRepository {
   async save(role: Role): Promise<void> {
     const keys = [...role.permissionKeys];
 
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.runInTransaction(async () => {
+      const tx = this.prisma.client();
       await tx.role.upsert({
         where: { id: role.id },
         create: {

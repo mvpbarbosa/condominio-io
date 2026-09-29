@@ -8,5 +8,7 @@ export interface UserRepository {
   findByEmail(email: string): Promise<User | null>;
   // Só para fluxos em que o id vem de uma sessão nossa, nunca de entrada do cliente.
   findByIdForSession(id: string): Promise<User | null>;
+  // O convite carrega a pessoa, e cada pessoa tem no máximo um acesso.
+  findByPersonId(personId: string): Promise<User | null>;
   save(user: User): Promise<void>;
 }

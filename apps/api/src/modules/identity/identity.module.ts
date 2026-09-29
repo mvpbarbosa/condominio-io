@@ -5,6 +5,9 @@ import type { EnvironmentVariables } from '../../core/config/env.validation';
 import { ACCESS_TOKEN_ISSUER } from './application/ports/access-token-issuer';
 import { AUTHORIZATION_REPOSITORY } from './application/ports/authorization.repository';
 import { CLOCK } from './application/ports/clock';
+import { INVITATION_OPTIONS, type InvitationOptions } from './application/ports/invitation-options';
+import { INVITATION_TOKEN_GENERATOR } from './application/ports/invitation-token-generator';
+import { INVITATION_REPOSITORY } from './application/ports/invitation.repository';
 import { CPF_HASHER } from './application/ports/cpf-hasher';
 import { MEMBERSHIP_REPOSITORY } from './application/ports/membership.repository';
 import { PASSWORD_HASHER } from './application/ports/password-hasher';
@@ -14,7 +17,10 @@ import { REFRESH_TOKEN_REPOSITORY } from './application/ports/refresh-token.repo
 import { ROLE_REPOSITORY } from './application/ports/role.repository';
 import { SESSION_OPTIONS, type SessionOptions } from './application/ports/session-options';
 import { USER_REPOSITORY } from './application/ports/user.repository';
+import { AcceptInvitationUseCase } from './application/use-cases/accept-invitation.use-case';
+import { CreateInvitationUseCase } from './application/use-cases/create-invitation.use-case';
 import { CreateRoleUseCase } from './application/use-cases/create-role.use-case';
+import { ListInvitationsUseCase } from './application/use-cases/list-invitations.use-case';
 import { GetMeUseCase } from './application/use-cases/get-me.use-case';
 import { ListRolesUseCase } from './application/use-cases/list-roles.use-case';
 import { LoginUseCase } from './application/use-cases/login.use-case';
@@ -24,7 +30,8 @@ import { UpdateRolePermissionsUseCase } from './application/use-cases/update-rol
 import { Argon2PasswordHasher } from './infrastructure/crypto/argon2-password-hasher';
 import { HmacCpfHasher } from './infrastructure/crypto/hmac-cpf-hasher';
 import { JwtAccessTokenIssuer } from './infrastructure/crypto/jwt-access-token-issuer';
-import { RandomRefreshTokenGenerator } from './infrastructure/crypto/random-refresh-token-generator';
+import { RandomOpaqueTokenGenerator } from './infrastructure/crypto/random-opaque-token-generator';
+import { PrismaInvitationRepository } from './infrastructure/prisma/prisma-invitation.repository';
 import { PrismaAuthorizationRepository } from './infrastructure/prisma/prisma-authorization.repository';
 import { PrismaMembershipRepository } from './infrastructure/prisma/prisma-membership.repository';
 import { PrismaPersonRepository } from './infrastructure/prisma/prisma-person.repository';
@@ -33,6 +40,7 @@ import { PrismaRoleRepository } from './infrastructure/prisma/prisma-role.reposi
 import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository';
 import { SystemClock } from './infrastructure/system-clock';
 import { AuthController } from './presentation/controllers/auth.controller';
+import { InvitationsController } from './presentation/controllers/invitations.controller';
 import { MeController } from './presentation/controllers/me.controller';
 import { RolesController } from './presentation/controllers/roles.controller';
 import { CondominiumContextGuard } from './presentation/guards/condominium-context.guard';
@@ -41,7 +49,7 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
 
 @Module({
   imports: [JwtModule.register({})],
-  controllers: [AuthController, MeController, RolesController],
+  controllers: [AuthController, InvitationsController, MeController, RolesController],
   providers: [
     LoginUseCase,
     RefreshSessionUseCase,
@@ -50,6 +58,9 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
     CreateRoleUseCase,
     UpdateRolePermissionsUseCase,
     ListRolesUseCase,
+    CreateInvitationUseCase,
+    AcceptInvitationUseCase,
+    ListInvitationsUseCase,
     JwtAuthGuard,
     CondominiumContextGuard,
     PermissionsGuard,
@@ -58,11 +69,13 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
     { provide: MEMBERSHIP_REPOSITORY, useClass: PrismaMembershipRepository },
     { provide: REFRESH_TOKEN_REPOSITORY, useClass: PrismaRefreshTokenRepository },
     { provide: ROLE_REPOSITORY, useClass: PrismaRoleRepository },
+    { provide: INVITATION_REPOSITORY, useClass: PrismaInvitationRepository },
     { provide: AUTHORIZATION_REPOSITORY, useClass: PrismaAuthorizationRepository },
     { provide: CPF_HASHER, useClass: HmacCpfHasher },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
     { provide: ACCESS_TOKEN_ISSUER, useClass: JwtAccessTokenIssuer },
-    { provide: REFRESH_TOKEN_GENERATOR, useClass: RandomRefreshTokenGenerator },
+    { provide: REFRESH_TOKEN_GENERATOR, useClass: RandomOpaqueTokenGenerator },
+    { provide: INVITATION_TOKEN_GENERATOR, useClass: RandomOpaqueTokenGenerator },
     { provide: CLOCK, useClass: SystemClock },
     {
       provide: SESSION_OPTIONS,
@@ -70,6 +83,13 @@ import { PermissionsGuard } from './presentation/guards/permissions.guard';
       useFactory: (config: ConfigService<EnvironmentVariables, true>): SessionOptions => ({
         accessTokenTtlSeconds: config.get('ACCESS_TOKEN_TTL_SECONDS', { infer: true }),
         refreshTokenTtlDays: config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true }),
+      }),
+    },
+    {
+      provide: INVITATION_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<EnvironmentVariables, true>): InvitationOptions => ({
+        ttlHours: config.get('INVITATION_TTL_HOURS', { infer: true }),
       }),
     },
   ],

@@ -68,6 +68,7 @@ configuração inválida.
 | `JWT_ACCESS_SECRET`           | não         | valor de desenvolvimento              | Segredo do access token; produção recusa o valor padrão |
 | `ACCESS_TOKEN_TTL_SECONDS`    | não         | `900`                                 | Validade do access token                                |
 | `REFRESH_TOKEN_TTL_DAYS`      | não         | `30`                                  | Validade do refresh token                               |
+| `INVITATION_TTL_HOURS`        | não         | `72`                                  | Validade do convite de primeiro acesso                  |
 | `CPF_HASH_SECRET`             | não         | valor de desenvolvimento              | Segredo do HMAC de CPF; produção recusa o valor padrão  |
 | `DATABASE_URL_TEST`           | não         | `.../condominio_test`                 | Banco dos testes de integração                          |
 

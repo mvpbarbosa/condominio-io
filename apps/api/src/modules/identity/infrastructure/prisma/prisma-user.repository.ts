@@ -10,23 +10,28 @@ export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByIdForTenant(id: string, tenantId: string): Promise<User | null> {
-    const row = await this.prisma.user.findFirst({ where: { id, tenantId } });
+    const row = await this.prisma.client().user.findFirst({ where: { id, tenantId } });
     return row ? toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const row = await this.prisma.user.findUnique({ where: { email } });
+    const row = await this.prisma.client().user.findUnique({ where: { email } });
+    return row ? toUser(row) : null;
+  }
+
+  async findByPersonId(personId: string): Promise<User | null> {
+    const row = await this.prisma.client().user.findUnique({ where: { personId } });
     return row ? toUser(row) : null;
   }
 
   async findByIdForSession(id: string): Promise<User | null> {
-    const row = await this.prisma.user.findUnique({ where: { id } });
+    const row = await this.prisma.client().user.findUnique({ where: { id } });
     return row ? toUser(row) : null;
   }
 
   async save(user: User): Promise<void> {
     const status = user.status as UserStatus;
-    await this.prisma.user.upsert({
+    await this.prisma.client().user.upsert({
       where: { id: user.id },
       create: {
         id: user.id,

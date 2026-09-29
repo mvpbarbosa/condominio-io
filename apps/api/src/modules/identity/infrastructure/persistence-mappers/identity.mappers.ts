@@ -4,6 +4,7 @@ import {
   CondominiumMembership,
   MembershipStatus,
 } from '../../domain/entities/condominium-membership';
+import { Invitation, InvitationChannel, InvitationStatus } from '../../domain/entities/invitation';
 import { Person } from '../../domain/entities/person';
 import { RefreshToken } from '../../domain/entities/refresh-token';
 import { User, UserStatus } from '../../domain/entities/user';
@@ -85,5 +86,36 @@ export function toRefreshToken(row: RefreshTokenRow): RefreshToken {
     createdAt: row.createdAt,
     revokedAt: row.revokedAt ?? undefined,
     replacedByTokenId: row.replacedByTokenId ?? undefined,
+  });
+}
+
+export interface InvitationRow {
+  id: string;
+  tenantId: string;
+  condominiumId: string;
+  personId: string;
+  channel: string;
+  destination: string;
+  tokenHash: string;
+  status: string;
+  context: string;
+  expiresAt: Date;
+  createdAt: Date;
+  usedAt: Date | null;
+}
+
+export function toInvitation(row: InvitationRow): Invitation {
+  return Invitation.restore(row.id, {
+    tenantId: row.tenantId,
+    condominiumId: row.condominiumId,
+    personId: row.personId,
+    channel: row.channel as InvitationChannel,
+    destination: row.destination,
+    tokenHash: row.tokenHash,
+    status: row.status as InvitationStatus,
+    context: row.context,
+    expiresAt: row.expiresAt,
+    createdAt: row.createdAt,
+    usedAt: row.usedAt ?? undefined,
   });
 }
