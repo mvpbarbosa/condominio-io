@@ -4,6 +4,7 @@ import { InvalidValueError } from '../../../../shared/domain/domain-error';
 import type { Cnpj } from '../../../../shared/domain/value-objects/cnpj';
 import type { Email } from '../../../../shared/domain/value-objects/email';
 import type { Phone } from '../../../../shared/domain/value-objects/phone';
+import { TimeZone } from '../../../../shared/domain/value-objects/time-zone';
 import type { Address } from '../value-objects/address';
 
 export enum CondominiumStatus {
@@ -21,6 +22,7 @@ export interface CondominiumProps {
   document: Cnpj;
   address: Address;
   status: CondominiumStatus;
+  timezone: TimeZone;
   phone?: Phone;
   email?: Email;
   // Configuração por condomínio ainda não tem chave definida: as regras de reserva vivem em Space.
@@ -35,6 +37,7 @@ export interface CreateCondominiumInput {
   legalName: string;
   document: Cnpj;
   address: Address;
+  timezone?: TimeZone;
   phone?: Phone;
   email?: Email;
 }
@@ -64,6 +67,7 @@ export class Condominium extends AggregateRoot {
       document: input.document,
       address: input.address,
       status: CondominiumStatus.Active,
+      timezone: input.timezone ?? TimeZone.create(),
       phone: input.phone,
       email: input.email,
       settings: {},
@@ -80,6 +84,10 @@ export class Condominium extends AggregateRoot {
 
   changeAddress(address: Address): void {
     this.props = { ...this.props, address };
+  }
+
+  changeTimeZone(timezone: TimeZone): void {
+    this.props = { ...this.props, timezone };
   }
 
   changeContact(contact: { phone?: Phone; email?: Email }): void {
@@ -120,6 +128,10 @@ export class Condominium extends AggregateRoot {
 
   get status(): CondominiumStatus {
     return this.props.status;
+  }
+
+  get timezone(): TimeZone {
+    return this.props.timezone;
   }
 
   get phone(): Phone | undefined {

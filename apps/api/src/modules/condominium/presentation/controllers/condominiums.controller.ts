@@ -60,6 +60,7 @@ function toCondominiumResponse(condominium: Condominium): CondominiumResponseDto
     document: condominium.document.formatted,
     address: condominium.address.toJSON(),
     status: condominium.status,
+    timezone: condominium.timezone.name,
     phone: condominium.phone?.value,
     email: condominium.email?.value,
   };
@@ -108,6 +109,7 @@ export class CondominiumsController {
       address: body.address,
       phone: body.phone,
       email: body.email,
+      timezone: body.timezone,
     });
     return toCondominiumResponse(condominium);
   }

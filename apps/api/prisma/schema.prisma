@@ -293,6 +293,8 @@ model Condominium {
   email     String?
   address   Json
   settings  Json              @default("{}")
+  // Fuso IANA: horário de espaço é hora local do condomínio (ADR-0013).
+  timezone  String            @default("America/Sao_Paulo")
   status    CondominiumStatus @default(ACTIVE)
   createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)

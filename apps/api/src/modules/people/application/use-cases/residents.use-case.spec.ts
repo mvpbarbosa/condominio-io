@@ -26,19 +26,22 @@ import {
 import { UnlinkPersonFromUnitUseCase } from './unlink-person-from-unit.use-case';
 
 const NOW = new Date('2026-09-29T12:00:00Z');
+const TZ = 'America/Sao_Paulo';
 const CPF = '390.533.447-05';
 const UNITS = { 'unit-1': 'cond-1', 'unit-2': 'cond-1', 'unit-9': 'cond-2' };
 
 const maria: PersonView = { id: 'person-1', tenantId: 'tenant-1', fullName: 'Maria da Silva' };
 
-function residentSetup(options: { people?: PersonView[]; byCpf?: Record<string, string> } = {}) {
+function residentSetup(
+  options: { people?: PersonView[]; byCpf?: Record<string, string>; now?: Date } = {},
+) {
   const links = new InMemoryPersonUnitRepository([
     linkFor('person-1', 'unit-1', RelationType.Resident),
   ]);
   const people = new InMemoryPersonDirectory(options.people ?? [maria], options.byCpf ?? {});
   const events = new RecordingEventPublisher();
   const transaction = new ImmediateTransactionRunner();
-  const clock = new FixedClock(NOW);
+  const clock = new FixedClock(options.now ?? NOW);
   const units = new InMemoryUnitDirectory(UNITS);
   return {
     links,
@@ -54,12 +57,22 @@ function residentSetup(options: { people?: PersonView[]; byCpf?: Record<string, 
 const createCommand = {
   tenantId: 'tenant-1',
   condominiumId: 'cond-1',
+  timeZone: TZ,
   fullName: 'João Pereira',
   unitId: 'unit-2',
   relationType: RelationType.Resident,
 };
 
 describe('CreateResidentUseCase', () => {
+  it('usa o "hoje" do fuso do condomínio quando a data não vem', async () => {
+    // 22h30 de 29/09 em Brasília já é 30/09 em UTC.
+    const context = residentSetup({ now: new Date('2026-09-30T01:30:00Z') });
+
+    const result = await context.create.execute(createCommand);
+
+    expect(result.link.startDate.toISOString()).toBe('2026-09-29T00:00:00.000Z');
+  });
+
   it('cria a pessoa e o vínculo na mesma transação e publica o evento', async () => {
     const context = residentSetup();
 
@@ -111,6 +124,7 @@ describe('LinkPersonToUnitUseCase', () => {
     const link = await context.link.execute({
       tenantId: 'tenant-1',
       condominiumId: 'cond-1',
+      timeZone: TZ,
       personId: 'person-1',
       unitId: 'unit-2',
       relationType: RelationType.Owner,
@@ -127,6 +141,7 @@ describe('LinkPersonToUnitUseCase', () => {
       context.link.execute({
         tenantId: 'tenant-1',
         condominiumId: 'cond-1',
+        timeZone: TZ,
         personId: 'person-1',
         unitId: 'unit-2',
         relationType: RelationType.Tenant,
@@ -141,6 +156,7 @@ describe('LinkPersonToUnitUseCase', () => {
       context.link.execute({
         tenantId: 'tenant-2',
         condominiumId: 'cond-1',
+        timeZone: TZ,
         personId: 'person-1',
         unitId: 'unit-2',
         relationType: RelationType.Owner,
@@ -152,6 +168,7 @@ describe('LinkPersonToUnitUseCase', () => {
     const context = residentSetup();
     await context.unlink.execute({
       condominiumId: 'cond-1',
+      timeZone: TZ,
       personId: 'person-1',
       unitId: 'unit-1',
       endDate: new Date('2026-09-29T00:00:00Z'),
@@ -161,6 +178,7 @@ describe('LinkPersonToUnitUseCase', () => {
       context.link.execute({
         tenantId: 'tenant-1',
         condominiumId: 'cond-1',
+        timeZone: TZ,
         personId: 'person-1',
         unitId: 'unit-2',
         relationType: RelationType.Resident,
@@ -175,6 +193,7 @@ describe('UnlinkPersonFromUnitUseCase', () => {
 
     const link = await context.unlink.execute({
       condominiumId: 'cond-1',
+      timeZone: TZ,
       personId: 'person-1',
       unitId: 'unit-1',
     });
@@ -190,7 +209,12 @@ describe('UnlinkPersonFromUnitUseCase', () => {
     const context = residentSetup();
 
     await expect(
-      context.unlink.execute({ condominiumId: 'cond-1', personId: 'person-1', unitId: 'unit-2' }),
+      context.unlink.execute({
+        condominiumId: 'cond-1',
+        timeZone: TZ,
+        personId: 'person-1',
+        unitId: 'unit-2',
+      }),
     ).rejects.toBeInstanceOf(PersonUnitNotFoundError);
   });
 });

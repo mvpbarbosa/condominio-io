@@ -68,7 +68,7 @@ depois do commit, com prefixo `people.` (ADR-0010), e carregam só ids e status.
 
 - Mudança de unidade é explícita: encerrar o vínculo antigo e criar o novo, com as duas datas no
   histórico.
-- O "hoje" das datas de vínculo é calculado em UTC. Quando o módulo de espaços trouxer o fuso do
-  condomínio (necessário para horário de funcionamento), o padrão de data passa a usar esse fuso;
-  até lá, um vínculo criado depois das 21h de Brasília nasce com a data do dia seguinte.
+- O "hoje" das datas de vínculo era calculado em UTC, e um vínculo criado depois das 21h de
+  Brasília nascia com a data do dia seguinte. Resolvido no ADR-0013: a data padrão usa o fuso do
+  condomínio.
 - Um tipo de pedido novo exige declarar payload, validação na abertura e a aplicação na aprovação.

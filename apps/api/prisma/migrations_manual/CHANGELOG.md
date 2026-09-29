@@ -37,3 +37,11 @@ isso, o Postgres considera cada NULL diferente e aceitaria:
 
 Validação só na aplicação não basta: requisições concorrentes criariam duplicatas. Os nomes dos
 índices são mantidos para o Prisma continuar associando-os aos `@@unique` do schema.
+
+## 20260929150000_add_condominium_timezone
+
+Sem SQL manual: a coluna é gerada pelo Prisma. Registrada aqui pelo porquê. Horário de
+funcionamento de espaço é hora local ("08:00"), e disponibilidade e reserva trabalham com instantes.
+Sem o fuso do condomínio não há como converter um no outro, e assumir o fuso do servidor erraria o
+horário em qualquer deploy fora de Brasília. Padrão `America/Sao_Paulo`, validado na aplicação
+contra os fusos IANA (ADR-0013).

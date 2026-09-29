@@ -3,6 +3,7 @@ import {
   DOMAIN_EVENT_PUBLISHER,
   type DomainEventPublisher,
 } from '../../../../shared/application/domain-event-publisher';
+import { localDateOnly } from '../../../../shared/domain/local-time';
 import { PersonUnit, type RelationType } from '../../domain/entities/person-unit';
 import { PersonUnitLinked } from '../../domain/events/person-unit-linked.event';
 import { ResidentNotFoundError, UnitNotFoundError } from '../../domain/errors';
@@ -18,6 +19,8 @@ export interface LinkPersonToUnitCommand {
   personId: string;
   unitId: string;
   relationType: RelationType;
+  // Fuso do condomínio: sem data informada, o vínculo começa no "hoje" local, não no do UTC.
+  timeZone: string;
   startDate?: Date;
 }
 
@@ -41,7 +44,7 @@ export class LinkPersonToUnitUseCase {
     }
 
     const now = this.clock.now();
-    const startDate = command.startDate ?? now;
+    const startDate = command.startDate ?? localDateOnly(command.timeZone, now);
     assertPersonUnitConcurrency({
       existingLinks: await this.links.findByPerson(command.personId),
       unitId: command.unitId,

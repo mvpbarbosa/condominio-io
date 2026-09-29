@@ -56,11 +56,12 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 ### 2.2 Condomínio / Estrutura
 
-- **Condominium**(id, tenantId, name, legalName, document, phone?, email?, address(VO), settings(jsonb), status, createdAt, updatedAt)
+- **Condominium**(id, tenantId, name, legalName, document, phone?, email?, address(VO), settings(jsonb), timezone, status, createdAt, updatedAt)
   Criar um condomínio também cria os papéis padrão `sindico`, `administrador` e `morador` na mesma
   transação, senão o primeiro convite não teria papel para atribuir. `document` é CNPJ validado
   (VO Cnpj) e único por tenant; `settings` segue opaco, com default `{}`, até existir a primeira
-  chave de configuração (ADR-0011).
+  chave de configuração (ADR-0011). `timezone` é fuso IANA (VO TimeZone, padrão
+  `America/Sao_Paulo`) e é o que interpreta toda hora local do condomínio (ADR-0013).
 - **Block**(id, condominiumId, name) — opcional, Unit não depende dele.
 - **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
   O identificador repete entre blocos diferentes, nunca dentro do mesmo bloco, e as unidades sem
@@ -89,6 +90,12 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **SpaceSchedule**(id, spaceId, weekday[0-6], startTime, endTime)
 - **SpaceScheduleException**(id, spaceId, date, isClosed, startTime?, endTime?)
 - **SpaceBlock**(id, spaceId, startAt, endAt, reason, createdBy)
+
+  Horários da grade e das exceções são hora local do condomínio, de `00:00` a `24:00`, sem
+  atravessar a meia-noite. A grade semanal é substituída inteira e não aceita faixas sobrepostas no
+  mesmo dia; exceção é uma por data e fecha o dia ou troca o horário dele. Regras do espaço são
+  validadas em conjunto (VO SpaceRules): limite de convidados não passa da capacidade, antecedência
+  máxima não fica abaixo da mínima. Bloqueio não pode cobrir reserva ativa (ADR-0013).
 
 ### 2.6 Reservas
 
@@ -137,7 +144,7 @@ comportamento, não por "estética DDD"):
 ## 4. Policies (regras configuráveis, não hardcoded)
 
 - **SpaceCapacityPolicy** — valida `guestCount <= space.capacity` e `<= space.guestLimit`.
-- **ReservationAdvancePolicy** — valida `minimumAdvance <= (startAt - now) <= maximumAdvance`.
+- **ReservationAdvancePolicy**: valida `minimumAdvance <= (startAt - now) <= maximumAdvance`. A regra vive em `space/domain/value-objects/advance-window.ts` (`isWithinAdvance`), usada pela disponibilidade e pela reserva.
 - **ReservationDurationPolicy** — valida duração da reserva contra `reservationDuration`.
 - **ReservationLimitPolicy** — valida `maxReservationsPerPeriod` por unidade (RN-038/28).
 - **ReservationCancellationPolicy** — decide se `allowCancellation` e se respeita `minimumCancellationAdvance`.
@@ -148,7 +155,7 @@ comportamento, não por "estética DDD"):
 
 ## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
 
-- **SpaceIsOpenAtSpecification(space, dateRange)** — combina SpaceSchedule + SpaceScheduleException + SpaceBlock.
+- **SpaceIsOpenAtSpecification(space, dateRange)**: combina SpaceSchedule + SpaceScheduleException + SpaceBlock. Implementada como `Space.isOpenFor(period, timeZone)`: o período cabe inteiro numa janela aberta do dia local em que começa.
 - **NoConflictingReservationSpecification(space, dateRange)** — não existe outra reserva `PENDING`/`CONFIRMED` sobrepondo o período (ver §7 concorrência).
 - **PersonHasActiveResidencySpecification(person)**: a pessoa tem vínculo de ocupação ativo na data de referência.
 - **MembershipHasPermissionSpecification(membership, permissionKey)**.

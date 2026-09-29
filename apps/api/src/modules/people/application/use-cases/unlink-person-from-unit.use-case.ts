@@ -4,6 +4,7 @@ import {
   type DomainEventPublisher,
 } from '../../../../shared/application/domain-event-publisher';
 import { CLOCK, type Clock } from '../../../identity/application/ports/clock';
+import { localDateOnly } from '../../../../shared/domain/local-time';
 import type { PersonUnit } from '../../domain/entities/person-unit';
 import { PersonUnitUnlinked } from '../../domain/events/person-unit-unlinked.event';
 import { PersonUnitNotFoundError, UnitNotFoundError } from '../../domain/errors';
@@ -14,6 +15,7 @@ export interface UnlinkPersonFromUnitCommand {
   condominiumId: string;
   personId: string;
   unitId: string;
+  timeZone: string;
   endDate?: Date;
 }
 
@@ -38,7 +40,7 @@ export class UnlinkPersonFromUnitUseCase {
     }
 
     const now = this.clock.now();
-    link.end(command.endDate ?? now);
+    link.end(command.endDate ?? localDateOnly(command.timeZone, now));
     await this.links.save(link);
     await this.events.publishAll([
       new PersonUnitUnlinked(link.id, link.personId, link.unitId, now),
