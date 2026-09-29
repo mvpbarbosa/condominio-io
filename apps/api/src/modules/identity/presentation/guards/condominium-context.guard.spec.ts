@@ -5,7 +5,11 @@ import type {
   CondominiumAccess,
 } from '../../application/ports/authorization.repository';
 import { PERMISSIONS } from '../../domain/permissions';
-import { CONDOMINIUM_HEADER, type AuthenticatedRequest } from '../authenticated-request';
+import {
+  CONDOMINIUM_HEADER,
+  CONDOMINIUM_PARAM,
+  type AuthenticatedRequest,
+} from '../authenticated-request';
 import { CondominiumContextGuard } from './condominium-context.guard';
 
 const access: CondominiumAccess = {
@@ -71,5 +75,30 @@ describe('CondominiumContextGuard', () => {
     await expect(
       guard.canActivate(contextFor({ headers: { [CONDOMINIUM_HEADER]: 'cond-1' } })),
     ).rejects.toMatchObject({ response: { code: 'FORBIDDEN' } });
+  });
+
+  it('aceita o condomínio pelo path, sem header', async () => {
+    const guard = new CondominiumContextGuard(authorizationReturning(access));
+    const request: AuthenticatedRequest = {
+      headers: {},
+      auth: { userId: 'user-1', tenantId: 'tenant-1' },
+      params: { [CONDOMINIUM_PARAM]: 'cond-1' },
+    };
+
+    await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+    expect(request.condominium).toEqual(access);
+  });
+
+  it('recusa header divergente do condomínio do path', async () => {
+    const guard = new CondominiumContextGuard(authorizationReturning(access));
+    const request: AuthenticatedRequest = {
+      headers: { [CONDOMINIUM_HEADER]: 'cond-2' },
+      auth: { userId: 'user-1', tenantId: 'tenant-1' },
+      params: { [CONDOMINIUM_PARAM]: 'cond-1' },
+    };
+
+    await expect(guard.canActivate(contextFor(request))).rejects.toMatchObject({
+      response: { code: 'CONDOMINIUM_CONTEXT_MISMATCH' },
+    });
   });
 });

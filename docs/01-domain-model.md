@@ -57,8 +57,14 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 ### 2.2 Condomínio / Estrutura
 
 - **Condominium**(id, tenantId, name, legalName, document, phone?, email?, address(VO), settings(jsonb), status, createdAt, updatedAt)
+  Criar um condomínio também cria os papéis padrão `sindico`, `administrador` e `morador` na mesma
+  transação, senão o primeiro convite não teria papel para atribuir. `document` é CNPJ validado
+  (VO Cnpj) e único por tenant; `settings` segue opaco, com default `{}`, até existir a primeira
+  chave de configuração (ADR-0011).
 - **Block**(id, condominiumId, name) — opcional, Unit não depende dele.
 - **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
+  O identificador repete entre blocos diferentes, nunca dentro do mesmo bloco, e as unidades sem
+  bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004).
 
 ### 2.3 Pessoas ↔ Unidades
 
@@ -109,17 +115,18 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 Critério aplicado (seção 41 do master spec: só criar VO se justifica invariante ou
 comportamento, não por "estética DDD"):
 
-| VO                                    | Justificativa                                                                                                                  | Não vira VO                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) + derivação do `cpfHash` via HMAC-SHA256 com segredo | —                                                                                 |
-| **Phone**                             | Formato E.164 + normalização                                                                                                   | —                                                                                 |
-| **Email**                             | Formato + normalização (lowercase)                                                                                             | —                                                                                 |
-| **Password**                          | Tamanho de 10 a 128 caracteres, recusa só espaços e nunca serializa o valor; sem regra de composição (ADR-0010)                |                                                                                   |
-| **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)                                                                 | —                                                                                 |
-| **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap                                                       | —                                                                                 |
-| **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                                                                       | —                                                                                 |
-| **Address**                           | Agrupa campos do Condominium, sem regra de negócio forte                                                                       | Avaliar: pode ficar como colunas simples (`address` jsonb) sem VO dedicado no MVP |
-| **Money**                             | Não há cobrança processada no MVP (RN-047)                                                                                     | **Não criar agora** — `fee` fica como decimal simples até existir Charge/Payment  |
+| VO                                    | Justificativa                                                                                                                  | Não vira VO                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) + derivação do `cpfHash` via HMAC-SHA256 com segredo | —                                                                                |
+| **Phone**                             | Formato E.164 + normalização                                                                                                   | —                                                                                |
+| **Email**                             | Formato + normalização (lowercase)                                                                                             | —                                                                                |
+| **Password**                          | Tamanho de 10 a 128 caracteres, recusa só espaços e nunca serializa o valor; sem regra de composição (ADR-0010)                |                                                                                  |
+| **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)                                                                 | —                                                                                |
+| **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap                                                       | —                                                                                |
+| **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                                                                       | —                                                                                |
+| **Address**                           | Virou VO: valida UF e CEP e é persistido como jsonb em uma coluna só (ADR-0011)                                                |                                                                                  |
+| **Cnpj**                              | Formato + dígito verificador do documento do condomínio; sem mascaramento, não é dado pessoal                                  |                                                                                  |
+| **Money**                             | Não há cobrança processada no MVP (RN-047)                                                                                     | **Não criar agora** — `fee` fica como decimal simples até existir Charge/Payment |
 
 ## 4. Policies (regras configuráveis, não hardcoded)
 

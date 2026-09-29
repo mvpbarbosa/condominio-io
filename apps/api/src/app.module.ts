@@ -10,6 +10,7 @@ import { HttpExceptionFilter } from './core/errors/http-exception.filter';
 import { HealthModule } from './core/health/health.module';
 import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
+import { CondominiumModule } from './modules/condominium/condominium.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { createValidationPipe } from './core/validation/validation-pipe';
 
@@ -33,6 +34,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     RedisModule,
     HealthModule,
     IdentityModule,
+    CondominiumModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

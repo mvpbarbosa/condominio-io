@@ -10,7 +10,11 @@ import {
   AUTHORIZATION_REPOSITORY,
   type AuthorizationRepository,
 } from '../../application/ports/authorization.repository';
-import { CONDOMINIUM_HEADER, type AuthenticatedRequest } from '../authenticated-request';
+import {
+  CONDOMINIUM_HEADER,
+  CONDOMINIUM_PARAM,
+  type AuthenticatedRequest,
+} from '../authenticated-request';
 
 // Resolve o condomínio do contexto e confirma a cadeia autenticação -> membership ativa ->
 // tenant do recurso (docs/03). Permissão é conferida depois, pelo PermissionsGuard.
@@ -27,8 +31,7 @@ export class CondominiumContextGuard implements CanActivate {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Missing authenticated user' });
     }
 
-    const header = request.headers[CONDOMINIUM_HEADER];
-    const condominiumId = Array.isArray(header) ? header[0] : header;
+    const condominiumId = this.resolveCondominiumId(request);
     if (!condominiumId) {
       throw new BadRequestException({
         code: 'CONDOMINIUM_CONTEXT_MISSING',
@@ -52,5 +55,21 @@ export class CondominiumContextGuard implements CanActivate {
 
     request.condominium = access;
     return true;
+  }
+
+  // O path manda quando a rota é aninhada em condomínio. Header divergente é erro do cliente e
+  // não uma escolha silenciosa entre dois contextos.
+  private resolveCondominiumId(request: AuthenticatedRequest): string | undefined {
+    const header = request.headers[CONDOMINIUM_HEADER];
+    const fromHeader = Array.isArray(header) ? header[0] : header;
+    const fromPath = request.params?.[CONDOMINIUM_PARAM];
+
+    if (fromPath && fromHeader && fromPath !== fromHeader) {
+      throw new BadRequestException({
+        code: 'CONDOMINIUM_CONTEXT_MISMATCH',
+        message: `Header ${CONDOMINIUM_HEADER} does not match the condominium in the path`,
+      });
+    }
+    return fromPath ?? fromHeader;
   }
 }

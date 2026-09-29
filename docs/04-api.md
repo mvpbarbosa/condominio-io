@@ -27,7 +27,9 @@ Erros de validação incluem `details` por campo (campos aninhados usam caminho 
 ```
 
 Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_POLICY_VIOLATION`,
-`INVITATION_EXPIRED`, `INVITATION_INVALID`.
+`INVITATION_EXPIRED`, `INVITATION_INVALID`, `EMAIL_ALREADY_REGISTERED`,
+`CONDOMINIUM_DOCUMENT_TAKEN`, `CONDOMINIUM_NOT_FOUND`, `TENANT_NOT_ACTIVE`, `BLOCK_NAME_TAKEN`,
+`BLOCK_NOT_FOUND`, `UNIT_IDENTIFIER_TAKEN`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -137,13 +139,31 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 
 ## Condomínio / Estrutura
 
-| Método | Rota                       | Permissão                |
-| ------ | -------------------------- | ------------------------ |
-| POST   | `/condominiums`            | plataforma               |
-| GET    | `/condominiums/:id`        | membership no condomínio |
-| POST   | `/condominiums/:id/blocks` | `condominium.manage`     |
-| POST   | `/condominiums/:id/units`  | `condominium.manage`     |
-| GET    | `/condominiums/:id/units`  | `unit.read` (paginado)   |
+| Método | Rota                       | Permissão                         |
+| ------ | -------------------------- | --------------------------------- |
+| POST   | `/condominiums`            | `platform.tenant.manage`          |
+| GET    | `/condominiums/:id`        | membership no condomínio          |
+| POST   | `/condominiums/:id/blocks` | `condominium.manage`              |
+| GET    | `/condominiums/:id/blocks` | `unit.read`                       |
+| POST   | `/condominiums/:id/units`  | `condominium.manage`              |
+| GET    | `/condominiums/:id/units`  | `unit.read` (paginado, `blockId`) |
+
+Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
+
+- `POST /condominiums` é rota de plataforma: a permissão vem de papel global do usuário
+  (`user_roles`), não de membership, então quem administra um condomínio não cria outro. O corpo
+  traz `tenantId`, `name`, `legalName`, `document` (CNPJ com ou sem máscara) e `address`
+  (`street`, `number`, `complement?`, `district`, `city`, `state`, `zipCode`). A criação já
+  provisiona os papéis `sindico`, `administrador` e `morador`.
+- Documento repetido no tenant responde 409 `CONDOMINIUM_DOCUMENT_TAKEN`; tenant suspenso ou
+  inexistente responde 409 `TENANT_NOT_ACTIVE`; CNPJ, UF ou CEP inválidos respondem 400
+  `VALIDATION_ERROR`.
+- Nas rotas aninhadas o condomínio do contexto é o do path, e o header `X-Condominium-Id` é
+  dispensável. Se o header vier divergente do path, a resposta é 400
+  `CONDOMINIUM_CONTEXT_MISMATCH`.
+- Bloco com nome repetido responde 409 `BLOCK_NAME_TAKEN`; unidade com identificador repetido no
+  mesmo bloco responde 409 `UNIT_IDENTIFIER_TAKEN`; bloco de outro condomínio responde 404
+  `BLOCK_NOT_FOUND`. O identificador é normalizado em maiúsculas.
 
 ## Pessoas
 
@@ -234,7 +254,10 @@ Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md
 `GET /resource?page=1&limit=20&sort=field:asc`
 Resposta: `{ "data": [...], "meta": { "page": 1, "limit": 20, "total": 123 } }`
 
-O helper de paginação é implementado junto com o primeiro endpoint de listagem.
+Helper em `apps/api/src/core/pagination`. `page` começa em 1, `limit` vai até 100 (padrão 20) e
+`sort` aceita `campo:asc` ou `campo:desc` apenas para os campos que o endpoint declara na
+allowlist; qualquer outro campo responde 400 `VALIDATION_ERROR`. Filtro de listagem estende
+`PageQueryDto` no mesmo DTO, porque a validação rejeita campo fora do DTO da query.
 
 ## Health
 

@@ -10,6 +10,10 @@ export interface AuthenticatedRequest {
   condominium?: CondominiumAccess;
   platformPermissions?: string[];
   headers: Record<string, string | string[] | undefined>;
+  params?: Record<string, string | undefined>;
 }
+
+// Rota aninhada em condomínio informa o contexto pelo path; as demais usam o header.
+export const CONDOMINIUM_PARAM = 'condominiumId';
 
 export const CONDOMINIUM_HEADER = 'x-condominium-id';
