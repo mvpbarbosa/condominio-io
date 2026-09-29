@@ -17,6 +17,9 @@ export const E2E_TENANT_NAME = 'Tenant E2E';
 export const E2E_OTHER_TENANT_NAME = 'Tenant E2E Outro';
 export const E2E_EMAIL = 'morador-e2e@condominio.io';
 export const E2E_SINDICO_EMAIL = 'sindico-e2e@condominio.io';
+// Conta própria para o fluxo de pedidos: aprovar altera a pessoa, e o morador principal é
+// conferido por outros arquivos que rodam em paralelo.
+export const E2E_REQUESTER_EMAIL = 'solicitante-e2e@condominio.io';
 export const E2E_OTHER_TENANT_EMAIL = 'morador-outro-e2e@condominio.io';
 export const E2E_PASSWORD = 'senha-do-e2e-123';
 export const E2E_PERSON_NAME = 'Morador E2E';
@@ -56,6 +59,8 @@ async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
 
   const tenantId = tenant.id;
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
+  await prisma.request.deleteMany({ where: { condominium: { tenantId } } });
+  await prisma.personUnit.deleteMany({ where: { person: { tenantId } } });
   await prisma.invitation.deleteMany({ where: { tenantId } });
   await prisma.userRole.deleteMany({ where: { user: { tenantId } } });
   await prisma.membershipRole.deleteMany({ where: { membership: { user: { tenantId } } } });
@@ -174,6 +179,13 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     email: E2E_SINDICO_EMAIL,
     fullName: 'Síndico E2E',
     roleId: sindicoRoleId,
+  });
+  await createAccount(prisma, {
+    tenantId: tenant.id,
+    condominiumId: condominium.id,
+    email: E2E_REQUESTER_EMAIL,
+    fullName: 'Solicitante E2E',
+    roleId: moradorRoleId,
   });
 
   // Segundo tenant para provar que o contexto de condomínio não atravessa fronteira.
