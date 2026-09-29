@@ -113,7 +113,9 @@ model User {
   id           String     @id @default(uuid())
   tenantId     String     @map("tenant_id")
   personId     String     @unique @map("person_id")
-  email        String
+  // Uma conta por pessoa em toda a plataforma: o login recebe email e senha, sem informar
+  // tenant (ADR-0008). Os condomínios do usuário vêm dos memberships (RN-002).
+  email        String     @unique
   passwordHash String?    @map("password_hash")
   status       UserStatus @default(INVITED)
   lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
@@ -128,10 +130,29 @@ model User {
   requestsReviewed      Request[]               @relation("RequestReviewedBy")
   notifications         Notification[]
   auditLogs             AuditLog[]
+  refreshTokens         RefreshToken[]
 
-  @@unique([tenantId, email])
   @@index([tenantId])
   @@map("users")
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  // Sessões emitidas a partir do mesmo login compartilham a família: se um token já rotacionado
+  // for reapresentado, a família inteira é revogada (ADR-0008).
+  familyId          String    @map("family_id")
+  tokenHash         String    @unique @map("token_hash")
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedByTokenId String?   @map("replaced_by_token_id")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 enum UserStatus {

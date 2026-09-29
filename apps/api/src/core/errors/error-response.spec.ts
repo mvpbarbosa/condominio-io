@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import { describe, expect, it } from 'vitest';
+import { DomainError, InvalidValueError } from '../../shared/domain/domain-error';
+import { InvalidCredentialsError } from '../../modules/identity/domain/errors';
 import { buildErrorResponse } from './error-response';
 import { RequestValidationException } from './request-validation.exception';
 
@@ -122,5 +124,35 @@ describe('buildErrorResponse', () => {
       message: 'Request body too large',
       requestId: REQUEST_ID,
     });
+  });
+  it('mapeia erro de domínio para o status do code', () => {
+    expect(buildErrorResponse(new InvalidCredentialsError(), REQUEST_ID)).toEqual({
+      status: 401,
+      body: { code: 'INVALID_CREDENTIALS', message: 'Invalid credentials', requestId: REQUEST_ID },
+    });
+  });
+
+  it('usa 400 para code de domínio sem mapeamento', () => {
+    class CustomDomainError extends DomainError {
+      readonly code = 'SOMETHING_SPECIFIC';
+    }
+
+    const { status, body } = buildErrorResponse(new CustomDomainError('nope'), REQUEST_ID);
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('SOMETHING_SPECIFIC');
+  });
+
+  it('inclui o campo em erro de valor inválido', () => {
+    const { status, body } = buildErrorResponse(
+      new InvalidValueError('cpf', 'formato inesperado'),
+      REQUEST_ID,
+    );
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('VALIDATION_ERROR');
+    expect(body.details).toEqual([
+      { field: 'cpf', messages: ['cpf is invalid: formato inesperado'] },
+    ]);
   });
 });

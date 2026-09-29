@@ -13,7 +13,10 @@ export interface PersonProps {
   fullName: string;
   birthDate?: Date;
   phone?: Phone;
+  // O CPF completo só existe no fluxo de criação ou atualização; o banco guarda hash e últimos
+  // dígitos, por isso uma Person restaurada traz apenas cpfLast4 (ADR-0004).
   cpf?: Cpf;
+  cpfLast4?: string;
 }
 
 export interface CreatePersonInput extends PersonProps {
@@ -55,6 +58,7 @@ export class Person extends AggregateRoot {
       birthDate: assertBirthDate(input.birthDate, now),
       phone: input.phone,
       cpf: input.cpf,
+      cpfLast4: input.cpfLast4 ?? input.cpf?.last4,
     });
   }
 
@@ -68,6 +72,10 @@ export class Person extends AggregateRoot {
 
   changePhone(phone: Phone | undefined): void {
     this.props = { ...this.props, phone };
+  }
+
+  changeCpf(cpf: Cpf): void {
+    this.props = { ...this.props, cpf, cpfLast4: cpf.last4 };
   }
 
   get tenantId(): string {
@@ -88,5 +96,9 @@ export class Person extends AggregateRoot {
 
   get cpf(): Cpf | undefined {
     return this.props.cpf;
+  }
+
+  get cpfLast4(): string | undefined {
+    return this.props.cpfLast4;
   }
 }

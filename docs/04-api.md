@@ -64,14 +64,37 @@ produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 
 ## Auth / Identity
 
-| Método | Rota                         | Permissão         |
-| ------ | ---------------------------- | ----------------- |
-| POST   | `/auth/login`                | público           |
-| POST   | `/auth/refresh`              | autenticado       |
-| POST   | `/invitations/:token/accept` | público (token)   |
-| POST   | `/invitations`               | `identity.invite` |
-| GET    | `/me`                        | autenticado       |
-| GET    | `/me/memberships`            | autenticado       |
+| Método | Rota                         | Permissão               |
+| ------ | ---------------------------- | ----------------------- |
+| POST   | `/auth/login`                | público                 |
+| POST   | `/auth/refresh`              | público (refresh token) |
+| POST   | `/auth/logout`               | público (refresh token) |
+| POST   | `/invitations/:token/accept` | público (token)         |
+| POST   | `/invitations`               | `identity.invite`       |
+| GET    | `/me`                        | autenticado             |
+| GET    | `/me/memberships`            | autenticado             |
+
+### Sessão
+
+Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
+
+`POST /auth/login` recebe `{ email, password }` e responde:
+
+```json
+{
+  "accessToken": "jwt",
+  "accessTokenExpiresInSeconds": 900,
+  "refreshToken": "token-opaco",
+  "refreshTokenExpiresAt": "2026-10-25T12:00:00.000Z"
+}
+```
+
+- O access token vai no header `Authorization: Bearer <token>`; as claims trazem só o usuário e o tenant, e as permissões são conferidas no servidor a cada requisição.
+- `POST /auth/refresh` recebe `{ refreshToken }`, rotaciona a sessão e devolve o mesmo formato. O token anterior deixa de valer.
+- Reapresentar um refresh token já rotacionado responde 401 `SESSION_REUSE_DETECTED` e revoga todas as sessões daquele login. Token revogado ou expirado responde 401 `SESSION_INVALID`.
+- `POST /auth/logout` recebe `{ refreshToken }`, responde 204 e revoga a sessão. É idempotente.
+- Email inexistente, senha errada e conta inapta respondem o mesmo 401 `INVALID_CREDENTIALS`.
+- Rotas de `/auth` têm limite de 10 requisições por minuto por IP.
 
 ## Condomínio / Estrutura
 

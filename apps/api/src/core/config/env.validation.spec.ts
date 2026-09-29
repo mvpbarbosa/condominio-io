@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { DEVELOPMENT_CPF_HASH_SECRET, NodeEnv, validateEnv } from './env.validation';
+import {
+  DEVELOPMENT_CPF_HASH_SECRET,
+  DEVELOPMENT_JWT_ACCESS_SECRET,
+  NodeEnv,
+  validateEnv,
+} from './env.validation';
 
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
+};
+
+// Configuração mínima que passa em produção. Cada teste sobrescreve só o campo que investiga,
+// então exigir um segredo novo em produção não derruba os testes dos outros campos.
+const PRODUCTION = {
+  ...REQUIRED,
+  NODE_ENV: 'production',
+  CORS_ORIGINS: 'https://app.condominio.io',
+  CPF_HASH_SECRET: 'segredo-de-cpf-de-producao',
+  JWT_ACCESS_SECRET: 'segredo-de-jwt-de-producao-bem-longo',
 };
 
 describe('validateEnv', () => {
@@ -18,6 +33,13 @@ describe('validateEnv', () => {
       RATE_LIMIT_TTL_MS: 60_000,
       RATE_LIMIT_MAX: 100,
       SWAGGER_ENABLED: true,
+      OTEL_ENABLED: false,
+      OTEL_SERVICE_NAME: 'condominio-api',
+      OTEL_METRICS_INTERVAL_MS: 60_000,
+      CPF_HASH_SECRET: DEVELOPMENT_CPF_HASH_SECRET,
+      JWT_ACCESS_SECRET: DEVELOPMENT_JWT_ACCESS_SECRET,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
     });
   });
 
@@ -28,22 +50,16 @@ describe('validateEnv', () => {
       CORS_ORIGINS: 'https://app.condominio.io, https://admin.condominio.io',
       RATE_LIMIT_MAX: '10',
       SWAGGER_ENABLED: 'false',
+      ACCESS_TOKEN_TTL_SECONDS: '600',
+      REFRESH_TOKEN_TTL_DAYS: '7',
     });
 
     expect(env.PORT).toBe(8080);
     expect(env.CORS_ORIGINS).toEqual(['https://app.condominio.io', 'https://admin.condominio.io']);
     expect(env.RATE_LIMIT_MAX).toBe(10);
     expect(env.SWAGGER_ENABLED).toBe(false);
-  });
-
-  it('desabilita o Swagger por padrão em produção', () => {
-    const env = validateEnv({
-      ...REQUIRED,
-      NODE_ENV: 'production',
-      CPF_HASH_SECRET: 'segredo-de-producao-bem-longo',
-    });
-
-    expect(env.SWAGGER_ENABLED).toBe(false);
+    expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(600);
+    expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL'])('rejeita configuração sem %s', (key) => {
@@ -63,21 +79,37 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...REQUIRED, LOG_LEVEL: 'verbose' })).toThrow('LOG_LEVEL');
   });
 
-  it('rejeita CORS com * em produção', () => {
-    expect(() => validateEnv({ ...REQUIRED, NODE_ENV: 'production', CORS_ORIGINS: '*' })).toThrow(
-      'CORS_ORIGINS',
-    );
+  describe('produção', () => {
+    it('desabilita o Swagger por padrão', () => {
+      expect(validateEnv({ ...PRODUCTION }).SWAGGER_ENABLED).toBe(false);
+    });
+
+    it('aceita a configuração mínima válida', () => {
+      const env = validateEnv({ ...PRODUCTION });
+
+      expect(env.CPF_HASH_SECRET).toBe('segredo-de-cpf-de-producao');
+      expect(env.JWT_ACCESS_SECRET).toBe('segredo-de-jwt-de-producao-bem-longo');
+    });
+
+    it('rejeita CORS com *', () => {
+      expect(() => validateEnv({ ...PRODUCTION, CORS_ORIGINS: '*' })).toThrow('CORS_ORIGINS');
+    });
+
+    it('recusa o segredo de CPF de desenvolvimento', () => {
+      expect(() =>
+        validateEnv({ ...PRODUCTION, CPF_HASH_SECRET: DEVELOPMENT_CPF_HASH_SECRET }),
+      ).toThrow('CPF_HASH_SECRET');
+    });
+
+    it('recusa o segredo de JWT de desenvolvimento', () => {
+      expect(() =>
+        validateEnv({ ...PRODUCTION, JWT_ACCESS_SECRET: DEVELOPMENT_JWT_ACCESS_SECRET }),
+      ).toThrow('JWT_ACCESS_SECRET');
+    });
   });
 
   it('permite CORS com * fora de produção', () => {
     expect(validateEnv({ ...REQUIRED, CORS_ORIGINS: '*' }).CORS_ORIGINS).toEqual(['*']);
-  });
-  it('mantém a telemetria desligada por padrão', () => {
-    const env = validateEnv({ ...REQUIRED });
-
-    expect(env.OTEL_ENABLED).toBe(false);
-    expect(env.OTEL_SERVICE_NAME).toBe('condominio-api');
-    expect(env.OTEL_METRICS_INTERVAL_MS).toBe(60_000);
   });
 
   it('exige endpoint OTLP quando a telemetria é habilitada', () => {
@@ -102,32 +134,23 @@ describe('validateEnv', () => {
       validateEnv({ ...REQUIRED, OTEL_EXPORTER_OTLP_ENDPOINT: 'localhost:4318' }),
     ).toThrow('OTEL_EXPORTER_OTLP_ENDPOINT');
   });
-  it('usa o segredo de CPF de desenvolvimento por padrão', () => {
-    expect(validateEnv({ ...REQUIRED }).CPF_HASH_SECRET).toBe(DEVELOPMENT_CPF_HASH_SECRET);
-  });
-
-  it('recusa o segredo de desenvolvimento em produção', () => {
-    expect(() =>
-      validateEnv({
-        ...REQUIRED,
-        NODE_ENV: 'production',
-        CORS_ORIGINS: 'https://app.condominio.io',
-      }),
-    ).toThrow('CPF_HASH_SECRET');
-  });
-
-  it('aceita segredo próprio em produção', () => {
-    const env = validateEnv({
-      ...REQUIRED,
-      NODE_ENV: 'production',
-      CORS_ORIGINS: 'https://app.condominio.io',
-      CPF_HASH_SECRET: 'segredo-de-producao-bem-longo',
-    });
-
-    expect(env.CPF_HASH_SECRET).toBe('segredo-de-producao-bem-longo');
-  });
 
   it('rejeita segredo de CPF curto demais', () => {
     expect(() => validateEnv({ ...REQUIRED, CPF_HASH_SECRET: 'curto' })).toThrow('CPF_HASH_SECRET');
+  });
+
+  it('rejeita segredo de JWT curto demais', () => {
+    expect(() => validateEnv({ ...REQUIRED, JWT_ACCESS_SECRET: 'curto' })).toThrow(
+      'JWT_ACCESS_SECRET',
+    );
+  });
+
+  it.each([
+    ['ACCESS_TOKEN_TTL_SECONDS', '10'],
+    ['ACCESS_TOKEN_TTL_SECONDS', '7200'],
+    ['REFRESH_TOKEN_TTL_DAYS', '0'],
+    ['REFRESH_TOKEN_TTL_DAYS', '400'],
+  ])('rejeita %s fora do intervalo (%s)', (key, value) => {
+    expect(() => validateEnv({ ...REQUIRED, [key]: value })).toThrow(key);
   });
 });
