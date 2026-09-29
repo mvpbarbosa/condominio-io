@@ -1,46 +1,116 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../../src/generated/prisma/client';
 import { Argon2PasswordHasher } from '../../../src/modules/identity/infrastructure/crypto/argon2-password-hasher';
+import {
+  ALL_PERMISSION_KEYS,
+  DEFAULT_CONDOMINIUM_ROLES,
+  PERMISSIONS,
+  SYSTEM_ROLES,
+} from '../../../src/modules/identity/domain/permissions';
 
 export const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio';
 
 // Nomes fixos para o seed ser idempotente: cada execução remove o que a anterior deixou.
 export const E2E_TENANT_NAME = 'Tenant E2E';
+export const E2E_OTHER_TENANT_NAME = 'Tenant E2E Outro';
 export const E2E_EMAIL = 'morador-e2e@condominio.io';
+export const E2E_SINDICO_EMAIL = 'sindico-e2e@condominio.io';
+export const E2E_OTHER_TENANT_EMAIL = 'morador-outro-e2e@condominio.io';
 export const E2E_PASSWORD = 'senha-do-e2e-123';
 export const E2E_PERSON_NAME = 'Morador E2E';
 export const E2E_CPF_LAST4 = '4725';
+export const E2E_SYSTEM_ROLE_NAME = 'papel-do-sistema';
 
 export interface AuthFixtures {
   tenantId: string;
   condominiumId: string;
   personId: string;
   userId: string;
-  roleId: string;
+  moradorRoleId: string;
+  sindicoRoleId: string;
+  systemRoleId: string;
+  otherCondominiumId: string;
 }
 
 export function createPrisma(): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
 }
 
-async function removePreviousRun(prisma: PrismaClient): Promise<void> {
-  const tenant = await prisma.tenant.findFirst({ where: { name: E2E_TENANT_NAME } });
+async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
+  const tenant = await prisma.tenant.findFirst({ where: { name } });
   if (!tenant) return;
 
   const tenantId = tenant.id;
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
+  await prisma.userRole.deleteMany({ where: { user: { tenantId } } });
   await prisma.membershipRole.deleteMany({ where: { membership: { user: { tenantId } } } });
   await prisma.condominiumMembership.deleteMany({ where: { user: { tenantId } } });
   await prisma.user.deleteMany({ where: { tenantId } });
   await prisma.person.deleteMany({ where: { tenantId } });
+  await prisma.rolePermission.deleteMany({ where: { role: { condominium: { tenantId } } } });
   await prisma.role.deleteMany({ where: { condominium: { tenantId } } });
   await prisma.condominium.deleteMany({ where: { tenantId } });
   await prisma.tenant.delete({ where: { id: tenantId } });
 }
 
+async function createRole(
+  prisma: PrismaClient,
+  condominiumId: string,
+  name: string,
+  keys: readonly string[],
+  isSystemDefault = false,
+): Promise<string> {
+  const role = await prisma.role.create({ data: { condominiumId, name, isSystemDefault } });
+  const permissions = await prisma.permission.findMany({ where: { key: { in: [...keys] } } });
+  await prisma.rolePermission.createMany({
+    data: permissions.map((permission) => ({ roleId: role.id, permissionId: permission.id })),
+    skipDuplicates: true,
+  });
+  return role.id;
+}
+
+async function createAccount(
+  prisma: PrismaClient,
+  input: {
+    tenantId: string;
+    condominiumId: string;
+    email: string;
+    fullName: string;
+    roleId?: string;
+  },
+): Promise<{ userId: string; personId: string; membershipId: string }> {
+  const person = await prisma.person.create({
+    data: { tenantId: input.tenantId, fullName: input.fullName, cpfLast4: E2E_CPF_LAST4 },
+  });
+  const user = await prisma.user.create({
+    data: {
+      tenantId: input.tenantId,
+      personId: person.id,
+      email: input.email,
+      status: 'ACTIVE',
+      passwordHash: await new Argon2PasswordHasher().hash(E2E_PASSWORD),
+    },
+  });
+  const membership = await prisma.condominiumMembership.create({
+    data: { userId: user.id, condominiumId: input.condominiumId, status: 'ACTIVE' },
+  });
+  if (input.roleId) {
+    await prisma.membershipRole.create({
+      data: { membershipId: membership.id, roleId: input.roleId },
+    });
+  }
+  return { userId: user.id, personId: person.id, membershipId: membership.id };
+}
+
 export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtures> {
-  await removePreviousRun(prisma);
+  await removeTenant(prisma, E2E_TENANT_NAME);
+  await removeTenant(prisma, E2E_OTHER_TENANT_NAME);
+
+  await prisma.permission.createMany({
+    data: ALL_PERMISSION_KEYS.map((key) => ({ key })),
+    skipDuplicates: true,
+  });
 
   const tenant = await prisma.tenant.create({ data: { name: E2E_TENANT_NAME } });
   const condominium = await prisma.condominium.create({
@@ -52,33 +122,68 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
       address: {},
     },
   });
-  const person = await prisma.person.create({
-    data: { tenantId: tenant.id, fullName: E2E_PERSON_NAME, cpfLast4: E2E_CPF_LAST4 },
+
+  const moradorRoleId = await createRole(
+    prisma,
+    condominium.id,
+    SYSTEM_ROLES.morador,
+    DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.morador],
+  );
+  const sindicoRoleId = await createRole(
+    prisma,
+    condominium.id,
+    SYSTEM_ROLES.sindico,
+    DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.sindico],
+  );
+  const systemRoleId = await createRole(
+    prisma,
+    condominium.id,
+    E2E_SYSTEM_ROLE_NAME,
+    [PERMISSIONS.spaceRead],
+    true,
+  );
+
+  const morador = await createAccount(prisma, {
+    tenantId: tenant.id,
+    condominiumId: condominium.id,
+    email: E2E_EMAIL,
+    fullName: E2E_PERSON_NAME,
+    roleId: moradorRoleId,
   });
-  const user = await prisma.user.create({
+  await createAccount(prisma, {
+    tenantId: tenant.id,
+    condominiumId: condominium.id,
+    email: E2E_SINDICO_EMAIL,
+    fullName: 'Síndico E2E',
+    roleId: sindicoRoleId,
+  });
+
+  // Segundo tenant para provar que o contexto de condomínio não atravessa fronteira.
+  const otherTenant = await prisma.tenant.create({ data: { name: E2E_OTHER_TENANT_NAME } });
+  const otherCondominium = await prisma.condominium.create({
     data: {
-      tenantId: tenant.id,
-      personId: person.id,
-      email: E2E_EMAIL,
-      status: 'ACTIVE',
-      passwordHash: await new Argon2PasswordHasher().hash(E2E_PASSWORD),
+      tenantId: otherTenant.id,
+      name: 'Residencial Outro E2E',
+      legalName: 'Residencial Outro E2E LTDA',
+      document: 'doc-e2e-outro',
+      address: {},
     },
   });
-  const role = await prisma.role.create({
-    data: { condominiumId: condominium.id, name: 'morador' },
-  });
-  const membership = await prisma.condominiumMembership.create({
-    data: { userId: user.id, condominiumId: condominium.id, status: 'ACTIVE' },
-  });
-  await prisma.membershipRole.create({
-    data: { membershipId: membership.id, roleId: role.id },
+  await createAccount(prisma, {
+    tenantId: otherTenant.id,
+    condominiumId: otherCondominium.id,
+    email: E2E_OTHER_TENANT_EMAIL,
+    fullName: 'Morador Outro Tenant',
   });
 
   return {
     tenantId: tenant.id,
     condominiumId: condominium.id,
-    personId: person.id,
-    userId: user.id,
-    roleId: role.id,
+    personId: morador.personId,
+    userId: morador.userId,
+    moradorRoleId,
+    sindicoRoleId,
+    systemRoleId,
+    otherCondominiumId: otherCondominium.id,
   };
 }
