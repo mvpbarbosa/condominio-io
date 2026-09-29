@@ -97,6 +97,7 @@ export class ResidentsController {
     const result = await this.createResident.execute({
       tenantId: user.tenantId,
       condominiumId: condominium.condominiumId,
+      timeZone: condominium.timezone,
       fullName: body.fullName,
       unitId: body.unitId,
       relationType: body.relationType,
@@ -147,6 +148,7 @@ export class ResidentsController {
     const link = await this.linkPersonToUnit.execute({
       tenantId: user.tenantId,
       condominiumId: condominium.condominiumId,
+      timeZone: condominium.timezone,
       personId,
       unitId: body.unitId,
       relationType: body.relationType,
@@ -166,6 +168,7 @@ export class ResidentsController {
   ): Promise<PersonUnitResponseDto> {
     const link = await this.unlinkPersonFromUnit.execute({
       condominiumId: condominium.condominiumId,
+      timeZone: condominium.timezone,
       personId,
       unitId: body.unitId,
       endDate: fromDateOnly(body.endDate),

@@ -8,6 +8,7 @@ import {
   type TransactionRunner,
 } from '../../../../shared/application/transaction-runner';
 import { Cpf } from '../../../../shared/domain/value-objects/cpf';
+import { localDateOnly } from '../../../../shared/domain/local-time';
 import { Phone } from '../../../../shared/domain/value-objects/phone';
 import { CLOCK, type Clock } from '../../../identity/application/ports/clock';
 import { PersonUnit, type RelationType } from '../../domain/entities/person-unit';
@@ -24,6 +25,8 @@ export interface CreateResidentCommand {
   fullName: string;
   unitId: string;
   relationType: RelationType;
+  // Fuso do condomínio: sem data informada, o vínculo começa no "hoje" local, não no do UTC.
+  timeZone: string;
   phone?: string;
   cpf?: string;
   startDate?: Date;
@@ -54,7 +57,7 @@ export class CreateResidentUseCase {
     }
 
     const now = this.clock.now();
-    const startDate = command.startDate ?? now;
+    const startDate = command.startDate ?? localDateOnly(command.timeZone, now);
     // Mesma pessoa física não vira duas Person no tenant: o CPF reaproveita o cadastro (RN-007).
     const existing = cpf ? await this.people.findByCpf(cpf, command.tenantId) : null;
     if (existing) {
