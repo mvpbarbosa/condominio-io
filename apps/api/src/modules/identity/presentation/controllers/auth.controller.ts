@@ -8,8 +8,15 @@ import { LogoutUseCase } from '../../application/use-cases/logout.use-case';
 import { RefreshSessionUseCase } from '../../application/use-cases/refresh-session.use-case';
 import { LoginDto, RefreshSessionDto, SessionResponseDto } from '../dto/auth.dto';
 
-// Limite mais apertado que o global: são as rotas alvo de força bruta (docs/06).
-const AUTH_RATE_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+// Limite mais apertado que o global: são as rotas alvo de força bruta (docs/06). Metadata de
+// decorator é estática, por isso este é o único ponto que lê process.env direto; os valores
+// também passam pela validação de ambiente para ficarem documentados.
+const AUTH_RATE_LIMIT = {
+  default: {
+    limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
+    ttl: Number(process.env.AUTH_RATE_LIMIT_TTL_MS ?? 60_000),
+  },
+};
 
 @ApiTags('auth')
 @Throttle(AUTH_RATE_LIMIT)
