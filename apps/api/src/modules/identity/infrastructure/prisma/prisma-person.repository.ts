@@ -9,12 +9,12 @@ export class PrismaPersonRepository implements PersonRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByIdForTenant(id: string, tenantId: string): Promise<Person | null> {
-    const row = await this.prisma.person.findFirst({ where: { id, tenantId } });
+    const row = await this.prisma.client().person.findFirst({ where: { id, tenantId } });
     return row ? toPerson(row) : null;
   }
 
   async findByCpfHashForTenant(cpfHash: string, tenantId: string): Promise<Person | null> {
-    const row = await this.prisma.person.findFirst({ where: { cpfHash, tenantId } });
+    const row = await this.prisma.client().person.findFirst({ where: { cpfHash, tenantId } });
     return row ? toPerson(row) : null;
   }
 
@@ -28,7 +28,7 @@ export class PrismaPersonRepository implements PersonRepository {
       ...(cpfHash === undefined ? {} : { cpfHash }),
     };
 
-    await this.prisma.person.upsert({
+    await this.prisma.client().person.upsert({
       where: { id: person.id },
       create: { id: person.id, tenantId: person.tenantId, ...data },
       update: data,

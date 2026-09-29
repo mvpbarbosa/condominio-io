@@ -13,7 +13,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
     userId: string,
     condominiumId: string,
   ): Promise<CondominiumAccess | null> {
-    const membership = await this.prisma.condominiumMembership.findFirst({
+    const membership = await this.prisma.client().condominiumMembership.findFirst({
       where: { userId, condominiumId, status: 'ACTIVE' },
       include: {
         condominium: { select: { tenantId: true } },
@@ -41,7 +41,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
 
   // Papéis globais vêm de user_roles, porque admin de plataforma não tem membership (ADR-0009).
   async findPlatformPermissions(userId: string): Promise<string[]> {
-    const rows = await this.prisma.userRole.findMany({
+    const rows = await this.prisma.client().userRole.findMany({
       where: { userId, role: { condominiumId: null } },
       include: { role: { include: { permissions: { include: { permission: true } } } } },
     });
