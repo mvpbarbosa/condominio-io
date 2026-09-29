@@ -31,7 +31,8 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `CONDOMINIUM_DOCUMENT_TAKEN`, `CONDOMINIUM_NOT_FOUND`, `TENANT_NOT_ACTIVE`, `BLOCK_NAME_TAKEN`,
 `BLOCK_NOT_FOUND`, `UNIT_IDENTIFIER_TAKEN`, `UNIT_NOT_FOUND`, `RESIDENT_NOT_FOUND`,
 `PERSON_UNIT_CONFLICT`, `PERSON_UNIT_DUPLICATED`, `PERSON_UNIT_NOT_FOUND`,
-`PERSON_UNIT_ALREADY_ENDED`, `REQUEST_NOT_FOUND`, `REQUEST_ALREADY_REVIEWED`.
+`PERSON_UNIT_ALREADY_ENDED`, `REQUEST_NOT_FOUND`, `REQUEST_ALREADY_REVIEWED`, `SPACE_NOT_FOUND`,
+`SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -186,7 +187,7 @@ header `X-Condominium-Id`.
 - `POST /residents` recebe `{ fullName, unitId, relationType, phone?, cpf?, startDate? }` e
   responde 201 com o vínculo. `relationType` é `OWNER`, `RESIDENT`, `TENANT` ou `DEPENDENT`. Com
   CPF já cadastrado no tenant, a pessoa existente é reaproveitada.
-- Datas de vínculo são `YYYY-MM-DD`; sem data, vale hoje.
+- Datas de vínculo são `YYYY-MM-DD`; sem data, vale o hoje do fuso do condomínio (ADR-0013).
 - Morar em duas unidades ao mesmo tempo responde 409 `PERSON_UNIT_CONFLICT` (RN-008); repetir o
   mesmo vínculo ativo responde 409 `PERSON_UNIT_DUPLICATED`. Proprietário pode ter várias unidades.
 - `POST /residents/:id/unlink-unit` recebe `{ unitId, endDate? }` e encerra o vínculo aberto, que
@@ -216,7 +217,43 @@ header `X-Condominium-Id`.
 | POST   | `/spaces/:id/schedule-exceptions` | `space.update`          |
 | POST   | `/spaces/:id/block`               | `space.block`           |
 | GET    | `/spaces`                         | `space.read` (paginado) |
+| GET    | `/spaces/:id`                     | `space.read`            |
 | GET    | `/spaces/:id/availability?date=`  | `space.read`            |
+
+Detalhes e motivos em [ADR-0013](adr/0013-espacos-fuso-e-disponibilidade.md). Todas as rotas usam o
+header `X-Condominium-Id`.
+
+- `POST /spaces` recebe `name`, `type` (texto livre), as regras (`capacity`, `guestLimit`,
+  `approvalRequired`, `reservationDuration`, `minimumAdvance`, `maximumAdvance`, todos em minutos
+  quando são tempo, `cancellationPolicy: { allowCancellation, minimumCancellationAdvance }`,
+  `reservationLimit?`, `fee?` como texto decimal) e `schedule?`. Regra incoerente, como limite de
+  convidados acima da capacidade, responde 400 `VALIDATION_ERROR`; nome repetido no condomínio, sem
+  diferenciar maiúsculas, responde 409 `SPACE_NAME_TAKEN`.
+- `PATCH /spaces/:id` aceita qualquer subconjunto dos campos acima e `status` (`ACTIVE`,
+  `INACTIVE`). Espaço inativo não oferece horário.
+- `POST /spaces/:id/schedule` recebe `{ entries: [{ weekday, startTime, endTime }] }` e substitui a
+  grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`; faixas
+  do mesmo dia não se sobrepõem.
+- `POST /spaces/:id/schedule-exceptions` recebe `{ date, isClosed, startTime?, endTime? }`; nova
+  exceção para a mesma data substitui a anterior.
+- `POST /spaces/:id/block` recebe `{ startAt, endAt, reason }` em ISO 8601. Bloqueio que cobre
+  reserva `PENDING` ou `CONFIRMED` responde 409 `SPACE_BLOCK_CONFLICT`.
+- `GET /spaces/:id/availability?date=YYYY-MM-DD` responde, no fuso do condomínio:
+
+```json
+{
+  "date": "2026-10-10",
+  "timeZone": "America/Sao_Paulo",
+  "reservationDurationMinutes": 120,
+  "openWindows": [{ "startAt": "2026-10-10T13:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],
+  "freeWindows": [{ "startAt": "2026-10-10T17:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],
+  "slots": [{ "startAt": "2026-10-10T17:00:00.000Z", "endAt": "2026-10-10T19:00:00.000Z" }]
+}
+```
+
+`openWindows` é o horário do dia sem bloqueios, `freeWindows` desconta as reservas ativas e
+`slots` são os horários do tamanho da reserva dentro da antecedência permitida. É leitura de apoio:
+quem garante que não há conflito é a reserva.
 
 ## Reservas
 

@@ -70,4 +70,10 @@ erDiagram
 - **UserRole**: papéis globais (Role.condominiumId nulo) atribuídos direto ao usuário, para a administração da plataforma (ADR-0009).
 - **Person.cpfHash**: único por tenant (`[tenant_id, cpf_hash]`), nunca global — evita vazamento de existência de CPF entre tenants (ADR-0004).
 - **Nomenclatura física**: tabelas, colunas e enums em `snake_case`; instantes em `timestamptz` (ADR-0004).
+- **Condominium.timezone**: fuso IANA, padrão `America/Sao_Paulo`. `SpaceSchedule` e
+  `SpaceScheduleException` guardam hora local (`"08:00"`), e é esse fuso que converte a hora local
+  em instante (ADR-0013).
+- **Space → SpaceSchedule / SpaceScheduleException / SpaceBlock**: filhos do aggregate `Space`.
+  A grade é substituída inteira; exceção é única por `[space_id, date]`; bloqueio é histórico e
+  não é apagado.
 - **Unit `[condominiumId, blockId, identifier]`** e **Role `[condominiumId, name]`**: únicos com `NULLS NOT DISTINCT` — unidade sem bloco não repete identificador no condomínio e role global não repete nome (ADR-0004, C5).
