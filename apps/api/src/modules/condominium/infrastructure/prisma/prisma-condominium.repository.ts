@@ -34,6 +34,7 @@ export class PrismaCondominiumRepository implements CondominiumRepository {
       // jsonb não aceita undefined: complemento ausente simplesmente não vai para a coluna.
       address: { ...address, ...(complement ? { complement } : {}) },
       settings: condominium.settings as Prisma.InputJsonObject,
+      timezone: condominium.timezone.name,
       status,
     };
 

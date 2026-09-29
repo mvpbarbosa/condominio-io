@@ -16,6 +16,7 @@ const access: CondominiumAccess = {
   membershipId: 'membership-1',
   condominiumId: 'cond-1',
   tenantId: 'tenant-1',
+  timezone: 'America/Sao_Paulo',
   permissions: [PERMISSIONS.roleManage],
 };
 

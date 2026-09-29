@@ -4,6 +4,8 @@ export interface CondominiumAccess {
   membershipId: string;
   condominiumId: string;
   tenantId: string;
+  // Fuso do condomínio do contexto: use cases que calculam "hoje" ou horário local usam este.
+  timezone: string;
   permissions: string[];
 }
 

@@ -16,7 +16,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
     const membership = await this.prisma.client().condominiumMembership.findFirst({
       where: { userId, condominiumId, status: 'ACTIVE' },
       include: {
-        condominium: { select: { tenantId: true } },
+        condominium: { select: { tenantId: true, timezone: true } },
         roles: {
           include: { role: { include: { permissions: { include: { permission: true } } } } },
         },
@@ -35,6 +35,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
       membershipId: membership.id,
       condominiumId: membership.condominiumId,
       tenantId: membership.condominium.tenantId,
+      timezone: membership.condominium.timezone,
       permissions: [...permissions],
     };
   }

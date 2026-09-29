@@ -1,6 +1,7 @@
 import { Cnpj } from '../../../../shared/domain/value-objects/cnpj';
 import { Email } from '../../../../shared/domain/value-objects/email';
 import { Phone } from '../../../../shared/domain/value-objects/phone';
+import { TimeZone } from '../../../../shared/domain/value-objects/time-zone';
 import { Block } from '../../domain/entities/block';
 import { Condominium, CondominiumStatus } from '../../domain/entities/condominium';
 import { Unit, UnitStatus, UnitType } from '../../domain/entities/unit';
@@ -16,6 +17,7 @@ export interface CondominiumRow {
   email: string | null;
   address: unknown;
   settings: unknown;
+  timezone: string;
   status: string;
 }
 
@@ -42,6 +44,7 @@ export function toCondominium(row: CondominiumRow): Condominium {
     document: Cnpj.create(row.document),
     address: Address.create(row.address as AddressProps),
     status: row.status as CondominiumStatus,
+    timezone: TimeZone.create(row.timezone),
     phone: row.phone ? Phone.create(row.phone) : undefined,
     email: row.email ? Email.create(row.email) : undefined,
     settings: (row.settings ?? {}) as Record<string, unknown>,

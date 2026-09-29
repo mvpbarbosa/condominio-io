@@ -6,6 +6,7 @@ import {
 import { Cnpj } from '../../../../shared/domain/value-objects/cnpj';
 import { Email } from '../../../../shared/domain/value-objects/email';
 import { Phone } from '../../../../shared/domain/value-objects/phone';
+import { TimeZone } from '../../../../shared/domain/value-objects/time-zone';
 import { Condominium } from '../../domain/entities/condominium';
 import { CondominiumDocumentTakenError, TenantNotActiveError } from '../../domain/errors';
 import { Address, type AddressProps } from '../../domain/value-objects/address';
@@ -27,6 +28,7 @@ export interface CreateCondominiumCommand {
   address: AddressProps;
   phone?: string;
   email?: string;
+  timezone?: string;
 }
 
 @Injectable()
@@ -43,6 +45,7 @@ export class CreateCondominiumUseCase {
     const address = Address.create(command.address);
     const phone = command.phone ? Phone.create(command.phone) : undefined;
     const email = command.email ? Email.create(command.email) : undefined;
+    const timezone = TimeZone.create(command.timezone);
 
     if (!(await this.tenants.isActive(command.tenantId))) {
       throw new TenantNotActiveError();
@@ -59,6 +62,7 @@ export class CreateCondominiumUseCase {
       address,
       phone,
       email,
+      timezone,
     });
 
     // Condomínio sem papel padrão deixaria o primeiro convite sem papel para atribuir, por isso

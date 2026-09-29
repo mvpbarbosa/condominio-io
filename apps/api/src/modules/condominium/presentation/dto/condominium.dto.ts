@@ -95,6 +95,15 @@ export class CreateCondominiumDto {
   @IsString()
   @MaxLength(254)
   email?: string;
+
+  @ApiPropertyOptional({
+    example: 'America/Sao_Paulo',
+    description: 'Fuso IANA; padrão America/Sao_Paulo',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
 }
 
 export class CreateBlockDto {
@@ -151,6 +160,9 @@ export class CondominiumResponseDto {
 
   @ApiProperty({ example: 'ACTIVE' })
   status!: string;
+
+  @ApiProperty({ example: 'America/Sao_Paulo' })
+  timezone!: string;
 
   @ApiPropertyOptional({ example: '+5511987654321' })
   phone?: string;
