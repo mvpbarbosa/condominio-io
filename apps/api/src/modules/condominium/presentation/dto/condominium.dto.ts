@@ -1,0 +1,193 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { PageMetaDto, PageQueryDto } from '../../../../core/pagination/page.dto';
+import { UnitType } from '../../domain/entities/unit';
+
+export class AddressDto {
+  @ApiProperty({ example: 'Rua das Palmeiras' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  street!: string;
+
+  @ApiProperty({ example: '1000' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  number!: string;
+
+  @ApiPropertyOptional({ example: 'Portaria A' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  complement?: string;
+
+  @ApiProperty({ example: 'Centro' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  district!: string;
+
+  @ApiProperty({ example: 'São Paulo' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  city!: string;
+
+  @ApiProperty({ example: 'SP' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2)
+  state!: string;
+
+  @ApiProperty({ example: '01311000' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(9)
+  zipCode!: string;
+}
+
+export class CreateCondominiumDto {
+  @ApiProperty({ description: 'Tenant dono do condomínio' })
+  @IsUUID()
+  tenantId!: string;
+
+  @ApiProperty({ example: 'Residencial Boa Vista' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  name!: string;
+
+  @ApiProperty({ example: 'Condomínio Residencial Boa Vista LTDA' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  legalName!: string;
+
+  @ApiProperty({ example: '11222333000181', description: 'CNPJ, com ou sem máscara' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(18)
+  document!: string;
+
+  @ApiProperty({ type: () => AddressDto })
+  @ValidateNested()
+  @Type(() => AddressDto)
+  address!: AddressDto;
+
+  @ApiPropertyOptional({ example: '+5511987654321' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'contato@boavista.com.br' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
+}
+
+export class CreateBlockDto {
+  @ApiProperty({ example: 'Torre A' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  name!: string;
+}
+
+export class CreateUnitDto {
+  @ApiProperty({ example: '101' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  identifier!: string;
+
+  @ApiPropertyOptional({ description: 'Bloco da unidade, quando o condomínio tem blocos' })
+  @IsOptional()
+  @IsUUID()
+  blockId?: string;
+
+  @ApiPropertyOptional({ enum: UnitType, default: UnitType.Apartment })
+  @IsOptional()
+  @IsEnum(UnitType)
+  type?: UnitType;
+}
+
+export class ListUnitsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: 'Filtra as unidades de um bloco' })
+  @IsOptional()
+  @IsUUID()
+  blockId?: string;
+}
+
+export class CondominiumResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  tenantId!: string;
+
+  @ApiProperty({ example: 'Residencial Boa Vista' })
+  name!: string;
+
+  @ApiProperty({ example: 'Condomínio Residencial Boa Vista LTDA' })
+  legalName!: string;
+
+  @ApiProperty({ example: '11.222.333/0001-81' })
+  document!: string;
+
+  @ApiProperty({ type: () => AddressDto })
+  address!: AddressDto;
+
+  @ApiProperty({ example: 'ACTIVE' })
+  status!: string;
+
+  @ApiPropertyOptional({ example: '+5511987654321' })
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'contato@boavista.com.br' })
+  email?: string;
+}
+
+export class BlockResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'Torre A' })
+  name!: string;
+}
+
+export class UnitResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: '101' })
+  identifier!: string;
+
+  @ApiPropertyOptional()
+  blockId?: string;
+
+  @ApiProperty({ enum: UnitType })
+  type!: UnitType;
+
+  @ApiProperty({ example: 'ACTIVE' })
+  status!: string;
+}
+
+export class PaginatedUnitsResponseDto {
+  @ApiProperty({ type: () => [UnitResponseDto] })
+  data!: UnitResponseDto[];
+
+  @ApiProperty({ type: () => PageMetaDto })
+  meta!: PageMetaDto;
+}
