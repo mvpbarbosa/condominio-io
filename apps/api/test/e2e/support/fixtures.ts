@@ -5,6 +5,7 @@ import {
   ALL_PERMISSION_KEYS,
   DEFAULT_CONDOMINIUM_ROLES,
   PERMISSIONS,
+  PLATFORM_ADMIN_ROLE,
   SYSTEM_ROLES,
 } from '../../../src/modules/identity/domain/permissions';
 
@@ -21,9 +22,21 @@ export const E2E_PASSWORD = 'senha-do-e2e-123';
 export const E2E_PERSON_NAME = 'Morador E2E';
 export const E2E_CPF_LAST4 = '4725';
 export const E2E_SYSTEM_ROLE_NAME = 'papel-do-sistema';
+export const E2E_PLATFORM_TENANT_NAME = 'Tenant E2E Plataforma';
+export const E2E_PLATFORM_EMAIL = 'plataforma-e2e@condominio.io';
+export const E2E_CONDOMINIUM_NAME = 'Residencial E2E';
+export const E2E_ADDRESS = {
+  street: 'Rua das Palmeiras',
+  number: '1000',
+  district: 'Centro',
+  city: 'São Paulo',
+  state: 'SP',
+  zipCode: '01311000',
+};
 
 export interface AuthFixtures {
   tenantId: string;
+  platformUserId: string;
   condominiumId: string;
   personId: string;
   userId: string;
@@ -51,6 +64,8 @@ async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
   await prisma.person.deleteMany({ where: { tenantId } });
   await prisma.rolePermission.deleteMany({ where: { role: { condominium: { tenantId } } } });
   await prisma.role.deleteMany({ where: { condominium: { tenantId } } });
+  await prisma.unit.deleteMany({ where: { condominium: { tenantId } } });
+  await prisma.block.deleteMany({ where: { condominium: { tenantId } } });
   await prisma.condominium.deleteMany({ where: { tenantId } });
   await prisma.tenant.delete({ where: { id: tenantId } });
 }
@@ -107,6 +122,7 @@ async function createAccount(
 export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtures> {
   await removeTenant(prisma, E2E_TENANT_NAME);
   await removeTenant(prisma, E2E_OTHER_TENANT_NAME);
+  await removeTenant(prisma, E2E_PLATFORM_TENANT_NAME);
 
   await prisma.permission.createMany({
     data: ALL_PERMISSION_KEYS.map((key) => ({ key })),
@@ -117,10 +133,11 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
   const condominium = await prisma.condominium.create({
     data: {
       tenantId: tenant.id,
-      name: 'Residencial E2E',
+      name: E2E_CONDOMINIUM_NAME,
       legalName: 'Residencial E2E LTDA',
-      document: 'doc-e2e',
-      address: {},
+      // CNPJ e endereço válidos: o repositório reconstrói os value objects na leitura.
+      document: '11222333000181',
+      address: E2E_ADDRESS,
     },
   });
 
@@ -166,8 +183,8 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
       tenantId: otherTenant.id,
       name: 'Residencial Outro E2E',
       legalName: 'Residencial Outro E2E LTDA',
-      document: 'doc-e2e-outro',
-      address: {},
+      document: '11444777000161',
+      address: E2E_ADDRESS,
     },
   });
   await createAccount(prisma, {
@@ -177,8 +194,11 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     fullName: 'Morador Outro Tenant',
   });
 
+  const platformUserId = await createPlatformAdmin(prisma);
+
   return {
     tenantId: tenant.id,
+    platformUserId,
     condominiumId: condominium.id,
     personId: morador.personId,
     userId: morador.userId,
@@ -189,12 +209,47 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
   };
 }
 
+// Admin de plataforma não tem membership em condomínio: o papel global vai direto no usuário
+// (user_roles), como manda o ADR-0009.
+async function createPlatformAdmin(prisma: PrismaClient): Promise<string> {
+  const tenant = await prisma.tenant.create({ data: { name: E2E_PLATFORM_TENANT_NAME } });
+  const person = await prisma.person.create({
+    data: { tenantId: tenant.id, fullName: 'Admin Plataforma E2E' },
+  });
+  const user = await prisma.user.create({
+    data: {
+      tenantId: tenant.id,
+      personId: person.id,
+      email: E2E_PLATFORM_EMAIL,
+      status: 'ACTIVE',
+      passwordHash: await new Argon2PasswordHasher().hash(E2E_PASSWORD),
+    },
+  });
+
+  const existing = await prisma.role.findFirst({
+    where: { condominiumId: null, name: PLATFORM_ADMIN_ROLE.name },
+  });
+  const role =
+    existing ??
+    (await prisma.role.create({ data: { name: PLATFORM_ADMIN_ROLE.name, isSystemDefault: true } }));
+  const permissions = await prisma.permission.findMany({
+    where: { key: { in: [...PLATFORM_ADMIN_ROLE.permissions] } },
+  });
+  await prisma.rolePermission.createMany({
+    data: permissions.map((permission) => ({ roleId: role.id, permissionId: permission.id })),
+    skipDuplicates: true,
+  });
+  await prisma.userRole.create({ data: { userId: user.id, roleId: role.id } });
+
+  return user.id;
+}
+
 // Os testes leem o que o globalSetup semeou em vez de resemear: arquivos rodam em paralelo e
 // recriar o tenant no meio da execução derrubaria as sessões dos outros arquivos.
 export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtures> {
   const tenant = await prisma.tenant.findFirstOrThrow({ where: { name: E2E_TENANT_NAME } });
   const condominium = await prisma.condominium.findFirstOrThrow({
-    where: { tenantId: tenant.id },
+    where: { tenantId: tenant.id, name: E2E_CONDOMINIUM_NAME },
   });
   const otherTenant = await prisma.tenant.findFirstOrThrow({
     where: { name: E2E_OTHER_TENANT_NAME },
@@ -203,12 +258,16 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     where: { tenantId: otherTenant.id },
   });
   const user = await prisma.user.findUniqueOrThrow({ where: { email: E2E_EMAIL } });
+  const platformUser = await prisma.user.findUniqueOrThrow({
+    where: { email: E2E_PLATFORM_EMAIL },
+  });
 
   const roleId = async (name: string): Promise<string> =>
     (await prisma.role.findFirstOrThrow({ where: { condominiumId: condominium.id, name } })).id;
 
   return {
     tenantId: tenant.id,
+    platformUserId: platformUser.id,
     condominiumId: condominium.id,
     personId: user.personId,
     userId: user.id,
