@@ -78,6 +78,14 @@ export class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_MAX: number = 100;
 
+  @IsInt()
+  @Min(1000)
+  AUTH_RATE_LIMIT_TTL_MS: number = 60_000;
+
+  @IsInt()
+  @Min(1)
+  AUTH_RATE_LIMIT_MAX: number = 10;
+
   @Transform((params) => parseBoolean(rawValue(params)))
   @IsBoolean()
   SWAGGER_ENABLED: boolean = false;
