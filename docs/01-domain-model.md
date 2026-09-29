@@ -49,6 +49,10 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   O catálogo de permissões e os papéis padrão (`sindico`, `administrador`, `morador`) vivem em
   `identity/domain/permissions.ts` e são criados pelo seed.
 - **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, expiresAt, createdAt, usedAt?)
+  Só o hash do token é guardado; o token em texto volta uma única vez para quem convidou
+  repassar o link. O aceite ativa o `User`, cria a `CondominiumMembership` com o papel `morador` e
+  consome o convite na mesma transação (ADR-0010). Validade padrão de 72 horas
+  (`INVITATION_TTL_HOURS`); convite vencido é gravado como `EXPIRED`.
 
 ### 2.2 Condomínio / Estrutura
 
@@ -110,6 +114,7 @@ comportamento, não por "estética DDD"):
 | **CPF**                               | Formato + dígito verificador + regra de exposição (mascarar, nunca logar) + derivação do `cpfHash` via HMAC-SHA256 com segredo | —                                                                                 |
 | **Phone**                             | Formato E.164 + normalização                                                                                                   | —                                                                                 |
 | **Email**                             | Formato + normalização (lowercase)                                                                                             | —                                                                                 |
+| **Password**                          | Tamanho de 10 a 128 caracteres, recusa só espaços e nunca serializa o valor; sem regra de composição (ADR-0010)                |                                                                                   |
 | **LicensePlate**                      | Formato Mercosul/antigo + normalização (uppercase, sem espaço)                                                                 | —                                                                                 |
 | **DateRange** (`startAt`/`endAt`)     | Reservation e SpaceBlock: precisa validar `end > start` e checar overlap                                                       | —                                                                                 |
 | **TimeRange** (`startTime`/`endTime`) | SpaceSchedule / exceções: comparação de horário sem data                                                                       | —                                                                                 |
@@ -145,16 +150,20 @@ comportamento, não por "estética DDD"):
 | ReservationRejected                   | RejectReservationUseCase       | Notification, Audit   |
 | ReservationCancelled                  | CancelReservationUseCase       | Notification, Audit   |
 | ReservationExpired                    | ExpireReservationUseCase (job) | Notification, Audit   |
-| InvitationSent                        | SendInvitationUseCase          | Notification          |
-| InvitationAccepted                    | AcceptInvitationUseCase        | Audit, ativa User     |
+| InvitationSent                        | CreateInvitationUseCase        | Notification          |
+| InvitationAccepted                    | AcceptInvitationUseCase        | Audit                 |
 | RequestCreated                        | CreateRequestUseCase           | Notification (admins) |
 | RequestReviewed                       | ReviewRequestUseCase           | Notification, Audit   |
 | CommunicationPublished                | PublishCommunicationUseCase    | Notification          |
 | PersonUnitLinked / PersonUnitUnlinked | LinkPersonToUnitUseCase        | Audit                 |
 | PermissionChanged                     | UpdateRolePermissionsUseCase   | Audit                 |
 
-Eventos são publicados **depois** do commit da transação (outbox ou hook pós-commit do
-Prisma) — nunca dentro da mesma transação que ainda pode sofrer rollback.
+Eventos são publicados **depois** do commit da transação, nunca dentro da transação que ainda pode
+sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPublisher` sobre
+`EventEmitter2`) e o nome do evento leva o prefixo do módulo (`identity.invitation.sent`); falha de
+consumidor é logada e não propagada. Entrega garantida (outbox com BullMQ) entra quando o primeiro
+consumidor precisar, trocando só a implementação do port. A transação é aberta pelo use case via
+`TransactionRunner`, e os repositórios seguem o cliente corrente (ADR-0010).
 
 ## 7. Concorrência de reserva (regra crítica — RN-039/040)
 

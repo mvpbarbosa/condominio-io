@@ -75,6 +75,7 @@ produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 | POST   | `/auth/logout`               | público (refresh token) |
 | POST   | `/invitations/:token/accept` | público (token)         |
 | POST   | `/invitations`               | `identity.invite`       |
+| GET    | `/invitations`               | `identity.invite`       |
 | GET    | `/me`                        | autenticado             |
 | GET    | `/me/memberships`            | autenticado             |
 
@@ -99,6 +100,40 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 - `POST /auth/logout` recebe `{ refreshToken }`, responde 204 e revoga a sessão. É idempotente.
 - Email inexistente, senha errada e conta inapta respondem o mesmo 401 `INVALID_CREDENTIALS`.
 - Rotas de `/auth` têm limite de 10 requisições por minuto por IP.
+
+### Convite e primeiro acesso
+
+Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
+
+`POST /invitations` exige `identity.invite` e o header `X-Condominium-Id`. Recebe
+`{ fullName, email, phone?, cpf?, channel?, context? }` e responde 201 com o convite mais o
+`token` em texto:
+
+```json
+{
+  "id": "uuid",
+  "personId": "uuid",
+  "channel": "email",
+  "destination": "maria@exemplo.com",
+  "status": "PENDING",
+  "context": "onboarding",
+  "expiresAt": "2026-10-02T12:00:00.000Z",
+  "createdAt": "2026-09-29T12:00:00.000Z",
+  "token": "token-opaco"
+}
+```
+
+- O `token` volta uma única vez, para quem convidou repassar o link; o banco guarda só o hash. O
+  envio automático por email ou WhatsApp depende do módulo de notificação (pendência aberta).
+- `channel` aceita `email` (padrão) ou `phone`; no canal `phone` o telefone é obrigatório.
+- Pessoa e acesso são reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um
+  acesso ainda `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`.
+- `GET /invitations` lista os convites pendentes do condomínio, sem o token.
+- `POST /invitations/:token/accept` é público, recebe `{ password }` (10 a 128 caracteres), define a
+  senha, ativa o usuário, cria o vínculo com o papel `morador` e responde 200 com o mesmo par de
+  tokens do login. Token desconhecido ou já usado responde 400 `INVITATION_INVALID`; convite vencido
+  responde 400 `INVITATION_EXPIRED` e passa a `EXPIRED`. A rota tem o mesmo limite de requisições de
+  `/auth`.
 
 ## Condomínio / Estrutura
 

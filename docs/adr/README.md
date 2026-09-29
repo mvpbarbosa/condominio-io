@@ -12,9 +12,10 @@ como `Substituído por ADR-XXXX`).
 | [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7            | Aceito |
 | [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                              | Aceito |
 | [0006](0006-telemetria-opentelemetry.md)       | Telemetria com OpenTelemetry                        | Aceito |
-| [0009](0009-rbac-e-contexto-de-condominio.md)  | RBAC, contexto de condomínio e papéis de plataforma | Aceito |
-| [0008](0008-autenticacao-e-sessao.md)          | Autenticação e sessão                               | Aceito |
 | [0007](0007-dominio-identity.md)               | Base de domínio e modelagem do identity             | Aceito |
+| [0008](0008-autenticacao-e-sessao.md)          | Autenticação e sessão                               | Aceito |
+| [0009](0009-rbac-e-contexto-de-condominio.md)  | RBAC, contexto de condomínio e papéis de plataforma | Aceito |
+| [0010](0010-convites-eventos-e-transacoes.md)  | Convites, eventos de domínio e transações           | Aceito |
 
 ## Template
 

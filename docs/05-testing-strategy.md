@@ -51,7 +51,9 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
    sobrepostas — apenas uma pode ter sucesso; a outra recebe `RESERVATION_CONFLICT`
    vindo da constraint do banco, não de lock de aplicação.
 3. **Transações**: falha ao inserir `ReservationGuest` deve fazer rollback da
-   `Reservation` inteira (nada parcialmente persistido).
+   `Reservation` inteira (nada parcialmente persistido). O mesmo vale para o convite: pessoa,
+   acesso e convite são escritos por `TransactionRunner` e uma falha no meio não deixa nada
+   persistido (`identity-invitations.int-spec.ts`).
 4. **Idempotência do job de expiração**: rodar `ExpireReservationUseCase` duas vezes
    sobre a mesma reserva não duplica eventos nem corrompe o estado.
 
@@ -67,6 +69,9 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)     |
 | E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)               |
 | E2E-08 | Papéis (síndico administra papéis; morador é bloqueado; header e tenant validados) |
+
+E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
+aceite → senha → sessão → vínculo como morador); a etapa de dashboard entra com o frontend.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

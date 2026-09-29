@@ -104,6 +104,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   `@RequirePermissions`, e o cliente envia `X-Condominium-Id`. Permissões saem do catálogo em
   `identity/domain/permissions.ts`. Ver ADR-0009.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
+- Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
+  usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados
+  por `DomainEventPublisher` depois do commit, com o nome prefixado pelo módulo. Ver ADR-0010.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
