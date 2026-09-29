@@ -67,3 +67,27 @@ export class SystemRoleImmutableError extends DomainError {
     super('System default role cannot be changed');
   }
 }
+
+export class InvitationInvalidError extends DomainError {
+  readonly code = 'INVITATION_INVALID';
+
+  constructor() {
+    super('Invitation is invalid');
+  }
+}
+
+export class InvitationExpiredError extends DomainError {
+  readonly code = 'INVITATION_EXPIRED';
+
+  constructor() {
+    super('Invitation has expired');
+  }
+}
+
+export class EmailAlreadyRegisteredError extends DomainError {
+  readonly code = 'EMAIL_ALREADY_REGISTERED';
+
+  constructor() {
+    super('Email already registered');
+  }
+}
