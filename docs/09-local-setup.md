@@ -58,6 +58,8 @@ configuração inválida.
 | `CORS_ORIGINS`                | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção    |
 | `RATE_LIMIT_TTL_MS`           | não         | `60000`                               | Janela do rate limit                                    |
 | `RATE_LIMIT_MAX`              | não         | `100`                                 | Requisições por janela e por IP                         |
+| `AUTH_RATE_LIMIT_TTL_MS`      | não         | `60000`                               | Janela do rate limit das rotas de `/auth`               |
+| `AUTH_RATE_LIMIT_MAX`         | não         | `10`                                  | Requisições por janela e por IP em `/auth`              |
 | `SWAGGER_ENABLED`             | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                     |
 | `OTEL_ENABLED`                | não         | `false`                               | Liga o OpenTelemetry; exige endpoint OTLP               |
 | `OTEL_SERVICE_NAME`           | não         | `condominio-api`                      | Nome do serviço nos traces                              |

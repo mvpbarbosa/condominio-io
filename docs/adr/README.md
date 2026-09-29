@@ -4,16 +4,17 @@ Cada decisão técnica relevante do Condomín.io é registrada aqui, numerada e 
 Para mudar uma decisão, crie um ADR novo que substitui o anterior (e marque o antigo
 como `Substituído por ADR-XXXX`).
 
-| ADR                                            | Título                                   | Status |
-| ---------------------------------------------- | ---------------------------------------- | ------ |
-| [0001](0001-monorepo-e-stack.md)               | Monorepo e versões da stack              | Aceito |
-| [0002](0002-estrategia-de-testes-e-hooks.md)   | Estratégia de testes e git hooks         | Aceito |
-| [0003](0003-fluxo-git.md)                      | Fluxo Git, branches e Pull Requests      | Aceito |
-| [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7 | Aceito |
-| [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                   | Aceito |
-| [0006](0006-telemetria-opentelemetry.md)       | Telemetria com OpenTelemetry             | Aceito |
-| [0008](0008-autenticacao-e-sessao.md)          | Autenticação e sessão                    | Aceito |
-| [0007](0007-dominio-identity.md)               | Base de domínio e modelagem do identity  | Aceito |
+| ADR                                            | Título                                              | Status |
+| ---------------------------------------------- | --------------------------------------------------- | ------ |
+| [0001](0001-monorepo-e-stack.md)               | Monorepo e versões da stack                         | Aceito |
+| [0002](0002-estrategia-de-testes-e-hooks.md)   | Estratégia de testes e git hooks                    | Aceito |
+| [0003](0003-fluxo-git.md)                      | Fluxo Git, branches e Pull Requests                 | Aceito |
+| [0004](0004-convencoes-de-banco-e-prisma-7.md) | Convenções de banco e adoção do Prisma 7            | Aceito |
+| [0005](0005-plataforma-http.md)                | Plataforma HTTP da API                              | Aceito |
+| [0006](0006-telemetria-opentelemetry.md)       | Telemetria com OpenTelemetry                        | Aceito |
+| [0009](0009-rbac-e-contexto-de-condominio.md)  | RBAC, contexto de condomínio e papéis de plataforma | Aceito |
+| [0008](0008-autenticacao-e-sessao.md)          | Autenticação e sessão                               | Aceito |
+| [0007](0007-dominio-identity.md)               | Base de domínio e modelagem do identity             | Aceito |
 
 ## Template
 

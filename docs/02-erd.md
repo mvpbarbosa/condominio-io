@@ -32,6 +32,8 @@ erDiagram
 
     USER ||--o{ CONDOMINIUM_MEMBERSHIP : has
     USER ||--o{ REFRESH_TOKEN : "has sessions"
+    USER ||--o{ USER_ROLE : "has global roles"
+    ROLE ||--o{ USER_ROLE : assigned
     USER ||--o{ RESERVATION : requests
     USER ||--o{ REQUEST : creates
     USER ||--o{ NOTIFICATION : receives
@@ -65,6 +67,7 @@ erDiagram
 - Constraint de **não sobreposição de reserva** (EXCLUDE gist por `space_id` + `tstzrange(start_at, end_at, '[)')` filtrando status ativo) e `CHECK (end_at > start_at)` não são representáveis em Mermaid/Prisma — estão no SQL da migration inicial, com referência canônica em `apps/api/prisma/migrations_manual/`.
 - **User.email**: único na plataforma (não por tenant), porque o login recebe só email e senha (ADR-0008).
 - **RefreshToken**: uma linha por token emitido; `familyId` liga as rotações de um mesmo login e `replacedByTokenId` identifica reuso.
+- **UserRole**: papéis globais (Role.condominiumId nulo) atribuídos direto ao usuário, para a administração da plataforma (ADR-0009).
 - **Person.cpfHash**: único por tenant (`[tenant_id, cpf_hash]`), nunca global — evita vazamento de existência de CPF entre tenants (ADR-0004).
 - **Nomenclatura física**: tabelas, colunas e enums em `snake_case`; instantes em `timestamptz` (ADR-0004).
 - **Unit `[condominiumId, blockId, identifier]`** e **Role `[condominiumId, name]`**: únicos com `NULLS NOT DISTINCT` — unidade sem bloco não repete identificador no condomínio e role global não repete nome (ADR-0004, C5).

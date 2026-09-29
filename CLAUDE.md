@@ -100,6 +100,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   docs/09. Injete `ConfigService<EnvironmentVariables, true>`, nunca leia `process.env` direto.
 - Erros HTTP: lance `HttpException` com `{ code, message }` quando houver `code` de negócio; o
   filtro global monta o envelope. Nunca exponha mensagem interna em 5xx. Ver ADR-0005.
+- Rota escopada a condomínio usa `JwtAuthGuard`, `CondominiumContextGuard` e `PermissionsGuard` com
+  `@RequirePermissions`, e o cliente envia `X-Condominium-Id`. Permissões saem do catálogo em
+  `identity/domain/permissions.ts`. Ver ADR-0009.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
