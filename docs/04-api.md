@@ -29,7 +29,9 @@ Erros de validação incluem `details` por campo (campos aninhados usam caminho 
 Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_POLICY_VIOLATION`,
 `INVITATION_EXPIRED`, `INVITATION_INVALID`, `EMAIL_ALREADY_REGISTERED`,
 `CONDOMINIUM_DOCUMENT_TAKEN`, `CONDOMINIUM_NOT_FOUND`, `TENANT_NOT_ACTIVE`, `BLOCK_NAME_TAKEN`,
-`BLOCK_NOT_FOUND`, `UNIT_IDENTIFIER_TAKEN`.
+`BLOCK_NOT_FOUND`, `UNIT_IDENTIFIER_TAKEN`, `UNIT_NOT_FOUND`, `RESIDENT_NOT_FOUND`,
+`PERSON_UNIT_CONFLICT`, `PERSON_UNIT_DUPLICATED`, `PERSON_UNIT_NOT_FOUND`,
+`PERSON_UNIT_ALREADY_ENDED`, `REQUEST_NOT_FOUND`, `REQUEST_ALREADY_REVIEWED`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -167,14 +169,35 @@ Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 
 ## Pessoas
 
-| Método | Rota                       | Permissão                                                       |
-| ------ | -------------------------- | --------------------------------------------------------------- |
-| POST   | `/residents`               | `resident.create`                                               |
-| GET    | `/residents`               | `resident.read` (paginado, filtra por unidade quando não-admin) |
-| POST   | `/residents/:id/link-unit` | `resident.update`                                               |
-| POST   | `/requests`                | qualquer morador autenticado (auto-serviço)                     |
-| POST   | `/requests/:id/approve`    | `request.review`                                                |
-| POST   | `/requests/:id/reject`     | `request.review`                                                |
+| Método | Rota                         | Permissão                                                       |
+| ------ | ---------------------------- | --------------------------------------------------------------- |
+| POST   | `/residents`                 | `resident.create`                                               |
+| GET    | `/residents`                 | `resident.read` (paginado, filtra por unidade quando não-admin) |
+| POST   | `/residents/:id/link-unit`   | `resident.update`                                               |
+| POST   | `/residents/:id/unlink-unit` | `resident.update`                                               |
+| POST   | `/requests`                  | qualquer morador autenticado (auto-serviço)                     |
+| GET    | `/requests`                  | membership (morador vê os próprios; revisor vê todos)           |
+| POST   | `/requests/:id/approve`      | `request.review`                                                |
+| POST   | `/requests/:id/reject`       | `request.review`                                                |
+
+Detalhes e motivos em [ADR-0012](adr/0012-pessoas-vinculos-e-pedidos.md). Todas as rotas usam o
+header `X-Condominium-Id`.
+
+- `POST /residents` recebe `{ fullName, unitId, relationType, phone?, cpf?, startDate? }` e
+  responde 201 com o vínculo. `relationType` é `OWNER`, `RESIDENT`, `TENANT` ou `DEPENDENT`. Com
+  CPF já cadastrado no tenant, a pessoa existente é reaproveitada.
+- Datas de vínculo são `YYYY-MM-DD`; sem data, vale hoje.
+- Morar em duas unidades ao mesmo tempo responde 409 `PERSON_UNIT_CONFLICT` (RN-008); repetir o
+  mesmo vínculo ativo responde 409 `PERSON_UNIT_DUPLICATED`. Proprietário pode ter várias unidades.
+- `POST /residents/:id/unlink-unit` recebe `{ unitId, endDate? }` e encerra o vínculo aberto, que
+  continua no histórico. Sem vínculo aberto, 404 `PERSON_UNIT_NOT_FOUND`.
+- `GET /residents` aceita `unitId`, `includeEnded` e `sort` (`fullName`, `startDate`). Quem não tem
+  `resident.create` vê só as unidades onde tem vínculo aberto, qualquer que seja o filtro.
+- `POST /requests` recebe `{ type: "RESIDENT_UPDATE", payload: { fullName?, phone? } }`. O payload
+  é validado na abertura; pedido sem campo para alterar responde 400 `VALIDATION_ERROR`.
+- Aprovar aplica a mudança na pessoa de quem pediu e responde 200 com o pedido; revisar de novo
+  responde 409 `REQUEST_ALREADY_REVIEWED`. `GET /requests` aceita `status` e `sort` (`createdAt`,
+  mais novo primeiro por padrão).
 
 ## Veículos
 
