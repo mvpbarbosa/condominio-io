@@ -17,6 +17,14 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   CONDOMINIUM_NOT_FOUND: HttpStatus.NOT_FOUND,
   BLOCK_NOT_FOUND: HttpStatus.NOT_FOUND,
   TENANT_NOT_ACTIVE: HttpStatus.CONFLICT,
+  PERSON_UNIT_CONFLICT: HttpStatus.CONFLICT,
+  PERSON_UNIT_DUPLICATED: HttpStatus.CONFLICT,
+  PERSON_UNIT_ALREADY_ENDED: HttpStatus.CONFLICT,
+  PERSON_UNIT_NOT_FOUND: HttpStatus.NOT_FOUND,
+  RESIDENT_NOT_FOUND: HttpStatus.NOT_FOUND,
+  UNIT_NOT_FOUND: HttpStatus.NOT_FOUND,
+  REQUEST_NOT_FOUND: HttpStatus.NOT_FOUND,
+  REQUEST_ALREADY_REVIEWED: HttpStatus.CONFLICT,
   EMAIL_ALREADY_REGISTERED: HttpStatus.CONFLICT,
   // Convite inválido e convite expirado respondem 400 com codes distintos: a rota é pública e
   // não deve virar oráculo de tokens existentes.

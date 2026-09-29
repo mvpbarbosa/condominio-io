@@ -106,6 +106,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   catálogo em `identity/domain/permissions.ts`. Ver ADR-0009 e ADR-0011.
 - Listagem usa o helper de `core/pagination` (`PageQueryDto`, `parseSort` com allowlist), um único
   DTO de query por handler. Ver ADR-0011.
+- Módulo que precisa de entidade de outro contexto declara um port próprio (ex.: `PersonDirectory`,
+  `UnitDirectory`) e o adaptador de infraestrutura usa o repositório exportado pelo módulo dono.
+  Ver ADR-0011 e ADR-0012.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados

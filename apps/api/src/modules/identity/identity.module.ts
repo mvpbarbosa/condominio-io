@@ -98,9 +98,12 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
   // Outros módulos protegem suas rotas com estes guards e leem o contexto do condomínio.
   exports: [
     CPF_HASHER,
+    CLOCK,
     ACCESS_TOKEN_ISSUER,
     AUTHORIZATION_REPOSITORY,
     ROLE_REPOSITORY,
+    PERSON_REPOSITORY,
+    USER_REPOSITORY,
     JwtAuthGuard,
     CondominiumContextGuard,
     PermissionsGuard,

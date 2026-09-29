@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import { InvalidValueError } from '../../../../shared/domain/domain-error';
+import { FixedClock } from '../../../identity/application/use-cases/identity.fixtures';
+import {
+  ImmediateTransactionRunner,
+  RecordingEventPublisher,
+} from '../../../identity/application/use-cases/invitation.fixtures';
+import { RelationType } from '../../domain/entities/person-unit';
+import {
+  PersonUnitConflictError,
+  PersonUnitNotFoundError,
+  ResidentNotFoundError,
+  UnitNotFoundError,
+} from '../../domain/errors';
+import type { PersonView } from '../ports/person-directory';
+import { CreateResidentUseCase } from './create-resident.use-case';
+import { LinkPersonToUnitUseCase } from './link-person-to-unit.use-case';
+import { ListResidentsUseCase } from './list-residents.use-case';
+import {
+  InMemoryPersonDirectory,
+  InMemoryPersonUnitRepository,
+  InMemoryUnitDirectory,
+  RecordingResidentQuery,
+  linkFor,
+} from './people.fixtures';
+import { UnlinkPersonFromUnitUseCase } from './unlink-person-from-unit.use-case';
+
+const NOW = new Date('2026-09-29T12:00:00Z');
+const CPF = '390.533.447-05';
+const UNITS = { 'unit-1': 'cond-1', 'unit-2': 'cond-1', 'unit-9': 'cond-2' };
+
+const maria: PersonView = { id: 'person-1', tenantId: 'tenant-1', fullName: 'Maria da Silva' };
+
+function residentSetup(options: { people?: PersonView[]; byCpf?: Record<string, string> } = {}) {
+  const links = new InMemoryPersonUnitRepository([
+    linkFor('person-1', 'unit-1', RelationType.Resident),
+  ]);
+  const people = new InMemoryPersonDirectory(options.people ?? [maria], options.byCpf ?? {});
+  const events = new RecordingEventPublisher();
+  const transaction = new ImmediateTransactionRunner();
+  const clock = new FixedClock(NOW);
+  const units = new InMemoryUnitDirectory(UNITS);
+  return {
+    links,
+    people,
+    events,
+    transaction,
+    create: new CreateResidentUseCase(links, people, units, transaction, events, clock),
+    link: new LinkPersonToUnitUseCase(links, people, units, events, clock),
+    unlink: new UnlinkPersonFromUnitUseCase(links, units, events, clock),
+  };
+}
+
+const createCommand = {
+  tenantId: 'tenant-1',
+  condominiumId: 'cond-1',
+  fullName: 'João Pereira',
+  unitId: 'unit-2',
+  relationType: RelationType.Resident,
+};
+
+describe('CreateResidentUseCase', () => {
+  it('cria a pessoa e o vínculo na mesma transação e publica o evento', async () => {
+    const context = residentSetup();
+
+    const result = await context.create.execute(createCommand);
+
+    expect(result.person.fullName).toBe('João Pereira');
+    expect(result.link.unitId).toBe('unit-2');
+    expect(result.link.startDate.toISOString()).toBe('2026-09-29T00:00:00.000Z');
+    expect(context.transaction.calls).toBe(1);
+    expect(context.events.published.map((event) => event.name)).toEqual([
+      'people.person-unit.linked',
+    ]);
+  });
+
+  it('reaproveita a pessoa do mesmo CPF e aplica a RN-008 a ela', async () => {
+    const context = residentSetup({ byCpf: { '39053344705': 'person-1' } });
+
+    await expect(context.create.execute({ ...createCommand, cpf: CPF })).rejects.toBeInstanceOf(
+      PersonUnitConflictError,
+    );
+    expect(context.people.created).toHaveLength(0);
+  });
+
+  it('recusa unidade de outro condomínio, mesmo com id válido', async () => {
+    const context = residentSetup();
+
+    await expect(
+      context.create.execute({ ...createCommand, unitId: 'unit-9' }),
+    ).rejects.toBeInstanceOf(UnitNotFoundError);
+  });
+
+  it('valida CPF e telefone antes de qualquer escrita', async () => {
+    const context = residentSetup();
+
+    await expect(
+      context.create.execute({ ...createCommand, cpf: '111.111.111-11' }),
+    ).rejects.toBeInstanceOf(InvalidValueError);
+    await expect(context.create.execute({ ...createCommand, phone: '123' })).rejects.toBeInstanceOf(
+      InvalidValueError,
+    );
+    expect(context.links.saved).toHaveLength(0);
+  });
+});
+
+describe('LinkPersonToUnitUseCase', () => {
+  it('vincula como proprietário mesmo morando em outra unidade', async () => {
+    const context = residentSetup();
+
+    const link = await context.link.execute({
+      tenantId: 'tenant-1',
+      condominiumId: 'cond-1',
+      personId: 'person-1',
+      unitId: 'unit-2',
+      relationType: RelationType.Owner,
+    });
+
+    expect(link.relationType).toBe(RelationType.Owner);
+    expect(context.events.published).toHaveLength(1);
+  });
+
+  it('recusa segunda ocupação simultânea (RN-008)', async () => {
+    const context = residentSetup();
+
+    await expect(
+      context.link.execute({
+        tenantId: 'tenant-1',
+        condominiumId: 'cond-1',
+        personId: 'person-1',
+        unitId: 'unit-2',
+        relationType: RelationType.Tenant,
+      }),
+    ).rejects.toBeInstanceOf(PersonUnitConflictError);
+  });
+
+  it('não encontra pessoa de outro tenant', async () => {
+    const context = residentSetup();
+
+    await expect(
+      context.link.execute({
+        tenantId: 'tenant-2',
+        condominiumId: 'cond-1',
+        personId: 'person-1',
+        unitId: 'unit-2',
+        relationType: RelationType.Owner,
+      }),
+    ).rejects.toBeInstanceOf(ResidentNotFoundError);
+  });
+
+  it('permite nova ocupação depois de encerrar a anterior', async () => {
+    const context = residentSetup();
+    await context.unlink.execute({
+      condominiumId: 'cond-1',
+      personId: 'person-1',
+      unitId: 'unit-1',
+      endDate: new Date('2026-09-29T00:00:00Z'),
+    });
+
+    await expect(
+      context.link.execute({
+        tenantId: 'tenant-1',
+        condominiumId: 'cond-1',
+        personId: 'person-1',
+        unitId: 'unit-2',
+        relationType: RelationType.Resident,
+      }),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe('UnlinkPersonFromUnitUseCase', () => {
+  it('encerra o vínculo sem apagá-lo e publica o evento', async () => {
+    const context = residentSetup();
+
+    const link = await context.unlink.execute({
+      condominiumId: 'cond-1',
+      personId: 'person-1',
+      unitId: 'unit-1',
+    });
+
+    expect(link.endDate?.toISOString()).toBe('2026-09-29T00:00:00.000Z');
+    expect(await context.links.findByPerson('person-1')).toHaveLength(1);
+    expect(context.events.published.map((event) => event.name)).toEqual([
+      'people.person-unit.unlinked',
+    ]);
+  });
+
+  it('não encontra vínculo aberto para encerrar', async () => {
+    const context = residentSetup();
+
+    await expect(
+      context.unlink.execute({ condominiumId: 'cond-1', personId: 'person-1', unitId: 'unit-2' }),
+    ).rejects.toBeInstanceOf(PersonUnitNotFoundError);
+  });
+});
+
+describe('ListResidentsUseCase', () => {
+  it('restringe às unidades do próprio usuário quando ele não administra moradores', async () => {
+    const query = new RecordingResidentQuery();
+    const links = new InMemoryPersonUnitRepository([], { 'user-1': ['unit-1'] });
+    const useCase = new ListResidentsUseCase(query, links);
+
+    await useCase.execute(
+      { condominiumId: 'cond-1', userId: 'user-1', canSeeAllUnits: false },
+      { page: 1, limit: 20 },
+    );
+
+    expect(query.lastFilter?.allowedUnitIds).toEqual(['unit-1']);
+    expect(query.lastFilter?.includeEnded).toBe(false);
+  });
+
+  it('não restringe quem administra moradores', async () => {
+    const query = new RecordingResidentQuery();
+    const useCase = new ListResidentsUseCase(query, new InMemoryPersonUnitRepository());
+
+    await useCase.execute(
+      { condominiumId: 'cond-1', userId: 'user-1', canSeeAllUnits: true, includeEnded: true },
+      { page: 1, limit: 20 },
+    );
+
+    expect(query.lastFilter?.allowedUnitIds).toBeNull();
+    expect(query.lastFilter?.includeEnded).toBe(true);
+  });
+});

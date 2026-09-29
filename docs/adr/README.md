@@ -17,6 +17,7 @@ como `Substituído por ADR-XXXX`).
 | [0009](0009-rbac-e-contexto-de-condominio.md)  | RBAC, contexto de condomínio e papéis de plataforma | Aceito |
 | [0010](0010-convites-eventos-e-transacoes.md)  | Convites, eventos de domínio e transações           | Aceito |
 | [0011](0011-modulo-condominio-e-paginacao.md)  | Módulo de condomínio, onboarding e paginação        | Aceito |
+| [0012](0012-pessoas-vinculos-e-pedidos.md)     | Pessoas, vínculos com unidade e pedidos             | Aceito |
 
 ## Template
 

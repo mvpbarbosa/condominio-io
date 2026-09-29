@@ -71,6 +71,12 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **PersonUnit**(id, personId, unitId, relationType[OWNER|RESIDENT|TENANT|DEPENDENT], startDate, endDate?, createdAt)
   — histórico nunca é apagado; RN-008 (não morar em 2 unidades ao mesmo tempo) é uma invariante
   de domínio validada na criação, não uma constraint pura de banco (depende de "residente" x "proprietário").
+  Encerrar é preencher `endDate`; datas de vínculo não têm hora e trafegam como `YYYY-MM-DD`
+  (ADR-0012).
+- **Request**(id, condominiumId, requestedByUserId, type, payload(jsonb), status[PENDING|APPROVED|REJECTED], reviewedByUserId?, reviewedAt?, createdAt)
+  Morador não edita o próprio cadastro direto (RN-019): pede, e quem tem `request.review` analisa
+  (RN-020). No MVP o único tipo é `RESIDENT_UPDATE` (nome e telefone), e aprovar aplica a mudança
+  na mesma transação (ADR-0012).
 
 ### 2.4 Garagem
 
@@ -137,33 +143,33 @@ comportamento, não por "estética DDD"):
 - **ReservationCancellationPolicy** — decide se `allowCancellation` e se respeita `minimumCancellationAdvance`.
 - **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
 - **DebtReservationPolicy** — interface preparada (RN-052/053); implementação default = "sempre permite" até existir módulo financeiro. Nunca acoplar Reservation ao FinancialModule diretamente.
-- **PersonUnitConcurrencyPolicy** — impede pessoa com vínculo `RESIDENT` ativo simultâneo em duas units (RN-008); permite múltiplos vínculos `OWNER`.
+- **PersonUnitConcurrencyPolicy**: impede a pessoa de morar em duas units ao mesmo tempo (RN-008). "Morar" é ocupação: `RESIDENT`, `TENANT` (locatário) e `DEPENDENT`. `OWNER` não é ocupação (RN-010), então vários vínculos de proprietário são permitidos, inclusive junto com a moradia em outra unit. Implementada em `people/domain/policies/person-unit-concurrency.policy.ts` (ADR-0012).
 - **TenantIsolationPolicy** (cross-cutting, aplicada via Guard) — toda leitura/escrita valida `resource.tenantId === context.tenantId` e, quando aplicável, `resource.condominiumId` está entre os memberships ativos do usuário.
 
 ## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
 
 - **SpaceIsOpenAtSpecification(space, dateRange)** — combina SpaceSchedule + SpaceScheduleException + SpaceBlock.
 - **NoConflictingReservationSpecification(space, dateRange)** — não existe outra reserva `PENDING`/`CONFIRMED` sobrepondo o período (ver §7 concorrência).
-- **PersonHasActiveResidencySpecification(person)**.
+- **PersonHasActiveResidencySpecification(person)**: a pessoa tem vínculo de ocupação ativo na data de referência.
 - **MembershipHasPermissionSpecification(membership, permissionKey)**.
 - **InvitationIsValidSpecification(invitation)** — status `PENDING` e `expiresAt > now`.
 
 ## 6. Domain Events
 
-| Evento                                | Disparado por                  | Consumidores típicos  |
-| ------------------------------------- | ------------------------------ | --------------------- |
-| ReservationCreated                    | CreateReservationUseCase       | Notification, Audit   |
-| ReservationApproved                   | ApproveReservationUseCase      | Notification, Audit   |
-| ReservationRejected                   | RejectReservationUseCase       | Notification, Audit   |
-| ReservationCancelled                  | CancelReservationUseCase       | Notification, Audit   |
-| ReservationExpired                    | ExpireReservationUseCase (job) | Notification, Audit   |
-| InvitationSent                        | CreateInvitationUseCase        | Notification          |
-| InvitationAccepted                    | AcceptInvitationUseCase        | Audit                 |
-| RequestCreated                        | CreateRequestUseCase           | Notification (admins) |
-| RequestReviewed                       | ReviewRequestUseCase           | Notification, Audit   |
-| CommunicationPublished                | PublishCommunicationUseCase    | Notification          |
-| PersonUnitLinked / PersonUnitUnlinked | LinkPersonToUnitUseCase        | Audit                 |
-| PermissionChanged                     | UpdateRolePermissionsUseCase   | Audit                 |
+| Evento                                | Disparado por                                          | Consumidores típicos  |
+| ------------------------------------- | ------------------------------------------------------ | --------------------- |
+| ReservationCreated                    | CreateReservationUseCase                               | Notification, Audit   |
+| ReservationApproved                   | ApproveReservationUseCase                              | Notification, Audit   |
+| ReservationRejected                   | RejectReservationUseCase                               | Notification, Audit   |
+| ReservationCancelled                  | CancelReservationUseCase                               | Notification, Audit   |
+| ReservationExpired                    | ExpireReservationUseCase (job)                         | Notification, Audit   |
+| InvitationSent                        | CreateInvitationUseCase                                | Notification          |
+| InvitationAccepted                    | AcceptInvitationUseCase                                | Audit                 |
+| RequestCreated                        | CreateRequestUseCase                                   | Notification (admins) |
+| RequestReviewed                       | ReviewRequestUseCase                                   | Notification, Audit   |
+| CommunicationPublished                | PublishCommunicationUseCase                            | Notification          |
+| PersonUnitLinked / PersonUnitUnlinked | CreateResident, LinkPersonToUnit, UnlinkPersonFromUnit | Audit                 |
+| PermissionChanged                     | UpdateRolePermissionsUseCase                           | Audit                 |
 
 Eventos são publicados **depois** do commit da transação, nunca dentro da transação que ainda pode
 sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPublisher` sobre

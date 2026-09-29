@@ -12,6 +12,7 @@ import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { PeopleModule } from './modules/people/people.module';
 import { createValidationPipe } from './core/validation/validation-pipe';
 
 @Module({
@@ -35,6 +36,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     HealthModule,
     IdentityModule,
     CondominiumModule,
+    PeopleModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
