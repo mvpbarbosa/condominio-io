@@ -43,6 +43,7 @@ async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
 
   const tenantId = tenant.id;
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
+  await prisma.invitation.deleteMany({ where: { tenantId } });
   await prisma.userRole.deleteMany({ where: { user: { tenantId } } });
   await prisma.membershipRole.deleteMany({ where: { membership: { user: { tenantId } } } });
   await prisma.condominiumMembership.deleteMany({ where: { user: { tenantId } } });
@@ -184,6 +185,36 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     moradorRoleId,
     sindicoRoleId,
     systemRoleId,
+    otherCondominiumId: otherCondominium.id,
+  };
+}
+
+// Os testes leem o que o globalSetup semeou em vez de resemear: arquivos rodam em paralelo e
+// recriar o tenant no meio da execução derrubaria as sessões dos outros arquivos.
+export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtures> {
+  const tenant = await prisma.tenant.findFirstOrThrow({ where: { name: E2E_TENANT_NAME } });
+  const condominium = await prisma.condominium.findFirstOrThrow({
+    where: { tenantId: tenant.id },
+  });
+  const otherTenant = await prisma.tenant.findFirstOrThrow({
+    where: { name: E2E_OTHER_TENANT_NAME },
+  });
+  const otherCondominium = await prisma.condominium.findFirstOrThrow({
+    where: { tenantId: otherTenant.id },
+  });
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: E2E_EMAIL } });
+
+  const roleId = async (name: string): Promise<string> =>
+    (await prisma.role.findFirstOrThrow({ where: { condominiumId: condominium.id, name } })).id;
+
+  return {
+    tenantId: tenant.id,
+    condominiumId: condominium.id,
+    personId: user.personId,
+    userId: user.id,
+    moradorRoleId: await roleId(SYSTEM_ROLES.morador),
+    sindicoRoleId: await roleId(SYSTEM_ROLES.sindico),
+    systemRoleId: await roleId(E2E_SYSTEM_ROLE_NAME),
     otherCondominiumId: otherCondominium.id,
   };
 }

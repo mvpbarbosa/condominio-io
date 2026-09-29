@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPrisma, E2E_EMAIL, E2E_SINDICO_EMAIL, seedAuthFixtures } from './support/fixtures';
+import { createPrisma, E2E_EMAIL, E2E_SINDICO_EMAIL, loadAuthFixtures } from './support/fixtures';
 import { authHeaders, login } from './support/session';
 
 interface RoleBody {
@@ -21,7 +21,7 @@ test.describe('Papéis e permissões', () => {
   test.beforeAll(async () => {
     const prisma = createPrisma();
     try {
-      const fixtures = await seedAuthFixtures(prisma);
+      const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
       otherCondominiumId = fixtures.otherCondominiumId;
       systemRoleId = fixtures.systemRoleId;
