@@ -103,6 +103,11 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **ReservationGuest**(id, reservationId, name, phone?)
 - **ReservationVisitorVehicle**(id, reservationId, plate(VO), model?)
 
+  A reserva ocupa exatamente um horário da grade do espaço (parte da abertura do dia em passos de
+  `reservationDuration`). Pendente tem `expiresAt` (padrão 24 horas, nunca depois do início) e
+  expira para `EXPIRED`, liberando o horário. `guestCount` é o número de convidados listados. Placa
+  é o VO LicensePlate, antiga ou Mercosul, sem repetição na mesma reserva (ADR-0014).
+
 ### 2.7 Comunicação / Notificação
 
 - **Communication**(id, condominiumId, title, body, publishedAt?, createdBy)
@@ -144,10 +149,10 @@ comportamento, não por "estética DDD"):
 ## 4. Policies (regras configuráveis, não hardcoded)
 
 - **SpaceCapacityPolicy** — valida `guestCount <= space.capacity` e `<= space.guestLimit`.
-- **ReservationAdvancePolicy**: valida `minimumAdvance <= (startAt - now) <= maximumAdvance`. A regra vive em `space/domain/value-objects/advance-window.ts` (`isWithinAdvance`), usada pela disponibilidade e pela reserva.
-- **ReservationDurationPolicy** — valida duração da reserva contra `reservationDuration`.
-- **ReservationLimitPolicy** — valida `maxReservationsPerPeriod` por unidade (RN-038/28).
-- **ReservationCancellationPolicy** — decide se `allowCancellation` e se respeita `minimumCancellationAdvance`.
+- **ReservationAdvancePolicy**: valida `minimumAdvance <= (startAt - now) <= maximumAdvance`. A conta vive em `shared/domain/advance-window.ts` (`isWithinAdvance`), usada pela disponibilidade e pela reserva.
+- **ReservationDurationPolicy**: a reserva tem exatamente `reservationDuration`.
+- **ReservationLimitPolicy**: no máximo `reservationLimit` reservas da unidade no espaço dentro do mês local da reserva, contando `PENDING`, `CONFIRMED` e `COMPLETED`; sem limite configurado, não restringe (RN-038, ADR-0014).
+- **ReservationCancellationPolicy**: o solicitante cancela se `allowCancellation` e se ainda faltam ao menos `minimumCancellationAdvance` minutos; quem tem `reservation.approve` cancela sempre.
 - **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
 - **DebtReservationPolicy** — interface preparada (RN-052/053); implementação default = "sempre permite" até existir módulo financeiro. Nunca acoplar Reservation ao FinancialModule diretamente.
 - **PersonUnitConcurrencyPolicy**: impede a pessoa de morar em duas units ao mesmo tempo (RN-008). "Morar" é ocupação: `RESIDENT`, `TENANT` (locatário) e `DEPENDENT`. `OWNER` não é ocupação (RN-010), então vários vínculos de proprietário são permitidos, inclusive junto com a moradia em outra unit. Implementada em `people/domain/policies/person-unit-concurrency.policy.ts` (ADR-0012).

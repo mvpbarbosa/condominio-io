@@ -32,7 +32,9 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `BLOCK_NOT_FOUND`, `UNIT_IDENTIFIER_TAKEN`, `UNIT_NOT_FOUND`, `RESIDENT_NOT_FOUND`,
 `PERSON_UNIT_CONFLICT`, `PERSON_UNIT_DUPLICATED`, `PERSON_UNIT_NOT_FOUND`,
 `PERSON_UNIT_ALREADY_ENDED`, `REQUEST_NOT_FOUND`, `REQUEST_ALREADY_REVIEWED`, `SPACE_NOT_FOUND`,
-`SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`.
+`SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`, `RESERVATION_NOT_FOUND`,
+`RESERVATION_INVALID_TRANSITION`, `RESERVATION_EXPIRED`, `RESERVATION_UNIT_NOT_ALLOWED`,
+`RESERVATION_NOT_OWNED`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -260,6 +262,7 @@ quem garante que não há conflito é a reserva.
 | Método | Rota                        | Permissão                                             |
 | ------ | --------------------------- | ----------------------------------------------------- |
 | GET    | `/reservations`             | `reservation.read` (escopo: própria unidade ou admin) |
+| GET    | `/reservations/:id`         | `reservation.read` (mesmo escopo)                     |
 | POST   | `/reservations`             | `reservation.create`                                  |
 | POST   | `/reservations/:id/approve` | `reservation.approve`                                 |
 | POST   | `/reservations/:id/reject`  | `reservation.reject`                                  |
@@ -277,6 +280,25 @@ quem garante que não há conflito é a reserva.
   "visitorVehicles": [{ "plate": "ABC1D23" }]
 }
 ```
+
+Detalhes e motivos em [ADR-0014](adr/0014-reservas-policies-e-concorrencia.md). Todas as rotas usam
+o header `X-Condominium-Id`; "admin" aqui é quem tem `reservation.approve`.
+
+- O período precisa ser um dos horários de `GET /spaces/:id/availability` (`slots`). Espaço sem
+  aprovação confirma na hora; com aprovação, a reserva nasce `PENDING` com `expiresAt`.
+- Morador reserva para unidade onde tem vínculo aberto; fora disso, 403
+  `RESERVATION_UNIT_NOT_ALLOWED`. Admin reserva para qualquer unidade do condomínio.
+- Regra do espaço violada responde 422 `RESERVATION_POLICY_VIOLATION`, com o campo em `details`:
+  `guests` (capacidade), `startAt` (antecedência ou horário fora da grade), `endAt` (duração) e
+  `unitId` (limite do mês ou inadimplência).
+- Horário ocupado por reserva ativa responde 409 `RESERVATION_CONFLICT`, venha da checagem da
+  aplicação ou da constraint do banco em caso de corrida.
+- Aprovar ou rejeitar só vale para `PENDING`; fora disso, 409 `RESERVATION_INVALID_TRANSITION`.
+  Aprovar depois do prazo responde 409 `RESERVATION_EXPIRED`.
+- Cancelar vale para `PENDING` e `CONFIRMED` que ainda não terminaram. Morador cancela só a própria
+  reserva (403 `RESERVATION_NOT_OWNED`) e dentro da política do espaço; admin cancela sempre.
+- `GET /reservations` aceita `spaceId`, `unitId`, `status`, `from`, `to` e `sort` (`startAt`,
+  `createdAt`). Reserva fora do escopo do usuário responde 404 `RESERVATION_NOT_FOUND`.
 
 ## Comunicados
 
