@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import type { EnvironmentVariables } from '../../core/config/env.validation';
 import { ACCESS_TOKEN_ISSUER } from './application/ports/access-token-issuer';
+import { AUTHORIZATION_REPOSITORY } from './application/ports/authorization.repository';
 import { CLOCK } from './application/ports/clock';
 import { CPF_HASHER } from './application/ports/cpf-hasher';
 import { MEMBERSHIP_REPOSITORY } from './application/ports/membership.repository';
@@ -10,38 +11,54 @@ import { PASSWORD_HASHER } from './application/ports/password-hasher';
 import { PERSON_REPOSITORY } from './application/ports/person.repository';
 import { REFRESH_TOKEN_GENERATOR } from './application/ports/refresh-token-generator';
 import { REFRESH_TOKEN_REPOSITORY } from './application/ports/refresh-token.repository';
+import { ROLE_REPOSITORY } from './application/ports/role.repository';
 import { SESSION_OPTIONS, type SessionOptions } from './application/ports/session-options';
 import { USER_REPOSITORY } from './application/ports/user.repository';
+import { CreateRoleUseCase } from './application/use-cases/create-role.use-case';
 import { GetMeUseCase } from './application/use-cases/get-me.use-case';
+import { ListRolesUseCase } from './application/use-cases/list-roles.use-case';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { LogoutUseCase } from './application/use-cases/logout.use-case';
 import { RefreshSessionUseCase } from './application/use-cases/refresh-session.use-case';
+import { UpdateRolePermissionsUseCase } from './application/use-cases/update-role-permissions.use-case';
 import { Argon2PasswordHasher } from './infrastructure/crypto/argon2-password-hasher';
 import { HmacCpfHasher } from './infrastructure/crypto/hmac-cpf-hasher';
 import { JwtAccessTokenIssuer } from './infrastructure/crypto/jwt-access-token-issuer';
 import { RandomRefreshTokenGenerator } from './infrastructure/crypto/random-refresh-token-generator';
+import { PrismaAuthorizationRepository } from './infrastructure/prisma/prisma-authorization.repository';
 import { PrismaMembershipRepository } from './infrastructure/prisma/prisma-membership.repository';
 import { PrismaPersonRepository } from './infrastructure/prisma/prisma-person.repository';
 import { PrismaRefreshTokenRepository } from './infrastructure/prisma/prisma-refresh-token.repository';
+import { PrismaRoleRepository } from './infrastructure/prisma/prisma-role.repository';
 import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository';
 import { SystemClock } from './infrastructure/system-clock';
 import { AuthController } from './presentation/controllers/auth.controller';
 import { MeController } from './presentation/controllers/me.controller';
+import { RolesController } from './presentation/controllers/roles.controller';
+import { CondominiumContextGuard } from './presentation/guards/condominium-context.guard';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
+import { PermissionsGuard } from './presentation/guards/permissions.guard';
 
 @Module({
   imports: [JwtModule.register({})],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, MeController, RolesController],
   providers: [
     LoginUseCase,
     RefreshSessionUseCase,
     LogoutUseCase,
     GetMeUseCase,
+    CreateRoleUseCase,
+    UpdateRolePermissionsUseCase,
+    ListRolesUseCase,
     JwtAuthGuard,
+    CondominiumContextGuard,
+    PermissionsGuard,
     { provide: PERSON_REPOSITORY, useClass: PrismaPersonRepository },
     { provide: USER_REPOSITORY, useClass: PrismaUserRepository },
     { provide: MEMBERSHIP_REPOSITORY, useClass: PrismaMembershipRepository },
     { provide: REFRESH_TOKEN_REPOSITORY, useClass: PrismaRefreshTokenRepository },
+    { provide: ROLE_REPOSITORY, useClass: PrismaRoleRepository },
+    { provide: AUTHORIZATION_REPOSITORY, useClass: PrismaAuthorizationRepository },
     { provide: CPF_HASHER, useClass: HmacCpfHasher },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
     { provide: ACCESS_TOKEN_ISSUER, useClass: JwtAccessTokenIssuer },
@@ -56,6 +73,14 @@ import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
       }),
     },
   ],
-  exports: [CPF_HASHER, ACCESS_TOKEN_ISSUER, JwtAuthGuard],
+  // Outros módulos protegem suas rotas com estes guards e leem o contexto do condomínio.
+  exports: [
+    CPF_HASHER,
+    ACCESS_TOKEN_ISSUER,
+    AUTHORIZATION_REPOSITORY,
+    JwtAuthGuard,
+    CondominiumContextGuard,
+    PermissionsGuard,
+  ],
 })
 export class IdentityModule {}

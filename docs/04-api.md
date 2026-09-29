@@ -56,6 +56,10 @@ em [ADR-0005](adr/0005-plataforma-http.md).
 - Rate limiting global por IP: `RATE_LIMIT_MAX` requisições a cada `RATE_LIMIT_TTL_MS`
   (padrão 100 por 60 s). Excedido, responde 429 `TOO_MANY_REQUESTS`. Health checks não contam.
 - CORS restrito às origens de `CORS_ORIGINS`.
+- `X-Condominium-Id`: obrigatório em toda rota escopada a condomínio. A API confirma membership
+  ativa do usuário naquele condomínio e que ele pertence ao tenant do token. Sem o header responde
+  400 `CONDOMINIUM_CONTEXT_MISSING`; sem membership ativa, 403 `MEMBERSHIP_REQUIRED`; condomínio de
+  outro tenant, 403 `TENANT_MISMATCH`; permissão ausente, 403 `FORBIDDEN` (ADR-0009).
 
 ## OpenAPI
 
@@ -172,10 +176,23 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 | Método | Rota                     | Permissão     |
 | ------ | ------------------------ | ------------- |
 | GET    | `/audit-logs`            | `audit.read`  |
+| GET    | `/roles`                 | `role.manage` |
 | POST   | `/roles`                 | `role.manage` |
 | PATCH  | `/roles/:id/permissions` | `role.manage` |
 | POST   | `/platform/tenants`      | plataforma    |
 | POST   | `/platform/plans`        | plataforma    |
+
+### Papéis e permissões
+
+Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md).
+
+- Papéis padrão por condomínio: `sindico` (tudo do condomínio), `administrador` (operação, sem
+  `role.manage`, `audit.read` e `condominium.manage`) e `morador` (autoatendimento, sem aprovar reserva).
+- `POST /roles` recebe `{ name, permissionKeys }` e `PATCH /roles/:id/permissions` recebe
+  `{ permissionKeys }`; as chaves precisam existir no catálogo.
+- Nome repetido no condomínio responde 409 `ROLE_NAME_TAKEN`; papel padrão do sistema responde
+  403 `SYSTEM_ROLE_IMMUTABLE`; misturar permissão de plataforma com papel de condomínio responde
+  400 `ROLE_PERMISSION_SCOPE`.
 
 ## Paginação (padrão em toda listagem)
 

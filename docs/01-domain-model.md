@@ -44,6 +44,10 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **Permission**(id, key) — catálogo fixo, ex. `reservation.approve`.
 - **RolePermission**(roleId, permissionId) — N:N.
 - **MembershipRole**(membershipId, roleId) — N:N (uma membership pode ter mais de um role).
+- **UserRole**(userId, roleId) — papéis globais de plataforma, atribuídos direto ao usuário porque
+  admin de plataforma não tem membership em condomínio (ADR-0009).
+  O catálogo de permissões e os papéis padrão (`sindico`, `administrador`, `morador`) vivem em
+  `identity/domain/permissions.ts` e são criados pelo seed.
 - **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, expiresAt, createdAt, usedAt?)
 
 ### 2.2 Condomínio / Estrutura
