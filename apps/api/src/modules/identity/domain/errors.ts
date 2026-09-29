@@ -42,3 +42,28 @@ export class SessionReuseDetectedError extends DomainError {
     super('Session reuse detected');
   }
 }
+
+export class RoleNameTakenError extends DomainError {
+  readonly code = 'ROLE_NAME_TAKEN';
+
+  constructor() {
+    super('Role name already used in this condominium');
+  }
+}
+
+// Papel de condomínio não recebe permissão de plataforma, e vice-versa (RN-071/072).
+export class RolePermissionScopeError extends DomainError {
+  readonly code = 'ROLE_PERMISSION_SCOPE';
+
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export class SystemRoleImmutableError extends DomainError {
+  readonly code = 'SYSTEM_ROLE_IMMUTABLE';
+
+  constructor() {
+    super('System default role cannot be changed');
+  }
+}
