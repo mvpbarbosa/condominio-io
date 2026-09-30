@@ -3,6 +3,7 @@ import { PrismaService } from '../../../../core/database/prisma.service';
 import type {
   AuthorizationRepository,
   CondominiumAccess,
+  MembershipContext,
 } from '../../application/ports/authorization.repository';
 
 @Injectable()
@@ -60,5 +61,37 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
       }
     }
     return [...permissions];
+  }
+
+  async findMembershipContexts(userId: string): Promise<MembershipContext[]> {
+    const rows = await this.prisma.client().condominiumMembership.findMany({
+      where: { userId, status: 'ACTIVE', condominium: { tenant: { status: 'ACTIVE' } } },
+      include: {
+        condominium: { select: { name: true, timezone: true } },
+        roles: {
+          include: {
+            role: {
+              include: { permissions: { include: { permission: { select: { key: true } } } } },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return rows.map((row) => ({
+      membershipId: row.id,
+      condominiumId: row.condominiumId,
+      condominiumName: row.condominium.name,
+      timezone: row.condominium.timezone,
+      roles: row.roles
+        .map(({ role }) => ({ id: role.id, name: role.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      permissions: [
+        ...new Set(
+          row.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.key)),
+        ),
+      ].sort(),
+    }));
   }
 }

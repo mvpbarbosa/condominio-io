@@ -24,6 +24,7 @@ function authorizationReturning(result: CondominiumAccess | null): Authorization
   return {
     findCondominiumAccess: () => Promise.resolve(result),
     findPlatformPermissions: () => Promise.resolve([]),
+    findMembershipContexts: () => Promise.resolve([]),
   };
 }
 

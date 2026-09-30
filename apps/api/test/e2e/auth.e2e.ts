@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { E2E_CPF_LAST4, E2E_EMAIL, E2E_PASSWORD, E2E_PERSON_NAME } from './support/fixtures';
+import {
+  E2E_CONDOMINIUM_NAME,
+  E2E_CPF_LAST4,
+  E2E_EMAIL,
+  E2E_PASSWORD,
+  E2E_PERSON_NAME,
+} from './support/fixtures';
 
 interface SessionBody {
   accessToken: string;
@@ -32,7 +38,15 @@ test.describe('Autenticação', () => {
       email: E2E_EMAIL,
       status: 'ACTIVE',
       person: { fullName: E2E_PERSON_NAME, cpfLast4: E2E_CPF_LAST4 },
-      memberships: [{ status: 'ACTIVE' }],
+      memberships: [
+        {
+          status: 'ACTIVE',
+          condominiumName: E2E_CONDOMINIUM_NAME,
+          roles: [{ name: 'morador' }],
+          permissions: expect.arrayContaining(['reservation.create']) as unknown,
+        },
+      ],
+      platformPermissions: [],
     });
 
     const memberships = await request.get('/api/v1/me/memberships', {

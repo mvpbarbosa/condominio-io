@@ -11,6 +11,7 @@ function authorizationWith(permissions: string[]): AuthorizationRepository {
   return {
     findCondominiumAccess: () => Promise.resolve(null),
     findPlatformPermissions: () => Promise.resolve(permissions),
+    findMembershipContexts: () => Promise.resolve([]),
   };
 }
 
