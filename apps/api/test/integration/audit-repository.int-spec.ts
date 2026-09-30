@@ -134,11 +134,13 @@ describe('trilha de auditoria no Postgres', () => {
 
     expect(permissions).toMatchObject({
       actorUserId: context.sindicoId,
+      actorName: 'Pessoa sindico',
       before: { permissions: ['space.read'] },
       after: { permissions: ['reservation.read', 'space.read'] },
       requestId: 'req-2',
     });
     expect(expired?.actorUserId).toBeUndefined();
+    expect(expired?.actorName).toBeUndefined();
     expect(expired?.before).toBeUndefined();
     expect(expired?.requestId).toBe('job:expire-pending:7');
   });

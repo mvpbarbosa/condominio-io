@@ -1,5 +1,11 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { createPrisma, E2E_EMAIL, E2E_SINDICO_EMAIL, loadAuthFixtures } from './support/fixtures';
+import {
+  createPrisma,
+  E2E_EMAIL,
+  E2E_PERSON_NAME,
+  E2E_SINDICO_EMAIL,
+  loadAuthFixtures,
+} from './support/fixtures';
 import { authHeaders, login, type Session } from './support/session';
 
 interface AuditBody {
@@ -7,6 +13,7 @@ interface AuditBody {
   resource: string;
   resourceId: string;
   actorUserId?: string;
+  actorName?: string;
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
   requestId: string;
@@ -128,10 +135,11 @@ test.describe('Auditoria', () => {
     expect(trail[0]).toMatchObject({
       resource: 'reservation',
       actorUserId: sindicoUserId,
+      actorName: 'Síndico E2E',
       requestId,
       after: { status: 'CONFIRMED' },
     });
-    expect(trail[1]?.actorUserId).toBe(moradorUserId);
+    expect(trail[1]).toMatchObject({ actorUserId: moradorUserId, actorName: E2E_PERSON_NAME });
   });
 
   test('expiração feita pelo job entra na trilha sem ator e com o id do job', async ({
@@ -169,6 +177,7 @@ test.describe('Auditoria', () => {
       )
       .toBe(true);
     expect(expired?.actorUserId).toBeUndefined();
+    expect(expired?.actorName).toBeUndefined();
     expect(expired?.requestId).toMatch(/^job:expire-pending:/);
   });
 

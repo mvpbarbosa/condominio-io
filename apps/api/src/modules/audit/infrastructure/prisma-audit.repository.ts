@@ -49,6 +49,7 @@ export class PrismaAuditRepository implements AuditRepository {
     const [rows, total] = await Promise.all([
       this.prisma.client().auditLog.findMany({
         where,
+        include: { actor: { select: { person: { select: { fullName: true } } } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: pageOffset(page),
         take: page.limit,
@@ -62,6 +63,7 @@ export class PrismaAuditRepository implements AuditRepository {
         tenantId: row.tenantId,
         condominiumId: row.condominiumId ?? undefined,
         actorUserId: row.actorUserId ?? undefined,
+        actorName: row.actor?.person.fullName,
         action: row.action,
         resource: row.resource,
         resourceId: row.resourceId,

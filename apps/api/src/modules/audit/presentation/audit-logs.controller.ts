@@ -66,6 +66,9 @@ export class AuditLogResponseDto {
   @ApiPropertyOptional({ description: 'Ausente quando a ação veio de um job' })
   actorUserId?: string;
 
+  @ApiPropertyOptional({ example: 'Maria da Silva', description: 'Nome de quem fez a ação' })
+  actorName?: string;
+
   @ApiPropertyOptional()
   before?: Record<string, unknown>;
 
@@ -122,6 +125,7 @@ export class AuditLogsController {
         resource: record.resource,
         resourceId: record.resourceId,
         actorUserId: record.actorUserId,
+        actorName: record.actorName,
         before: record.before,
         after: record.after,
         requestId: record.requestId,

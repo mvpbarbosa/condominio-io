@@ -426,9 +426,10 @@ Detalhes e motivos em [ADR-0019](adr/0019-auditoria-por-eventos.md). A rota usa 
 - `GET /audit-logs` aceita `resource`, `resourceId`, `actorUserId`, `from` e `to` (período
   semiaberto), além da paginação padrão.
 - Cada entrada traz `action` (o nome do evento, como `reservation.approved`), `resource`,
-  `resourceId`, `actorUserId`, `before`, `after`, `requestId` e `createdAt`.
+  `resourceId`, `actorUserId`, `actorName` (nome de quem fez, para a trilha ser lida sem cruzar
+  ids), `before`, `after`, `requestId` e `createdAt`.
 - `requestId` é o mesmo `x-request-id` da resposta e dos logs da requisição que fez a ação. Ação
-  feita por job vem sem `actorUserId` e com `requestId` `job:<nome>:<id>`.
+  feita por job vem sem `actorUserId` nem `actorName` e com `requestId` `job:<nome>:<id>`.
 
 ## Plataforma
 
