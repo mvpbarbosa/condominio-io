@@ -1,6 +1,7 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { ConnectionStateLogger } from '../../../../core/queues/connection-state-logger';
 import { QUEUES } from '../../../../core/queues/queue-names';
 import {
   CompleteReservationsUseCase,
@@ -17,7 +18,7 @@ export interface MaintenanceResult {
 @Processor(QUEUES.reservationMaintenance, { autorun: false })
 export class ReservationMaintenanceProcessor extends WorkerHost {
   private readonly logger = new Logger(ReservationMaintenanceProcessor.name);
-  private unavailable = false;
+  private readonly connection = new ConnectionStateLogger(this.logger, 'Worker');
 
   constructor(
     private readonly expireReservations: ExpireReservationsUseCase,
@@ -40,22 +41,11 @@ export class ReservationMaintenanceProcessor extends WorkerHost {
   // Sem este listener, erro de conexão do worker derruba o processo.
   @OnWorkerEvent('error')
   onError(error: NodeJS.ErrnoException): void {
-    if (this.unavailable) return;
-    this.unavailable = true;
-    this.logger.warn(`Worker unavailable: ${error.code ?? (error.message || error.name)}`);
+    this.connection.down(error);
   }
 
-  // O evento ready do worker só dispara na criação; a reconexão aparece no ready do cliente Redis.
   watchConnection(): void {
-    void this.worker.backend.client.then(
-      (client) =>
-        client.on('ready', () => {
-          if (!this.unavailable) return;
-          this.unavailable = false;
-          this.logger.log('Worker connection restored');
-        }),
-      () => undefined,
-    );
+    this.connection.watch(this.worker.backend.client);
   }
 
   @OnWorkerEvent('failed')
