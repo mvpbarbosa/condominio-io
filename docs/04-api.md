@@ -36,7 +36,10 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `RESERVATION_INVALID_TRANSITION`, `RESERVATION_EXPIRED`, `RESERVATION_UNIT_NOT_ALLOWED`,
 `RESERVATION_NOT_OWNED`, `COMMUNICATION_NOT_FOUND`, `COMMUNICATION_ALREADY_PUBLISHED`,
 `AUDIENCE_TARGET_NOT_FOUND`, `NOTIFICATION_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ROLE_NOT_FOUND`,
-`ROLE_ASSIGNMENT_FORBIDDEN`, `ADMINISTRATIVE_CAPACITY_REQUIRED`.
+`ROLE_ASSIGNMENT_FORBIDDEN`, `ADMINISTRATIVE_CAPACITY_REQUIRED`, `TENANT_ACCESS_BLOCKED`,
+`TENANT_NOT_FOUND`, `TENANT_CANCELLED`, `TENANT_INVALID_TRANSITION`, `PLATFORM_TENANT_IMMUTABLE`,
+`PLAN_NAME_TAKEN`, `PLAN_NOT_FOUND`, `SUBSCRIPTION_NOT_FOUND`, `SUBSCRIPTION_ALREADY_OPEN`,
+`SUBSCRIPTION_INVALID_TRANSITION`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -108,6 +111,8 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 - Reapresentar um refresh token já rotacionado responde 401 `SESSION_REUSE_DETECTED` e revoga todas as sessões daquele login. Token revogado ou expirado responde 401 `SESSION_INVALID`.
 - `POST /auth/logout` recebe `{ refreshToken }`, responde 204 e revoga a sessão. É idempotente.
 - Email inexistente, senha errada e conta inapta respondem o mesmo 401 `INVALID_CREDENTIALS`.
+- Senha certa em tenant suspenso ou cancelado responde 403 `TENANT_ACCESS_BLOCKED`, e o refresh
+  também; a família de sessões continua viva para quando a plataforma reativar o tenant (ADR-0021).
 - Rotas de `/auth` têm limite de 10 requisições por minuto por IP.
 
 ### Convite e primeiro acesso
@@ -356,6 +361,8 @@ as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiu
 | POST   | `/platform/tenants`      | plataforma    |
 | POST   | `/platform/plans`        | plataforma    |
 
+As rotas de plataforma estão detalhadas em "Plataforma", abaixo.
+
 ### Papéis e permissões
 
 Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md).
@@ -402,6 +409,44 @@ Detalhes e motivos em [ADR-0019](adr/0019-auditoria-por-eventos.md). A rota usa 
   `resourceId`, `actorUserId`, `before`, `after`, `requestId` e `createdAt`.
 - `requestId` é o mesmo `x-request-id` da resposta e dos logs da requisição que fez a ação. Ação
   feita por job vem sem `actorUserId` e com `requestId` `job:<nome>:<id>`.
+
+## Plataforma
+
+Detalhes e motivos em [ADR-0021](adr/0021-plataforma-tenants-planos-e-assinaturas.md). As rotas
+usam permissão de papel global (ADR-0009) e não têm `X-Condominium-Id`.
+
+| Método | Rota                                                | Permissão                |
+| ------ | --------------------------------------------------- | ------------------------ |
+| POST   | `/platform/tenants`                                 | `platform.tenant.manage` |
+| GET    | `/platform/tenants`                                 | `platform.tenant.manage` |
+| GET    | `/platform/tenants/:id`                             | `platform.tenant.manage` |
+| PATCH  | `/platform/tenants/:id`                             | `platform.tenant.manage` |
+| POST   | `/platform/tenants/:id/subscriptions`               | `platform.tenant.manage` |
+| PATCH  | `/platform/subscriptions/:id`                       | `platform.tenant.manage` |
+| POST   | `/platform/plans`                                   | `platform.plan.manage`   |
+| GET    | `/platform/plans`                                   | `platform.plan.manage`   |
+| PATCH  | `/platform/plans/:id`                               | `platform.plan.manage`   |
+| POST   | `/platform/condominiums/:condominiumId/invitations` | `platform.tenant.manage` |
+
+- A lista de tenants traz situação, quantidade de condomínios e a assinatura aberta, sem dado
+  pessoal (RN-072). O tenant que abriga usuário com papel de plataforma não aparece e responde 403
+  `PLATFORM_TENANT_IMMUTABLE` a qualquer mudança.
+- `PATCH /platform/tenants/:id` recebe `{ name?, status? }`. `SUSPENDED` e `CANCELLED` cortam o
+  acesso dos usuários do tenant; cancelado é definitivo (409 `TENANT_INVALID_TRANSITION`).
+- `POST /platform/plans` recebe `{ name, price, limits? }`, com `price` em texto (`"149.90"`, até duas
+  casas). Nome repetido responde 409 `PLAN_NAME_TAKEN`. `limits` é guardado e devolvido, mas ainda
+  não é aplicado.
+- `POST /platform/tenants/:id/subscriptions` recebe `{ planId, status, currentPeriodEnd }`, com
+  `status` `TRIALING` ou `ACTIVE`. Tenant com assinatura aberta responde 409
+  `SUBSCRIPTION_ALREADY_OPEN`; tenant cancelado, 409 `TENANT_CANCELLED`; plano inexistente, 400
+  `PLAN_NOT_FOUND`.
+- `PATCH /platform/subscriptions/:id` registra o que a cobrança externa informou: `status`,
+  `currentPeriodEnd` e troca de `planId`. Não se volta a `TRIALING`, e cancelada não muda mais (409
+  `SUBSCRIPTION_INVALID_TRANSITION`).
+- `POST /platform/condominiums/:condominiumId/invitations` recebe `{ fullName, email, phone?, cpf? }`
+  e convida o primeiro síndico: o aceite concede o papel `sindico`. Condomínio inexistente responde
+  404 `CONDOMINIUM_NOT_FOUND`; tenant que não está ativo, 409 `TENANT_NOT_ACTIVE`. A plataforma não
+  ganha acesso ao condomínio (RN-071).
 
 ## Paginação (padrão em toda listagem)
 

@@ -25,7 +25,7 @@ Regra de dependência: `Presentation → Application → Domain ← Infrastructu
 | `communication` | Communication, Audience                                      | `condominium`                      |
 | `notification`  | Notification, Delivery, NotificationStrategy                 | consumido por outros via evento    |
 | `audit`         | AuditLog                                                     | consumido por outros via evento    |
-| `platform`      | Tenant admin, Plan, Subscription                             | —                                  |
+| `platform`      | Tenant (situação), Plan, Subscription                        | `identity` (guards de plataforma)  |
 
 Comunicação entre módulos é feita por **Domain Events** (in-process event bus do
 NestJS/CQRS) sempre que o consumidor não precisa de resposta síncrona (ex.:
