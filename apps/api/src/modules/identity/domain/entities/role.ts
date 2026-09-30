@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AggregateRoot } from '../../../../shared/domain/aggregate-root';
 import { InvalidValueError } from '../../../../shared/domain/domain-error';
 import { RolePermissionScopeError, SystemRoleImmutableError } from '../errors';
+import { RolePermissionsChanged } from '../events/role-permissions-changed.event';
 import { ALL_PERMISSION_KEYS, type PermissionKey, PLATFORM_PERMISSION_KEYS } from '../permissions';
 
 const MIN_NAME_LENGTH = 2;
@@ -71,11 +72,18 @@ export class Role extends AggregateRoot {
   }
 
   // Papéis padrão são a base da autorização: alterá-los mudaria o acesso de todo mundo que os usa.
-  replacePermissions(keys: PermissionKey[]): void {
+  replacePermissions(keys: PermissionKey[], now: Date = new Date()): void {
     if (this.props.isSystemDefault) {
       throw new SystemRoleImmutableError();
     }
+    const before = [...this.props.permissionKeys].sort();
     this.props = { ...this.props, permissionKeys: assertPermissions(keys, this.isGlobal) };
+    const after = [...this.props.permissionKeys].sort();
+    if (before.join() !== after.join()) {
+      this.record(
+        new RolePermissionsChanged(this.id, this.props.condominiumId, before, after, now),
+      );
+    }
   }
 
   get isGlobal(): boolean {
