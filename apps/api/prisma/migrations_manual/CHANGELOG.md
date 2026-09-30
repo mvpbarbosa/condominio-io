@@ -52,3 +52,10 @@ Sem SQL manual. A distribuição de notificações roda em fila, e uma fila pode
 mais de uma vez (retry, reprocessamento). `source_key` identifica o evento de origem, e o índice
 único `[user_id, source_key]` faz a segunda gravação do mesmo evento para o mesmo usuário ser
 ignorada no banco, em vez de depender de o worker lembrar o que já fez (ADR-0017).
+
+## 20260930090000_invitation_role
+
+Sem SQL manual. O primeiro síndico de um condomínio novo e quem o síndico já quer convidar como
+administrador não podem entrar como morador para depois ser promovidos: no condomínio novo não
+existe ninguém para promover. `role_id` guarda o papel que o aceite concede, e nulo mantém o
+comportamento anterior, o papel `morador` (ADR-0020).

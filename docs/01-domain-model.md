@@ -40,6 +40,8 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   de um token já substituído revoga a família inteira do login (ADR-0008).
 - **CondominiumMembership**(id, userId, condominiumId, status[ACTIVE|SUSPENDED], createdAt)
   — é o que torna "um usuário pode ter papéis diferentes por condomínio" (RN-061) possível.
+  Quem tem `role.manage` troca os papéis do membro (a lista inteira, nunca vazia) e suspende ou
+  reativa o vínculo; membro suspenso perde o acesso só àquele condomínio (ADR-0020).
 - **Role**(id, condominiumId? [null = role global da plataforma], name, isSystemDefault)
 - **Permission**(id, key) — catálogo fixo, ex. `reservation.approve`.
 - **RolePermission**(roleId, permissionId) — N:N.
@@ -48,10 +50,11 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   admin de plataforma não tem membership em condomínio (ADR-0009).
   O catálogo de permissões e os papéis padrão (`sindico`, `administrador`, `morador`) vivem em
   `identity/domain/permissions.ts` e são criados pelo seed.
-- **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, expiresAt, createdAt, usedAt?)
+- **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, roleId?, expiresAt, createdAt, usedAt?)
   Só o hash do token é guardado; o token em texto volta uma única vez para quem convidou
-  repassar o link. O aceite ativa o `User`, cria a `CondominiumMembership` com o papel `morador` e
-  consome o convite na mesma transação (ADR-0010). Validade padrão de 72 horas
+  repassar o link. O aceite ativa o `User`, cria a `CondominiumMembership` com o papel do convite
+  (sem papel, `morador`) e consome o convite na mesma transação (ADR-0010). Convidar já com papel
+  é atribuir papel e exige `role.manage` (ADR-0020). Validade padrão de 72 horas
   (`INVITATION_TTL_HOURS`); convite vencido é gravado como `EXPIRED`.
 
 ### 2.2 Condomínio / Estrutura
@@ -170,6 +173,7 @@ comportamento, não por "estética DDD"):
 - **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
 - **DebtReservationPolicy** — interface preparada (RN-052/053); implementação default = "sempre permite" até existir módulo financeiro. Nunca acoplar Reservation ao FinancialModule diretamente.
 - **PersonUnitConcurrencyPolicy**: impede a pessoa de morar em duas units ao mesmo tempo (RN-008). "Morar" é ocupação: `RESIDENT`, `TENANT` (locatário) e `DEPENDENT`. `OWNER` não é ocupação (RN-010), então vários vínculos de proprietário são permitidos, inclusive junto com a moradia em outra unit. Implementada em `people/domain/policies/person-unit-concurrency.policy.ts` (ADR-0012).
+- **AdministrativeCapacityPolicy** (RN-065): o condomínio mantém ao menos um membro ativo, de usuário ativo, com `role.manage`. Troca de papéis, suspensão de membro e retirada de `role.manage` de um papel que deixariam o condomínio sem ninguém assim respondem 409 `ADMINISTRATIVE_CAPACITY_REQUIRED`. A checagem roda sob uma trava de transação por condomínio, para dois rebaixamentos simultâneos não passarem juntos. Implementada em `identity/domain/policies/administrative-capacity.policy.ts` (ADR-0020).
 - **TenantIsolationPolicy** (cross-cutting, aplicada via Guard) — toda leitura/escrita valida `resource.tenantId === context.tenantId` e, quando aplicável, `resource.condominiumId` está entre os memberships ativos do usuário.
 
 ## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
@@ -196,6 +200,8 @@ comportamento, não por "estética DDD"):
 | CommunicationPublished                | PublishCommunicationUseCase                            | Notification, Audit   |
 | PersonUnitLinked / PersonUnitUnlinked | CreateResident, LinkPersonToUnit, UnlinkPersonFromUnit | Audit                 |
 | PermissionChanged                     | UpdateRolePermissionsUseCase                           | Audit                 |
+| MembershipRolesChanged                | ReplaceMemberRolesUseCase                              | Audit                 |
+| MembershipSuspended / Reactivated     | SuspendMemberUseCase, ReactivateMemberUseCase          | Audit                 |
 
 Eventos são publicados **depois** do commit da transação, nunca dentro da transação que ainda pode
 sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPublisher` sobre
