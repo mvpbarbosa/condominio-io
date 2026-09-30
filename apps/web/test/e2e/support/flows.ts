@@ -9,10 +9,12 @@ export async function signIn(page: Page, email: string, password = E2E_PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
-// Espera o login terminar: navegar antes disso cai de novo no login, sem o cookie da sessão.
+// Espera o login terminar e o painel aparecer: navegar antes disso cai de novo no login, sem o
+// cookie da sessão, ou é desfeito pelo redirecionamento do login que ainda estava em curso.
 export async function signedIn(page: Page, email: string): Promise<void> {
   await signIn(page, email);
   await page.waitForURL(/\/painel$/);
+  await page.getByRole('heading', { name: /^Olá,/ }).waitFor();
 }
 
 // Preparação direto na API, fora do navegador: o teste olha só a tela que está validando.

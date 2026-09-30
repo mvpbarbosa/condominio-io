@@ -1,6 +1,14 @@
 'use client';
 
-import { Building2, CalendarDays, LayoutDashboard, LogOut } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  CalendarDays,
+  Car,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ComponentType, ReactNode } from 'react';
@@ -8,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { Alert } from '@/components/ui/surface';
 import { sessionRequest } from '@/lib/api/client';
+import { useUnreadCount } from '@/lib/api/community';
 import { CondominiumProvider, useCondominium, useMe } from '@/lib/condominium-context';
 import { firstName } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -23,7 +32,29 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: '/painel', label: 'Painel', icon: LayoutDashboard },
   { href: '/reservas', label: 'Reservas', icon: CalendarDays, permission: 'reservation.read' },
+  { href: '/comunicados', label: 'Comunicados', icon: Megaphone },
+  { href: '/notificacoes', label: 'Notificações', icon: Bell },
+  { href: '/veiculos', label: 'Veículos', icon: Car, permission: 'vehicle.read' },
 ];
+
+function UnreadBell() {
+  const { data: unread = 0 } = useUnreadCount();
+  const label = unread > 0 ? `${unread} notificação(ões) não lida(s)` : 'Sem notificações novas';
+  return (
+    <Link
+      href="/notificacoes"
+      aria-label={label}
+      className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted"
+    >
+      <Bell aria-hidden className="h-4 w-4" />
+      {unread > 0 ? (
+        <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
 
 function Navigation() {
   const pathname = usePathname();
@@ -86,6 +117,7 @@ function TopBar() {
           ) : membership ? (
             <span className="text-sm text-muted-foreground">{membership.condominiumName}</span>
           ) : null}
+          <UnreadBell />
           <span className="hidden text-sm font-medium sm:inline">
             {firstName(me.person.fullName)}
           </span>
