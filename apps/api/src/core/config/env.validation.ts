@@ -69,6 +69,13 @@ export class EnvironmentVariables {
   @IsString({ each: true })
   CORS_ORIGINS: string[] = [];
 
+  // Proxies confiáveis para X-Forwarded-For, na sintaxe do Express (loopback, uniquelocal, 10.0.0.0/8).
+  // O BFF do frontend repassa o IP do cliente; sem isso o limite por IP valeria para todos os
+  // usuários juntos. Vazio: o IP é o da conexão, e o header é ignorado.
+  @Transform((params) => parseList(rawValue(params)))
+  @IsString({ each: true })
+  TRUST_PROXY: string[] = [];
+
   // Tipos explícitos: sem eles o metadata emitido é Object e a conversão implícita não ocorre.
   @IsInt()
   @Min(1000)
