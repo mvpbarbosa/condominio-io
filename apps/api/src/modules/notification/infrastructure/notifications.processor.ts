@@ -3,6 +3,7 @@ import { Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Job } from 'bullmq';
 import type { EnvironmentVariables } from '../../../core/config/env.validation';
+import { RequestContext } from '../../../core/context/request-context';
 import { ConnectionStateLogger } from '../../../core/queues/connection-state-logger';
 import { QUEUES } from '../../../core/queues/queue-names';
 import { FanOutNotificationUseCase } from '../application/notification.use-cases';
@@ -34,7 +35,11 @@ export class NotificationsProcessor extends WorkerHost implements OnApplicationB
     if (job.name !== FAN_OUT_JOB) {
       throw new Error(`Unknown notification job: ${job.name}`);
     }
-    return { created: await this.fanOut.execute(job.data) };
+    const created = await RequestContext.run(
+      { requestId: `job:${job.name}:${job.id ?? 'sem-id'}` },
+      () => this.fanOut.execute(job.data),
+    );
+    return { created };
   }
 
   // Sem este listener, erro de conexão do worker derruba o processo.

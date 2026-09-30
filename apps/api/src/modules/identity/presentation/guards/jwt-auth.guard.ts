@@ -9,6 +9,7 @@ import {
   ACCESS_TOKEN_ISSUER,
   type AccessTokenIssuer,
 } from '../../application/ports/access-token-issuer';
+import { RequestContext } from '../../../../core/context/request-context';
 import type { AuthenticatedRequest } from '../authenticated-request';
 
 const BEARER = /^Bearer (.+)$/;
@@ -29,6 +30,7 @@ export class JwtAuthGuard implements CanActivate {
 
     const claims = await this.accessTokens.verify(match[1]);
     request.auth = { userId: claims.sub, tenantId: claims.tenantId };
+    RequestContext.setActor(claims.sub, claims.tenantId);
     return true;
   }
 }

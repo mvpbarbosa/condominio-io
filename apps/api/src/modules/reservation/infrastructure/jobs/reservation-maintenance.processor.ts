@@ -1,6 +1,7 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { RequestContext } from '../../../../core/context/request-context';
 import { ConnectionStateLogger } from '../../../../core/queues/connection-state-logger';
 import { QUEUES } from '../../../../core/queues/queue-names';
 import {
@@ -27,7 +28,14 @@ export class ReservationMaintenanceProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<MaintenanceResult> {
+  // Contexto próprio do job: o que ele fizer aparece na auditoria sem ator e com o id do job.
+  process(job: Job): Promise<MaintenanceResult> {
+    return RequestContext.run({ requestId: `job:${job.name}:${job.id ?? 'sem-id'}` }, () =>
+      this.run(job),
+    );
+  }
+
+  private async run(job: Job): Promise<MaintenanceResult> {
     switch (job.name) {
       case RESERVATION_MAINTENANCE_JOBS.expirePending:
         return { expired: await this.expireReservations.execute() };
