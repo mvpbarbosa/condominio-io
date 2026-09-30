@@ -64,21 +64,22 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 
 ## E2E (Playwright) — fluxos oficiais
 
-| ID     | Fluxo                                                                                                  |
-| ------ | ------------------------------------------------------------------------------------------------------ |
-| E2E-01 | Onboarding completo (cadastro → convite → aceite → senha → dashboard)                                  |
-| E2E-02 | Reserva (login morador → espaço → data/horário → convidados → veículo → confirmar)                     |
-| E2E-03 | Aprovação (reserva PENDING → admin aprova → CONFIRMED)                                                 |
-| E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                                         |
-| E2E-05 | Permissões (morador não pode aprovar; admin pode)                                                      |
-| E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)                         |
-| E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)                                   |
-| E2E-08 | Papéis (síndico administra papéis; morador é bloqueado; header e tenant validados)                     |
-| E2E-09 | Estrutura (plataforma cria condomínio com papéis padrão; síndico cria bloco e unidade; morador só lê)  |
-| E2E-10 | Pessoas (cadastro, RN-008, encerramento com histórico, escopo por unidade, pedido aprovado e aplicado) |
-| E2E-11 | Espaços (grade, bloqueio, exceção, disponibilidade no fuso do condomínio, conflito com reserva)        |
-| E2E-12 | Comunicados (rascunho invisível, público por unidade e condomínio, destino externo recusado)           |
-| E2E-13 | Notificações (comunicado e aprovação de reserva chegam pela fila; leitura e escopo por usuário)        |
+| ID     | Fluxo                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| E2E-01 | Onboarding completo (cadastro → convite → aceite → senha → dashboard)                                                                |
+| E2E-02 | Reserva (login morador → espaço → data/horário → convidados → veículo → confirmar)                                                   |
+| E2E-03 | Aprovação (reserva PENDING → admin aprova → CONFIRMED)                                                                               |
+| E2E-04 | Expiração (reserva PENDING → job → EXPIRED → horário liberado)                                                                       |
+| E2E-05 | Permissões (morador não pode aprovar; admin pode)                                                                                    |
+| E2E-06 | Multi-tenancy (usuário do Tenant A tenta acessar recurso do Tenant B → DENIED)                                                       |
+| E2E-07 | Sessão (login → /me → refresh com rotação → reuso recusado → logout)                                                                 |
+| E2E-08 | Papéis (síndico administra papéis; morador é bloqueado; header e tenant validados)                                                   |
+| E2E-09 | Estrutura (plataforma cria condomínio com papéis padrão; síndico cria bloco e unidade; morador só lê)                                |
+| E2E-10 | Pessoas (cadastro, RN-008, encerramento com histórico, escopo por unidade, pedido aprovado e aplicado)                               |
+| E2E-11 | Espaços (grade, bloqueio, exceção, disponibilidade no fuso do condomínio, conflito com reserva)                                      |
+| E2E-12 | Comunicados (rascunho invisível, público por unidade e condomínio, destino externo recusado)                                         |
+| E2E-13 | Notificações (comunicado e aprovação de reserva chegam pela fila; leitura e escopo por usuário)                                      |
+| E2E-14 | Auditoria (aprovação com ator e o mesmo x-request-id; expiração pelo job sem ator; permissão com antes e depois; morador sem acesso) |
 
 E2E-02 a E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. O E2E-04 adianta o prazo da pendente
 no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda a cada 1 segundo.

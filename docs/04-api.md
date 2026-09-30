@@ -364,6 +364,18 @@ Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md
   403 `SYSTEM_ROLE_IMMUTABLE`; misturar permissão de plataforma com papel de condomínio responde
   400 `ROLE_PERMISSION_SCOPE`.
 
+### Auditoria
+
+Detalhes e motivos em [ADR-0019](adr/0019-auditoria-por-eventos.md). A rota usa o header
+`X-Condominium-Id` e lista só as entradas daquele condomínio, mais recentes primeiro.
+
+- `GET /audit-logs` aceita `resource`, `resourceId`, `actorUserId`, `from` e `to` (período
+  semiaberto), além da paginação padrão.
+- Cada entrada traz `action` (o nome do evento, como `reservation.approved`), `resource`,
+  `resourceId`, `actorUserId`, `before`, `after`, `requestId` e `createdAt`.
+- `requestId` é o mesmo `x-request-id` da resposta e dos logs da requisição que fez a ação. Ação
+  feita por job vem sem `actorUserId` e com `requestId` `job:<nome>:<id>`.
+
 ## Paginação (padrão em toda listagem)
 
 `GET /resource?page=1&limit=20&sort=field:asc`

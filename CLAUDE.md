@@ -117,6 +117,10 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Trabalho periódico é job BullMQ: a fila entra no catálogo `core/queues/queue-names.ts`, o
   processor fica no módulo dono com listener de `error`, e o use case chamado é idempotente. Ver
   ADR-0015.
+- Auditoria consome eventos de domínio em `audit/infrastructure/audit-events.listener.ts`: ação
+  auditável nova é um evento com handler ali, nunca uma chamada dentro do use case. Ator e
+  `requestId` vêm de `RequestContext` (`core/context`); processor de job abre contexto próprio
+  `job:<nome>:<id>`. Ver ADR-0019.
 - Módulo que precisa de entidade de outro contexto declara um port próprio (ex.: `PersonDirectory`,
   `UnitDirectory`) e o adaptador de infraestrutura usa o repositório exportado pelo módulo dono.
   Ver ADR-0011 e ADR-0012.

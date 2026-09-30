@@ -26,6 +26,9 @@ operações internas (jobs, eventos).
 - `requestId` vem do header `x-request-id` (se válido) ou é gerado como UUID; é devolvido na
   resposta e incluído em todas as linhas de log da requisição, inclusive as geradas por
   `Logger` do NestJS dentro do fluxo.
+- O mesmo `requestId` segue em `RequestContext` (`core/context`, `AsyncLocalStorage`) junto do
+  usuário e do tenant, e é gravado na trilha de auditoria: a entrada de auditoria e o log da
+  requisição se cruzam pelo id. Job roda com contexto próprio, `job:<nome>:<id>` (ADR-0019).
 - Log de acesso por requisição com `req.method`, `req.url` (sem query string e com o token de
   convite mascarado), `res.statusCode` e `responseTime`. Headers e corpo não são logados.
   Probes em `/health/*` não geram log de acesso.
