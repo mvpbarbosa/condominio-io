@@ -93,7 +93,9 @@ no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda 
 E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
 aceite → senha → sessão → vínculo como morador) e em `saas-platform.e2e.ts` no cadastro feito pela
 plataforma (tenant, condomínio e convite do primeiro síndico). A etapa de painel está em
-`apps/web/test/e2e/session.e2e.ts`: login e primeiro acesso pelo navegador até o painel.
+`apps/web/test/e2e/session.e2e.ts`: login e primeiro acesso pelo navegador até o painel. E2E-02,
+E2E-03 e o cancelamento também rodam pela tela em `apps/web/test/e2e/reservations.e2e.ts`: o morador
+escolhe espaço, data, horário livre e unidade, o síndico aprova na fila, e o morador cancela.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 
