@@ -35,7 +35,7 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`, `RESERVATION_NOT_FOUND`,
 `RESERVATION_INVALID_TRANSITION`, `RESERVATION_EXPIRED`, `RESERVATION_UNIT_NOT_ALLOWED`,
 `RESERVATION_NOT_OWNED`, `COMMUNICATION_NOT_FOUND`, `COMMUNICATION_ALREADY_PUBLISHED`,
-`AUDIENCE_TARGET_NOT_FOUND`.
+`AUDIENCE_TARGET_NOT_FOUND`, `NOTIFICATION_NOT_FOUND`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -322,6 +322,24 @@ header `X-Condominium-Id`.
 - A resposta traz `status` `DRAFT` ou `PUBLISHED`. Quem tem `communication.create` lista todos,
   inclusive rascunhos; os demais listam só o publicado que os alcança, e fora disso o comunicado
   responde 404 `COMMUNICATION_NOT_FOUND`.
+
+## Notificações
+
+| Método | Rota                      | Permissão   |
+| ------ | ------------------------- | ----------- |
+| GET    | `/notifications`          | autenticado |
+| POST   | `/notifications/:id/read` | autenticado |
+| POST   | `/notifications/read-all` | autenticado |
+
+Detalhes e motivos em [ADR-0017](adr/0017-notificacoes-no-app.md). Notificação é do usuário, então
+as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiumId`.
+
+- `GET /notifications` lista as do usuário, mais novas primeiro, e aceita `unreadOnly`.
+- `type` é o nome do evento de origem: `communication.published`, `reservation.pending`,
+  `reservation.approved`, `reservation.rejected`, `reservation.cancelled`, `reservation.expired`,
+  `people.request.created` e `people.request.reviewed`.
+- A notificação chega pela fila, alguns instantes depois do evento. Marcar notificação de outro
+  usuário responde 404 `NOTIFICATION_NOT_FOUND`; `read-all` responde `{ updated }`.
 
 ## Administração / Auditoria / Plataforma
 

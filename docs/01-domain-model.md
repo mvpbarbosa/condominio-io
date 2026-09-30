@@ -118,8 +118,12 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   usuário é calculado na leitura pelos vínculos abertos: condomínio, unidades, blocos dessas
   unidades e ele mesmo (RN-055, ADR-0016).
 
-- **Notification**(id, tenantId, userId, type, payload(jsonb), createdAt, readAt?)
+- **Notification**(id, tenantId, userId, type, payload(jsonb), sourceKey, createdAt, readAt?)
 - **NotificationDelivery**(id, notificationId, channel[EMAIL|WHATSAPP|SMS|PUSH], status[PENDING|SENT|FAILED], attemptedAt?, errorReason?)
+
+  No MVP o canal é a notificação no app. `sourceKey` identifica o evento de origem e é único por
+  usuário, o que torna a distribuição idempotente. O payload carrega só ids. `NotificationDelivery`
+  fica sem linhas até existir provedor de email ou WhatsApp (ADR-0017).
 
 ### 2.8 Solicitações
 
