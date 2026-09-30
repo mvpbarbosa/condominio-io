@@ -8,3 +8,5 @@ package-lock.json
 **/generated
 *.docx
 *.sql
+.next
+next-env.d.ts
