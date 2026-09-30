@@ -2,6 +2,7 @@
 // SQLSTATE em code e o nome da constraint na mensagem original.
 interface DriverCause {
   code?: unknown;
+  originalCode?: unknown;
   originalMessage?: unknown;
 }
 
@@ -17,6 +18,18 @@ export function isExclusionViolation(error: unknown, constraint: string): boolea
   const cause = driverCause(error);
   return (
     cause?.code === EXCLUSION_VIOLATION &&
+    typeof cause.originalMessage === 'string' &&
+    cause.originalMessage.includes(`"${constraint}"`)
+  );
+}
+
+const UNIQUE_VIOLATION = '23505';
+
+// No 23505 o adapter devolve o SQLSTATE em originalCode, com o nome do índice na mensagem.
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const cause = driverCause(error);
+  return (
+    cause?.originalCode === UNIQUE_VIOLATION &&
     typeof cause.originalMessage === 'string' &&
     cause.originalMessage.includes(`"${constraint}"`)
   );

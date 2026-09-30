@@ -13,6 +13,10 @@ import type { RolePermissionsChanged } from '../../identity/domain/events/role-p
 import type { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { PersonUnitUnlinked } from '../../people/domain/events/person-unit-unlinked.event';
 import type { RequestReviewed } from '../../people/domain/events/request-reviewed.event';
+import type { PlanChanged } from '../../platform/domain/events/plan-changed.event';
+import type { SubscriptionChanged } from '../../platform/domain/events/subscription-changed.event';
+import type { TenantCreated } from '../../platform/domain/events/tenant-created.event';
+import type { TenantUpdated } from '../../platform/domain/events/tenant-updated.event';
 import { AUDIT_REPOSITORY, type AuditRepository } from '../application/audit';
 
 interface ReservationEvent extends DomainEvent {
@@ -23,6 +27,8 @@ interface ReservationEvent extends DomainEvent {
 
 interface Described {
   condominiumId?: string;
+  // Ação da plataforma sobre um tenant: a entrada vai para o tenant afetado, não para o do ator.
+  tenantId?: string;
   // Só vale quando a requisição não tem usuário, como no aceite de convite pela rota pública.
   actorUserId?: string;
   resource: string;
@@ -104,6 +110,51 @@ export class AuditEventsListener {
     }));
   }
 
+  @OnEvent('platform.tenant.created')
+  onTenantCreated(event: TenantCreated): Promise<void> {
+    return this.record(event, () => ({
+      tenantId: event.tenantId,
+      resource: 'tenant',
+      resourceId: event.tenantId,
+      after: { name: event.tenantName, status: 'ACTIVE' },
+    }));
+  }
+
+  @OnEvent('platform.tenant.updated')
+  onTenantUpdated(event: TenantUpdated): Promise<void> {
+    return this.record(event, () => ({
+      tenantId: event.tenantId,
+      resource: 'tenant',
+      resourceId: event.tenantId,
+      before: { ...event.before },
+      after: { ...event.after },
+    }));
+  }
+
+  // Plano não é de tenant nenhum: a entrada fica no tenant de quem agiu, o da plataforma.
+  @OnEvent('platform.plan.created')
+  @OnEvent('platform.plan.updated')
+  onPlanChanged(event: PlanChanged): Promise<void> {
+    return this.record(event, () => ({
+      resource: 'plan',
+      resourceId: event.planId,
+      before: event.before ? { ...event.before } : undefined,
+      after: { ...event.after },
+    }));
+  }
+
+  @OnEvent('platform.subscription.started')
+  @OnEvent('platform.subscription.updated')
+  onSubscriptionChanged(event: SubscriptionChanged): Promise<void> {
+    return this.record(event, () => ({
+      tenantId: event.tenantId,
+      resource: 'subscription',
+      resourceId: event.subscriptionId,
+      before: event.before ? { ...event.before } : undefined,
+      after: { ...event.after },
+    }));
+  }
+
   @OnEvent('people.request.reviewed')
   onRequestReviewed(event: RequestReviewed): Promise<void> {
     return this.record(event, () => ({
@@ -150,7 +201,7 @@ export class AuditEventsListener {
     try {
       const described = await describe();
       const context = RequestContext.current();
-      const tenantId = await this.tenantOf(described.condominiumId);
+      const tenantId = described.tenantId ?? (await this.tenantOf(described.condominiumId));
       if (!tenantId) {
         this.logger.warn({ action: event.name }, 'Audit entry skipped without tenant');
         return;

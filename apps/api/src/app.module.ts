@@ -14,6 +14,7 @@ import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { PlatformModule } from './modules/platform/platform.module';
 import { CommunicationModule } from './modules/communication/communication.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { NotificationModule } from './modules/notification/notification.module';
@@ -50,6 +51,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     CommunicationModule,
     NotificationModule,
     AuditModule,
+    PlatformModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
