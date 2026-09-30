@@ -112,6 +112,12 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 - **Communication**(id, condominiumId, title, body, publishedAt?, createdBy)
 - **CommunicationAudience**(id, communicationId, scope[CONDOMINIUM|BLOCK|UNIT|USERS], targetId?)
+
+  Rascunho é editável inteiro; publicado é definitivo. Público vazio é recusado, condomínio
+  inteiro absorve os outros destinos e todo alvo pertence ao condomínio do comunicado. O alcance do
+  usuário é calculado na leitura pelos vínculos abertos: condomínio, unidades, blocos dessas
+  unidades e ele mesmo (RN-055, ADR-0016).
+
 - **Notification**(id, tenantId, userId, type, payload(jsonb), createdAt, readAt?)
 - **NotificationDelivery**(id, notificationId, channel[EMAIL|WHATSAPP|SMS|PUSH], status[PENDING|SENT|FAILED], attemptedAt?, errorReason?)
 
