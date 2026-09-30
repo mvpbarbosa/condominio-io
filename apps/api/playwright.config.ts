@@ -28,6 +28,8 @@ export default defineConfig({
       SWAGGER_ENABLED: 'true',
       RATE_LIMIT_MAX: '1000',
       AUTH_RATE_LIMIT_MAX: '1000',
+      // Job de manutenção rápido para o E2E-04 enxergar a expiração em segundos.
+      RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
       DATABASE_URL:
         process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio',
       REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',

@@ -133,6 +133,16 @@ export class EnvironmentVariables {
   @Min(5)
   @Max(10080)
   RESERVATION_PENDING_TTL_MINUTES: number = 1440;
+
+  // Desligar permite separar instâncias que só atendem HTTP das que processam filas.
+  @Transform((params) => parseBoolean(rawValue(params)))
+  @IsBoolean()
+  JOBS_ENABLED: boolean = true;
+
+  @IsInt()
+  @Min(1000)
+  @Max(3_600_000)
+  RESERVATION_MAINTENANCE_INTERVAL_MS: number = 60_000;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {

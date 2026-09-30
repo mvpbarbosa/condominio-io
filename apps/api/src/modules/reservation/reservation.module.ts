@@ -17,12 +17,15 @@ import { CreateReservationUseCase } from './application/use-cases/create-reserva
 import {
   ApproveReservationUseCase,
   CancelReservationUseCase,
+  CompleteReservationsUseCase,
   ExpireReservationsUseCase,
   GetReservationUseCase,
   ListReservationsUseCase,
   RejectReservationUseCase,
 } from './application/use-cases/manage-reservation.use-cases';
 import { AlwaysAllowDebtPolicy } from './infrastructure/always-allow-debt.policy';
+import { ReservationMaintenanceProcessor } from './infrastructure/jobs/reservation-maintenance.processor';
+import { ReservationMaintenanceScheduler } from './infrastructure/jobs/reservation-maintenance.scheduler';
 import { PeopleUnitAccessAdapter } from './infrastructure/people-unit-access.adapter';
 import { PrismaReservationRepository } from './infrastructure/prisma/prisma-reservation.repository';
 import { SpaceCatalogAdapter } from './infrastructure/space-catalog.adapter';
@@ -39,6 +42,9 @@ import { ReservationsController } from './presentation/controllers/reservations.
     ListReservationsUseCase,
     GetReservationUseCase,
     ExpireReservationsUseCase,
+    CompleteReservationsUseCase,
+    ReservationMaintenanceProcessor,
+    ReservationMaintenanceScheduler,
     { provide: RESERVATION_REPOSITORY, useClass: PrismaReservationRepository },
     { provide: RESERVABLE_SPACE_CATALOG, useClass: SpaceCatalogAdapter },
     { provide: UNIT_ACCESS, useClass: PeopleUnitAccessAdapter },
@@ -51,7 +57,6 @@ import { ReservationsController } from './presentation/controllers/reservations.
       }),
     },
   ],
-  // O job de expiração (BullMQ) chama o use case exportado.
   exports: [ExpireReservationsUseCase],
 })
 export class ReservationModule {}

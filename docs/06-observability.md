@@ -37,6 +37,9 @@ operações internas (jobs, eventos).
   vive no exportador porque cada instrumentação grava o path por conta própria (ADR-0010).
 - Erros 5xx são logados pelo filtro global com o erro completo e o `requestId`; o cliente
   recebe apenas a mensagem genérica.
+- Filas e workers registram uma linha quando perdem a conexão com o Redis e uma quando voltam,
+  nunca uma por tentativa de reconexão. Job que falha é logado com o nome do job e o erro
+  (ADR-0015).
 
 ## Métricas
 
@@ -83,7 +86,7 @@ Observabilidade nunca vira lógica de negócio (não decidir fluxo com base em m
 ## Health checks
 
 `GET /health/live`: processo respondendo.
-`GET /health/ready`: Postgres e Redis acessíveis (a fila entra junto com o BullMQ). Contrato em
+`GET /health/ready`: Postgres, Redis e filas acessíveis. Contrato em
 docs/04.
 
 ## Error tracking

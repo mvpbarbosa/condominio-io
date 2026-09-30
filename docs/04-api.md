@@ -345,9 +345,9 @@ allowlist; qualquer outro campo responde 400 `VALIDATION_ERROR`. Filtro de lista
 
 Fora do prefixo `/api/v1`, com `Cache-Control: no-store` e sem rate limiting.
 
-| Rota                | Verifica                                                    | Sucesso                                                                 | Falha                                            |
-| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
-| `GET /health/live`  | processo respondendo                                        | 200 `{ "status": "ok" }`                                                | nunca depende de terceiros                       |
-| `GET /health/ready` | Postgres (`SELECT 1`) e Redis (`PING`), timeout de 3 s cada | 200 `{ "status": "ok", "info": { "database": {...}, "redis": {...} } }` | 503 `SERVICE_UNAVAILABLE`, sem detalhes internos |
+| Rota                | Verifica                                                                             | Sucesso                                                                                  | Falha                                            |
+| ------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `GET /health/live`  | processo respondendo                                                                 | 200 `{ "status": "ok" }`                                                                 | nunca depende de terceiros                       |
+| `GET /health/ready` | Postgres (`SELECT 1`), Redis (`PING`) e filas (cliente `ready`), timeout de 3 s cada | 200 `{ "status": "ok", "info": { "database": {...}, "redis": {...}, "queues": {...} } }` | 503 `SERVICE_UNAVAILABLE`, sem detalhes internos |
 
-A verificação de filas entra no readiness junto com o BullMQ.
+A checagem de filas usa o status do cliente de cada fila do catálogo `QUEUES` (ADR-0015).

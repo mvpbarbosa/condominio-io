@@ -57,7 +57,8 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
    acesso e convite são escritos por `TransactionRunner` e uma falha no meio não deixa nada
    persistido (`identity-invitations.int-spec.ts`).
 4. **Idempotência do job de expiração**: rodar `ExpireReservationUseCase` duas vezes
-   sobre a mesma reserva não duplica eventos nem corrompe o estado.
+   sobre a mesma reserva não duplica eventos nem corrompe o estado. Coberto em unitário e
+   integração para expiração e conclusão; o E2E-04 roda o job de verdade pelo BullMQ.
 
 ## E2E (Playwright) — fluxos oficiais
 
@@ -75,8 +76,8 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-10 | Pessoas (cadastro, RN-008, encerramento com histórico, escopo por unidade, pedido aprovado e aplicado) |
 | E2E-11 | Espaços (grade, bloqueio, exceção, disponibilidade no fuso do condomínio, conflito com reserva)        |
 
-E2E-02, E2E-03, E2E-05 e E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. E2E-04 depende do job
-de expiração; o use case já está coberto em unitário e integração, inclusive a idempotência.
+E2E-02 a E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. O E2E-04 adianta o prazo da pendente
+no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda a cada 1 segundo.
 
 E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
 aceite → senha → sessão → vínculo como morador); a etapa de dashboard entra com o frontend.
