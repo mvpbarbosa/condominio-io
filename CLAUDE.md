@@ -109,7 +109,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Regra de reserva é policy pura em `reservation/domain/policies/`, uma por arquivo, lendo só a
   configuração do espaço; violação é `ReservationPolicyViolationError` com regra e campo (422).
   Reserva ocupa exatamente um horário da grade (`Space.offersSlot`). Ver ADR-0014 e a skill
-  `condominio-reservation-policy`.
+  `condominio-reservation-policy`. Toda gravação em `reservations` passa por
+  `PrismaReservationRepository.save`, que pega a trava de transação do espaço antes de escrever.
+  Ver ADR-0018.
 - Hora local e "hoje" usam o fuso do condomínio, que chega em `CondominiumAccess.timezone`; conversão
   em `shared/domain/local-time.ts`, nunca pelo fuso do servidor. Ver ADR-0013.
 - Trabalho periódico é job BullMQ: a fila entra no catálogo `core/queues/queue-names.ts`, o
