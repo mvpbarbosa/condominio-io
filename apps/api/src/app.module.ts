@@ -12,6 +12,7 @@ import { HealthModule } from './core/health/health.module';
 import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
+import { CommunicationModule } from './modules/communication/communication.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PeopleModule } from './modules/people/people.module';
 import { ReservationModule } from './modules/reservation/reservation.module';
@@ -43,6 +44,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     PeopleModule,
     SpaceModule,
     ReservationModule,
+    CommunicationModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
