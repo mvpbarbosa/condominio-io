@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot } from '../../../../shared/domain/aggregate-root';
+import { InvalidValueError } from '../../../../shared/domain/domain-error';
+import { MembershipReactivated } from '../events/membership-reactivated.event';
+import { MembershipRolesChanged } from '../events/membership-roles-changed.event';
+import { MembershipSuspended } from '../events/membership-suspended.event';
 
 export enum MembershipStatus {
   Active = 'ACTIVE',
@@ -51,12 +55,40 @@ export class CondominiumMembership extends AggregateRoot {
     this.props = { ...this.props, roleIds: this.props.roleIds.filter((id) => id !== roleId) };
   }
 
-  suspend(): void {
-    this.props = { ...this.props, status: MembershipStatus.Suspended };
+  // Membro sem papel ficaria no condomínio sem poder nada; tirar o acesso é suspender.
+  replaceRoles(roleIds: string[], now: Date = new Date()): void {
+    const after = [...new Set(roleIds)].sort();
+    if (after.length === 0) {
+      throw new InvalidValueError('roleIds', 'informe ao menos um papel');
+    }
+    const before = [...this.props.roleIds].sort();
+    if (before.length === after.length && before.every((id, index) => id === after[index])) return;
+
+    this.props = { ...this.props, roleIds: after };
+    this.record(
+      new MembershipRolesChanged(
+        this.id,
+        this.props.condominiumId,
+        this.props.userId,
+        before,
+        after,
+        now,
+      ),
+    );
   }
 
-  reactivate(): void {
+  suspend(now: Date = new Date()): void {
+    if (this.props.status === MembershipStatus.Suspended) return;
+    this.props = { ...this.props, status: MembershipStatus.Suspended };
+    this.record(new MembershipSuspended(this.id, this.props.condominiumId, this.props.userId, now));
+  }
+
+  reactivate(now: Date = new Date()): void {
+    if (this.props.status === MembershipStatus.Active) return;
     this.props = { ...this.props, status: MembershipStatus.Active };
+    this.record(
+      new MembershipReactivated(this.id, this.props.condominiumId, this.props.userId, now),
+    );
   }
 
   hasRole(roleId: string): boolean {

@@ -56,7 +56,10 @@ function invitedUser(): User {
   });
 }
 
-function pendingInvitation(expiresAt = new Date('2026-10-02T12:00:00Z')): Invitation {
+function pendingInvitation(
+  expiresAt = new Date('2026-10-02T12:00:00Z'),
+  roleId?: string,
+): Invitation {
   const invitation = Invitation.issue({
     id: 'invitation-1',
     tenantId: 'tenant-1',
@@ -67,6 +70,7 @@ function pendingInvitation(expiresAt = new Date('2026-10-02T12:00:00Z')): Invita
     tokenHash: `hash:${TOKEN}`,
     context: 'onboarding',
     expiresAt,
+    roleId,
     now: new Date('2026-09-28T12:00:00Z'),
   });
   invitation.pullDomainEvents();
@@ -166,6 +170,32 @@ describe('AcceptInvitationUseCase', () => {
     await rejoin.useCase.execute({ token: TOKEN, password: PASSWORD });
 
     expect(suspended.isActive).toBe(true);
+  });
+
+  it('concede o papel do convite em vez de morador (ADR-0020)', async () => {
+    const withRole = setup({ invitations: [pendingInvitation(undefined, 'role-administrador')] });
+
+    await withRole.useCase.execute({ token: TOKEN, password: PASSWORD });
+
+    const membership = await withRole.memberships.findForUserAndCondominium('user-1', 'cond-1');
+    expect(membership?.roleIds).toEqual(['role-administrador']);
+  });
+
+  it('publica a reativação do vínculo junto do aceite', async () => {
+    const suspended = CondominiumMembership.restore('membership-1', {
+      userId: 'user-1',
+      condominiumId: 'cond-1',
+      status: MembershipStatus.Suspended,
+      roleIds: ['role-morador'],
+    });
+    const rejoin = setup({ memberships: [suspended] });
+
+    await rejoin.useCase.execute({ token: TOKEN, password: PASSWORD });
+
+    expect(rejoin.events.published.map((event) => event.name)).toEqual([
+      'identity.invitation.accepted',
+      'identity.membership.reactivated',
+    ]);
   });
 
   it('não aceita token desconhecido', async () => {

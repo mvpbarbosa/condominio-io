@@ -6,10 +6,12 @@ import {
 } from '../../domain/entities/condominium-membership';
 import { Person } from '../../domain/entities/person';
 import type { RefreshToken } from '../../domain/entities/refresh-token';
+import type { Role } from '../../domain/entities/role';
 import { User, UserStatus } from '../../domain/entities/user';
+import type { PermissionKey } from '../../domain/permissions';
 import type { AccessTokenClaims, AccessTokenIssuer } from '../ports/access-token-issuer';
 import type { Clock } from '../ports/clock';
-import type { MembershipRepository } from '../ports/membership.repository';
+import type { HolderExclusion, MembershipRepository } from '../ports/membership.repository';
 import type { PasswordHasher } from '../ports/password-hasher';
 import type { PersonRepository } from '../ports/person.repository';
 import type {
@@ -137,8 +139,14 @@ export class InMemoryPersonRepository implements PersonRepository {
   }
 }
 
+// Sem tabela de usuários aqui: o status do usuário na contagem é coberto na integração.
 export class InMemoryMembershipRepository implements MembershipRepository {
-  constructor(private readonly memberships: CondominiumMembership[] = []) {}
+  readonly locks: string[] = [];
+
+  constructor(
+    private readonly memberships: CondominiumMembership[] = [],
+    private readonly roles: Role[] = [],
+  ) {}
 
   findActiveByUser(userId: string): Promise<CondominiumMembership[]> {
     return Promise.resolve(
@@ -156,8 +164,41 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(found ?? null);
   }
 
+  findByIdForCondominium(id: string, condominiumId: string): Promise<CondominiumMembership | null> {
+    const found = this.memberships.find(
+      (membership) => membership.id === id && membership.condominiumId === condominiumId,
+    );
+    return Promise.resolve(found ?? null);
+  }
+
+  countActiveWithPermission(
+    condominiumId: string,
+    permission: PermissionKey,
+    excluding: HolderExclusion = {},
+  ): Promise<number> {
+    const holds = (roleId: string) =>
+      roleId !== excluding.roleId &&
+      this.roles.some((role) => role.id === roleId && role.permissionKeys.includes(permission));
+    return Promise.resolve(
+      this.memberships.filter(
+        (membership) =>
+          membership.condominiumId === condominiumId &&
+          membership.isActive &&
+          membership.id !== excluding.membershipId &&
+          membership.roleIds.some(holds),
+      ).length,
+    );
+  }
+
+  lockAdministration(condominiumId: string): Promise<void> {
+    this.locks.push(condominiumId);
+    return Promise.resolve();
+  }
+
   save(membership: CondominiumMembership): Promise<void> {
-    this.memberships.push(membership);
+    const index = this.memberships.findIndex((existing) => existing.id === membership.id);
+    if (index >= 0) this.memberships[index] = membership;
+    else this.memberships.push(membership);
     return Promise.resolve();
   }
 }

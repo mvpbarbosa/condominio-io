@@ -6,6 +6,9 @@ import { PrismaService } from '../../../core/database/prisma.service';
 import type { DomainEvent } from '../../../shared/domain/domain-event';
 import type { CommunicationPublished } from '../../communication/domain/events/communication-published.event';
 import type { InvitationAccepted } from '../../identity/domain/events/invitation-accepted.event';
+import type { MembershipReactivated } from '../../identity/domain/events/membership-reactivated.event';
+import type { MembershipRolesChanged } from '../../identity/domain/events/membership-roles-changed.event';
+import type { MembershipSuspended } from '../../identity/domain/events/membership-suspended.event';
 import type { RolePermissionsChanged } from '../../identity/domain/events/role-permissions-changed.event';
 import type { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { PersonUnitUnlinked } from '../../people/domain/events/person-unit-unlinked.event';
@@ -73,6 +76,31 @@ export class AuditEventsListener {
       resourceId: event.roleId,
       before: { permissions: event.before },
       after: { permissions: event.after },
+    }));
+  }
+
+  @OnEvent('identity.membership.roles-changed')
+  onMembershipRolesChanged(event: MembershipRolesChanged): Promise<void> {
+    return this.record(event, () => ({
+      condominiumId: event.condominiumId,
+      resource: 'membership',
+      resourceId: event.membershipId,
+      before: { roleIds: event.before },
+      after: { roleIds: event.after },
+    }));
+  }
+
+  @OnEvent('identity.membership.suspended')
+  @OnEvent('identity.membership.reactivated')
+  onMembershipStatusChanged(event: MembershipSuspended | MembershipReactivated): Promise<void> {
+    return this.record(event, () => ({
+      condominiumId: event.condominiumId,
+      resource: 'membership',
+      resourceId: event.membershipId,
+      after: {
+        userId: event.userId,
+        status: event.name === 'identity.membership.suspended' ? 'SUSPENDED' : 'ACTIVE',
+      },
     }));
   }
 

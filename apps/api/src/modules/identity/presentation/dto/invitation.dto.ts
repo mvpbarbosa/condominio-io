@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
@@ -41,6 +49,14 @@ export class CreateInvitationDto {
   @IsString()
   @MaxLength(40)
   context?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Papel que o aceite concede; exige role.manage. Sem ele, o convidado entra como morador',
+  })
+  @IsOptional()
+  @IsUUID()
+  roleId?: string;
 }
 
 export class AcceptInvitationDto {
@@ -69,6 +85,9 @@ export class InvitationResponseDto {
 
   @ApiProperty({ example: 'onboarding' })
   context!: string;
+
+  @ApiPropertyOptional({ description: 'Papel que o aceite concede' })
+  roleId?: string;
 
   @ApiProperty()
   expiresAt!: Date;

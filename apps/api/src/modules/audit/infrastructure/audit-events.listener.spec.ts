@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../../core/context/request-context';
 import type { PrismaService } from '../../../core/database/prisma.service';
 import { InvitationAccepted } from '../../identity/domain/events/invitation-accepted.event';
+import { MembershipRolesChanged } from '../../identity/domain/events/membership-roles-changed.event';
+import { MembershipSuspended } from '../../identity/domain/events/membership-suspended.event';
 import { RolePermissionsChanged } from '../../identity/domain/events/role-permissions-changed.event';
 import { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { AuditEntry, AuditRepository } from '../application/audit';
@@ -145,6 +147,41 @@ describe('AuditEventsListener', () => {
       resource: 'person-unit',
       after: { personId: 'pessoa-1', unitId: 'unidade-1', relationType: 'OWNER' },
     });
+  });
+
+  it('troca de papéis e suspensão de membro guardam o que mudou', async () => {
+    const { listener, entries } = setup();
+
+    await RequestContext.run({ requestId: 'req-5', userId: 'sindico-1' }, async () => {
+      await listener.onMembershipRolesChanged(
+        new MembershipRolesChanged(
+          'vinculo-1',
+          'condominio-1',
+          'morador-1',
+          ['r-morador'],
+          ['r-admin'],
+          NOW,
+        ),
+      );
+      await listener.onMembershipStatusChanged(
+        new MembershipSuspended('vinculo-1', 'condominio-1', 'morador-1', NOW),
+      );
+    });
+
+    expect(entries).toMatchObject([
+      {
+        action: 'identity.membership.roles-changed',
+        resource: 'membership',
+        resourceId: 'vinculo-1',
+        actorUserId: 'sindico-1',
+        before: { roleIds: ['r-morador'] },
+        after: { roleIds: ['r-admin'] },
+      },
+      {
+        action: 'identity.membership.suspended',
+        after: { userId: 'morador-1', status: 'SUSPENDED' },
+      },
+    ]);
   });
 
   it('sem tenant conhecido não grava', async () => {

@@ -26,6 +26,8 @@ export interface InvitationProps {
   tokenHash: string;
   status: InvitationStatus;
   context: string;
+  // Papel concedido no aceite; ausente concede o papel morador.
+  roleId?: string;
   expiresAt: Date;
   createdAt: Date;
   usedAt?: Date;
@@ -40,6 +42,7 @@ export interface IssueInvitationInput {
   destination: string;
   tokenHash: string;
   context: string;
+  roleId?: string;
   expiresAt: Date;
   now?: Date;
 }
@@ -71,6 +74,7 @@ export class Invitation extends AggregateRoot {
       tokenHash: input.tokenHash,
       status: InvitationStatus.Pending,
       context: input.context,
+      roleId: input.roleId,
       expiresAt: input.expiresAt,
       createdAt: now,
     });
@@ -142,6 +146,10 @@ export class Invitation extends AggregateRoot {
 
   get context(): string {
     return this.props.context;
+  }
+
+  get roleId(): string | undefined {
+    return this.props.roleId;
   }
 
   get expiresAt(): Date {

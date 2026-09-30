@@ -5,7 +5,13 @@ import { InvitationChannel, InvitationStatus } from '../../domain/entities/invit
 import type { User } from '../../domain/entities/user';
 import { Person } from '../../domain/entities/person';
 import { UserStatus } from '../../domain/entities/user';
-import { EmailAlreadyRegisteredError } from '../../domain/errors';
+import {
+  EmailAlreadyRegisteredError,
+  RoleAssignmentForbiddenError,
+  RoleNotFoundError,
+} from '../../domain/errors';
+import { Role } from '../../domain/entities/role';
+import { PERMISSIONS } from '../../domain/permissions';
 import { CreateInvitationUseCase } from './create-invitation.use-case';
 import {
   activeUser,
@@ -22,9 +28,16 @@ import {
   RecordingEventPublisher,
   SequentialInvitationTokenGenerator,
 } from './invitation.fixtures';
+import { InMemoryRoleRepository } from './role.fixtures';
 
 const NOW = new Date('2026-09-29T12:00:00Z');
 const CPF = '390.533.447-05';
+const ADMINISTRADOR = Role.create({
+  id: 'role-administrador',
+  condominiumId: 'cond-1',
+  name: 'administrador',
+  permissionKeys: [PERMISSIONS.identityInvite],
+});
 
 function setup(options: { users?: User[]; people?: Person[] } = {}) {
   const people = new InMemoryPersonRepository(options.people ?? []);
@@ -42,6 +55,7 @@ function setup(options: { users?: User[]; people?: Person[] } = {}) {
     transaction,
     events,
     new FixedClock(NOW),
+    new InMemoryRoleRepository([ADMINISTRADOR]),
   );
   return { useCase, people, users, invitations, events, transaction };
 }
@@ -135,5 +149,41 @@ describe('CreateInvitationUseCase', () => {
     });
 
     expect(result.invitation.destination).toBe('+5511987654321');
+  });
+
+  describe('convite com papel (ADR-0020)', () => {
+    it('grava o papel que o aceite vai conceder', async () => {
+      const result = await context.useCase.execute({
+        ...command,
+        roleId: 'role-administrador',
+        canAssignRoles: true,
+      });
+
+      expect(result.invitation.roleId).toBe('role-administrador');
+    });
+
+    it('exige role.manage de quem convida com papel', async () => {
+      await expect(
+        context.useCase.execute({ ...command, roleId: 'role-administrador' }),
+      ).rejects.toBeInstanceOf(RoleAssignmentForbiddenError);
+      expect(context.invitations.saved).toHaveLength(0);
+    });
+
+    it('recusa papel de outro condomínio', async () => {
+      await expect(
+        context.useCase.execute({
+          ...command,
+          condominiumId: 'cond-2',
+          roleId: 'role-administrador',
+          canAssignRoles: true,
+        }),
+      ).rejects.toBeInstanceOf(RoleNotFoundError);
+    });
+
+    it('sem papel, o convite continua valendo como morador', async () => {
+      const result = await context.useCase.execute(command);
+
+      expect(result.invitation.roleId).toBeUndefined();
+    });
   });
 });

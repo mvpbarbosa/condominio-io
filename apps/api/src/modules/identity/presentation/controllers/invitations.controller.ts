@@ -59,6 +59,7 @@ function toResponse(invitation: Invitation): InvitationResponseDto {
     destination: invitation.destination,
     status: invitation.status,
     context: invitation.context,
+    roleId: invitation.roleId,
     expiresAt: invitation.expiresAt,
     createdAt: invitation.createdAt,
   };
@@ -109,6 +110,8 @@ export class InvitationsController {
       cpf: body.cpf,
       channel: body.channel,
       context: body.context,
+      roleId: body.roleId,
+      canAssignRoles: condominium.permissions.includes(PERMISSIONS.roleManage),
     });
     return { ...toResponse(result.invitation), token: result.token };
   }

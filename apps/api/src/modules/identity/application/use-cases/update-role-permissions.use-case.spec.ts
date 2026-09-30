@@ -3,13 +3,25 @@ import { Role } from '../../domain/entities/role';
 import { PERMISSIONS } from '../../domain/permissions';
 import { InMemoryRoleRepository } from './role.fixtures';
 import { UpdateRolePermissionsUseCase } from './update-role-permissions.use-case';
-import { FixedClock } from './identity.fixtures';
-import { RecordingEventPublisher } from './invitation.fixtures';
+import { CondominiumMembership } from '../../domain/entities/condominium-membership';
+import { AdministrativeCapacityError } from '../../domain/errors';
+import { FixedClock, InMemoryMembershipRepository } from './identity.fixtures';
+import { ImmediateTransactionRunner, RecordingEventPublisher } from './invitation.fixtures';
 
 const NOW = new Date('2026-09-29T12:00:00Z');
 
-function useCaseWith(roles: InMemoryRoleRepository, events = new RecordingEventPublisher()) {
-  return new UpdateRolePermissionsUseCase(roles, events, new FixedClock(NOW));
+function useCaseWith(
+  roles: InMemoryRoleRepository,
+  events = new RecordingEventPublisher(),
+  memberships = new InMemoryMembershipRepository(),
+) {
+  return new UpdateRolePermissionsUseCase(
+    roles,
+    memberships,
+    new ImmediateTransactionRunner(),
+    events,
+    new FixedClock(NOW),
+  );
 }
 
 function roleWith(overrides: { isSystemDefault?: boolean } = {}): Role {
@@ -100,5 +112,68 @@ describe('PermissionChanged', () => {
       before: [PERMISSIONS.spaceRead],
       after: [PERMISSIONS.reservationApprove, PERMISSIONS.spaceRead].sort(),
     });
+  });
+});
+
+describe('capacidade administrativa (RN-065)', () => {
+  const gestor = () =>
+    Role.create({
+      id: 'role-gestor',
+      condominiumId: 'cond-1',
+      name: 'gestor',
+      permissionKeys: [PERMISSIONS.roleManage, PERMISSIONS.spaceRead],
+    });
+  const member = (id: string, roleIds: string[]) =>
+    CondominiumMembership.create({ id, userId: `user-${id}`, condominiumId: 'cond-1', roleIds });
+  const withoutManagement = {
+    roleId: 'role-gestor',
+    condominiumId: 'cond-1',
+    permissionKeys: [PERMISSIONS.spaceRead],
+  };
+
+  it('recusa tirar role.manage do único papel que administra papéis', async () => {
+    const roles = new InMemoryRoleRepository([gestor()]);
+    const memberships = new InMemoryMembershipRepository(
+      [member('m1', ['role-gestor'])],
+      [gestor()],
+    );
+    const useCase = useCaseWith(roles, new RecordingEventPublisher(), memberships);
+
+    await expect(useCase.execute(withoutManagement)).rejects.toBeInstanceOf(
+      AdministrativeCapacityError,
+    );
+    expect(roles.saved).toHaveLength(0);
+    expect(memberships.locks).toEqual(['cond-1']);
+  });
+
+  it('aceita quando outro membro ativo administra papéis por outro papel', async () => {
+    const sindico = Role.create({
+      id: 'role-sindico',
+      condominiumId: 'cond-1',
+      name: 'chefe',
+      permissionKeys: [PERMISSIONS.roleManage],
+    });
+    const roles = new InMemoryRoleRepository([gestor(), sindico]);
+    const memberships = new InMemoryMembershipRepository(
+      [member('m1', ['role-gestor']), member('m2', ['role-sindico'])],
+      [gestor(), sindico],
+    );
+    const useCase = useCaseWith(roles, new RecordingEventPublisher(), memberships);
+
+    const role = await useCase.execute(withoutManagement);
+
+    expect(role.permissionKeys).toEqual([PERMISSIONS.spaceRead]);
+  });
+
+  it('não confere nada quando o papel continua com role.manage', async () => {
+    const roles = new InMemoryRoleRepository([gestor()]);
+    const useCase = useCaseWith(roles);
+
+    await useCase.execute({
+      ...withoutManagement,
+      permissionKeys: [PERMISSIONS.roleManage, PERMISSIONS.auditRead],
+    });
+
+    expect(roles.saved).toHaveLength(1);
   });
 });
