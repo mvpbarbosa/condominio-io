@@ -27,6 +27,7 @@ como `Substituído por ADR-XXXX`).
 | [0019](0019-auditoria-por-eventos.md)                     | Auditoria por eventos e contexto da requisição      | Aceito |
 | [0020](0020-membros-e-capacidade-administrativa.md)       | Membros e capacidade administrativa                 | Aceito |
 | [0021](0021-plataforma-tenants-planos-e-assinaturas.md)   | Plataforma: tenants, planos e assinaturas           | Aceito |
+| [0022](0022-garagem-vagas-e-veiculos.md)                  | Garagem: vagas e veículos                           | Aceito |
 
 ## Template
 

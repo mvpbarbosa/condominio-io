@@ -84,8 +84,13 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 ### 2.4 Garagem
 
-- **ParkingSpace**(id, unitId?, condominiumId, identifier, createdAt)
-- **Vehicle**(id, unitId, plate(VO LicensePlate), model?, color?, createdAt)
+- **ParkingSpace**(id, unitId?, condominiumId, identifier, createdAt, updatedAt): estrutura do
+  condomínio, como bloco e unidade. Identificador em maiúsculas e único no condomínio; pode estar
+  ligada a uma unidade ou a nenhuma (RN-026). Cria e liga quem tem `condominium.manage`.
+- **Vehicle**(id, unitId, plate(VO LicensePlate), model?, color?, createdAt): preso à unidade, sem
+  limite fixo (RN-028), e a mesma placa não se repete na mesma unidade. Morador cadastra, vê e remove
+  só nas unidades com vínculo aberto (RN-027, RN-022); quem tem `resident.update` gere todas
+  (ADR-0022).
 
 ### 2.5 Espaços
 
@@ -213,6 +218,8 @@ comportamento, não por "estética DDD"):
 | TenantCreated / TenantUpdated         | CreateTenantUseCase, UpdateTenantUseCase               | Audit                 |
 | PlanChanged                           | CreatePlanUseCase, UpdatePlanUseCase                   | Audit                 |
 | SubscriptionChanged                   | StartSubscriptionUseCase, UpdateSubscriptionUseCase    | Audit                 |
+| ParkingSpaceChanged                   | CreateParkingSpaceUseCase, AssignParkingSpaceUseCase   | Audit                 |
+| VehicleChanged                        | RegisterVehicleUseCase, RemoveVehicleUseCase           | Audit                 |
 
 Eventos são publicados **depois** do commit da transação, nunca dentro da transação que ainda pode
 sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPublisher` sobre
