@@ -15,6 +15,10 @@ import { RESERVATION_INCLUDE, toReservation } from '../persistence-mappers/reser
 
 const NO_OVERLAP_CONSTRAINT = 'reservations_no_overlap';
 
+export function spaceWriteLockKey(spaceId: string): string {
+  return `reservation:space:${spaceId}`;
+}
+
 function unitCondition(filter: ReservationFilter): Prisma.ReservationWhereInput {
   if (filter.allowedUnitIds === null) {
     return filter.unitId ? { unitId: filter.unitId } : {};
@@ -127,6 +131,10 @@ export class PrismaReservationRepository implements ReservationRepository {
     try {
       await this.prisma.runInTransaction(async () => {
         const tx = this.prisma.client();
+        // Duas gravações simultâneas no mesmo espaço podem esperar uma pela outra na checagem da
+        // constraint de exclusão, e o Postgres aborta uma delas por deadlock em vez de responder
+        // 23P01. A trava por espaço, solta no fim da transação, põe essas gravações em fila.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${spaceWriteLockKey(reservation.spaceId)}, 0))`;
         await tx.reservation.upsert({
           where: { id: reservation.id },
           create: {

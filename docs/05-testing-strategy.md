@@ -51,7 +51,9 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
    sobrepostas — apenas uma pode ter sucesso; a outra recebe `RESERVATION_CONFLICT`
    vindo da constraint do banco, não de lock de aplicação. Coberto em
    `reservation-repositories.int-spec.ts`, com a checagem de aplicação desligada para forçar a
-   corrida até o banco.
+   corrida até o banco. A trava por espaço (ADR-0018) só põe as gravações em fila, e o mesmo arquivo
+   confere por `pg_locks` que a gravação espera por ela, porque o deadlock que ela evita é raro
+   demais para um teste determinístico.
 3. **Transações**: falha ao inserir `ReservationGuest` deve fazer rollback da
    `Reservation` inteira (nada parcialmente persistido). O mesmo vale para o convite: pessoa,
    acesso e convite são escritos por `TransactionRunner` e uma falha no meio não deixa nada

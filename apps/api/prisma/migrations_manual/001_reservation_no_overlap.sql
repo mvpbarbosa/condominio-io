@@ -22,3 +22,7 @@ ALTER TABLE reservations
 -- Efeito: INSERT/UPDATE que resulte em duas reservas ativas sobrepostas no mesmo espaço é
 -- rejeitado com exclusion_violation (SQLSTATE 23P01). O repository traduz esse erro para o
 -- domain error RESERVATION_CONFLICT (docs/04-api.md).
+--
+-- Toda gravação em reservations pega antes a trava de transação do espaço
+-- (pg_advisory_xact_lock). Sem ela, duas inserções simultâneas podem se esperar na checagem desta
+-- constraint e uma sai com deadlock (40P01) em vez de 23P01 (ADR-0018).
