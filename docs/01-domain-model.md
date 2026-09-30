@@ -133,6 +133,10 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 - **AuditLog**(id, tenantId, condominiumId?, actorUserId?, action, resource, resourceId, before(jsonb)?, after(jsonb)?, requestId, createdAt)
 
+Gravado pelo consumidor dos eventos da seção 6 (ADR-0019). Ator e `requestId` vêm do contexto da
+requisição que publicou o evento; ação feita por job fica sem ator e com `requestId`
+`job:<nome>:<id>`.
+
 ### 2.10 Plataforma / SaaS
 
 - **Plan**(id, name, limits(jsonb), price)
@@ -189,7 +193,7 @@ comportamento, não por "estética DDD"):
 | InvitationAccepted                    | AcceptInvitationUseCase                                | Audit                 |
 | RequestCreated                        | CreateRequestUseCase                                   | Notification (admins) |
 | RequestReviewed                       | ReviewRequestUseCase                                   | Notification, Audit   |
-| CommunicationPublished                | PublishCommunicationUseCase                            | Notification          |
+| CommunicationPublished                | PublishCommunicationUseCase                            | Notification, Audit   |
 | PersonUnitLinked / PersonUnitUnlinked | CreateResident, LinkPersonToUnit, UnlinkPersonFromUnit | Audit                 |
 | PermissionChanged                     | UpdateRolePermissionsUseCase                           | Audit                 |
 
@@ -199,6 +203,9 @@ sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPu
 consumidor é logada e não propagada. Entrega garantida (outbox com BullMQ) entra quando o primeiro
 consumidor precisar, trocando só a implementação do port. A transação é aberta pelo use case via
 `TransactionRunner`, e os repositórios seguem o cliente corrente (ADR-0010).
+
+`PermissionChanged` é publicado como `identity.role.permissions-changed`, só quando o conjunto de
+permissões do papel muda, com as chaves de antes e de depois (ADR-0019).
 
 ## 7. Concorrência de reserva (regra crítica — RN-039/040)
 

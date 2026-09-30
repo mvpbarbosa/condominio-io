@@ -41,7 +41,8 @@ apps/api/src/
 ├── app.setup.ts     ← prefixo /api/v1 e configuração global compartilhada com os testes
 ├── app.module.ts
 ├── core/            ← infraestrutura transversal sem regra de negócio:
-│                      config, logging, errors, validation, database, redis, health, openapi
+│                      config, context, logging, errors, validation, database, events, pagination,
+│                      queues, redis, health, openapi, telemetry
 ├── generated/       ← Prisma Client gerado (não versionado)
 ├── shared/          ← base de domínio compartilhada (Entity, AggregateRoot, erros, value objects)
 └── modules/         ← um diretório por bounded context da tabela acima
