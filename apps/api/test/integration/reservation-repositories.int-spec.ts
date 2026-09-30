@@ -24,7 +24,10 @@ import {
 import { ReservationConflictError } from '../../src/modules/reservation/domain/errors';
 import { AlwaysAllowDebtPolicy } from '../../src/modules/reservation/infrastructure/always-allow-debt.policy';
 import { PeopleUnitAccessAdapter } from '../../src/modules/reservation/infrastructure/people-unit-access.adapter';
-import { PrismaReservationRepository } from '../../src/modules/reservation/infrastructure/prisma/prisma-reservation.repository';
+import {
+  PrismaReservationRepository,
+  spaceWriteLockKey,
+} from '../../src/modules/reservation/infrastructure/prisma/prisma-reservation.repository';
 import { SpaceCatalogAdapter } from '../../src/modules/reservation/infrastructure/space-catalog.adapter';
 import { Space } from '../../src/modules/space/domain/entities/space';
 import { PrismaSpaceRepository } from '../../src/modules/space/infrastructure/prisma/prisma-space.repository';
@@ -218,6 +221,53 @@ describe('reservas no Postgres', () => {
     expect((rejected[0] as PromiseRejectedResult | undefined)?.reason).toBeInstanceOf(
       ReservationConflictError,
     );
+    expect(await prisma.reservation.count()).toBe(1);
+  });
+
+  // Sem a trava, duas gravações simultâneas podem se esperar na checagem da constraint e uma sai
+  // com deadlock (40P01) em vez de conflito. A corrida é rara demais para um teste determinístico,
+  // então o teste confere que a gravação espera a trava do espaço.
+  it('gravação espera a trava do espaço, que põe em fila as gravações concorrentes', async () => {
+    const context = await seed('e');
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let taken!: () => void;
+    const locked = new Promise<void>((resolve) => {
+      taken = resolve;
+    });
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${spaceWriteLockKey(context.spaceId)}, 0))`;
+        taken();
+        await released;
+      },
+      { timeout: 15_000 },
+    );
+    await locked;
+
+    let saved = false;
+    const saving = createUseCase()
+      .execute(command(context))
+      .then(() => {
+        saved = true;
+      });
+    await expect
+      .poll(async () => {
+        const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_locks
+          WHERE locktype = 'advisory' AND NOT granted
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+        return row?.waiting;
+      })
+      .toBe(1);
+    expect(saved).toBe(false);
+
+    release();
+    await holder;
+    await saving;
+    expect(saved).toBe(true);
     expect(await prisma.reservation.count()).toBe(1);
   });
 
