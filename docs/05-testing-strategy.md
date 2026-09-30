@@ -95,7 +95,9 @@ aceite → senha → sessão → vínculo como morador) e em `saas-platform.e2e.
 plataforma (tenant, condomínio e convite do primeiro síndico). A etapa de painel está em
 `apps/web/test/e2e/session.e2e.ts`: login e primeiro acesso pelo navegador até o painel. E2E-02,
 E2E-03 e o cancelamento também rodam pela tela em `apps/web/test/e2e/reservations.e2e.ts`: o morador
-escolhe espaço, data, horário livre e unidade, o síndico aprova na fila, e o morador cancela.
+escolhe espaço, data, horário livre e unidade, o síndico aprova na fila, e o morador cancela. Em
+`apps/web/test/e2e/community.e2e.ts`, o síndico publica um comunicado pela tela, a notificação chega
+ao morador pela fila e abre o comunicado, e o morador cadastra e remove um veículo da própria unidade.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 
