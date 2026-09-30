@@ -98,6 +98,10 @@ E2E-03 e o cancelamento também rodam pela tela em `apps/web/test/e2e/reservatio
 escolhe espaço, data, horário livre e unidade, o síndico aprova na fila, e o morador cancela. Em
 `apps/web/test/e2e/community.e2e.ts`, o síndico publica um comunicado pela tela, a notificação chega
 ao morador pela fila e abre o comunicado, e o morador cadastra e remove um veículo da própria unidade.
+Em `apps/web/test/e2e/admin.e2e.ts`, o morador não vê a administração; o síndico cria um papel,
+convida alguém já com ele e a pessoa entra pelo link de primeiro acesso num navegador sem sessão; o
+síndico suspende e reativa esse membro, a auditoria mostra quem suspendeu, e um espaço criado com a
+grade da semana é desativado.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 
