@@ -215,3 +215,25 @@ export class ExpireReservationsUseCase {
     return expired;
   }
 }
+
+// Reserva confirmada que já terminou vira COMPLETED. Também idempotente: a transição só acontece
+// uma vez e a segunda passada não encontra mais a reserva.
+@Injectable()
+export class CompleteReservationsUseCase {
+  constructor(
+    @Inject(RESERVATION_REPOSITORY) private readonly reservations: ReservationRepository,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  async execute(): Promise<number> {
+    const now = this.clock.now();
+    const candidates = await this.reservations.findFinishedConfirmed(now, EXPIRATION_BATCH);
+    let completed = 0;
+    for (const reservation of candidates) {
+      if (!reservation.complete(now)) continue;
+      await this.reservations.save(reservation);
+      completed += 1;
+    }
+    return completed;
+  }
+}

@@ -27,6 +27,7 @@ export interface ReservationRepository {
     statuses: ReservationStatus[],
   ): Promise<number>;
   findExpiredPending(now: Date, limit: number): Promise<Reservation[]>;
+  findFinishedConfirmed(now: Date, limit: number): Promise<Reservation[]>;
   // Traduz a violação da constraint de exclusão para RESERVATION_CONFLICT.
   save(reservation: Reservation): Promise<void>;
 }

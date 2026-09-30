@@ -25,6 +25,7 @@ import {
 } from './create-reservation.use-case';
 import {
   CancelReservationUseCase,
+  CompleteReservationsUseCase,
   ExpireReservationsUseCase,
   GetReservationUseCase,
   ListReservationsUseCase,
@@ -94,6 +95,14 @@ class InMemoryReservationRepository implements ReservationRepository {
           item.status === ReservationStatus.Pending &&
           item.expiresAt !== undefined &&
           item.expiresAt <= now,
+      ),
+    );
+  }
+
+  findFinishedConfirmed(now: Date): Promise<Reservation[]> {
+    return Promise.resolve(
+      this.reservations.filter(
+        (item) => item.status === ReservationStatus.Confirmed && item.period.endAt <= now,
       ),
     );
   }
@@ -402,5 +411,28 @@ describe('ExpireReservationsUseCase', () => {
     expect(pending.status).toBe(ReservationStatus.Expired);
     expect(confirmed.status).toBe(ReservationStatus.Confirmed);
     expect(events.published.map((event) => event.name)).toEqual(['reservation.expired']);
+  });
+});
+
+describe('CompleteReservationsUseCase', () => {
+  it('conclui confirmadas que terminaram e não mexe nas demais', async () => {
+    const finished = existing(ReservationStatus.Confirmed);
+    const future = existing(
+      ReservationStatus.Confirmed,
+      new Date('2026-10-20T19:00:00Z'),
+      new Date('2026-10-20T23:00:00Z'),
+    );
+    const pending = existing(ReservationStatus.Pending);
+    const repository = new InMemoryReservationRepository([finished, future, pending]);
+    const useCase = new CompleteReservationsUseCase(
+      repository,
+      new FixedClock(new Date('2026-10-11T00:00:00Z')),
+    );
+
+    expect(await useCase.execute()).toBe(1);
+    expect(await useCase.execute()).toBe(0);
+    expect(finished.status).toBe(ReservationStatus.Completed);
+    expect(future.status).toBe(ReservationStatus.Confirmed);
+    expect(pending.status).toBe(ReservationStatus.Pending);
   });
 });

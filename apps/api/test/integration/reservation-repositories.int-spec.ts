@@ -12,7 +12,10 @@ import {
   CreateReservationUseCase,
   type CreateReservationCommand,
 } from '../../src/modules/reservation/application/use-cases/create-reservation.use-case';
-import { ExpireReservationsUseCase } from '../../src/modules/reservation/application/use-cases/manage-reservation.use-cases';
+import {
+  CompleteReservationsUseCase,
+  ExpireReservationsUseCase,
+} from '../../src/modules/reservation/application/use-cases/manage-reservation.use-cases';
 import { Reservation } from '../../src/modules/reservation/domain/entities/reservation';
 import {
   COUNTED_STATUSES,
@@ -249,6 +252,30 @@ describe('reservas no Postgres', () => {
         command(context, { unitId: context.otherUnitId, canManageReservations: true }),
       ),
     ).resolves.toBeDefined();
+  });
+
+  it('conclui a confirmada depois do fim, uma vez só, e mantém a futura', async () => {
+    const context = await seed('h');
+    const done = await createUseCase().execute(command(context));
+    const upcoming = await createUseCase().execute(
+      command(context, {
+        startAt: new Date('2030-01-12T17:00:00Z'),
+        endAt: new Date('2030-01-12T21:00:00Z'),
+      }),
+    );
+
+    const afterFirst = new Date('2030-01-05T21:00:00Z');
+    const complete = new CompleteReservationsUseCase(reservations, new FixedClock(afterFirst));
+    expect(await complete.execute()).toBe(1);
+    expect(await complete.execute()).toBe(0);
+
+    const rows = await prisma.reservation.findMany({
+      where: { id: { in: [done.id, upcoming.id] } },
+    });
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.status]))).toEqual({
+      [done.id]: 'COMPLETED',
+      [upcoming.id]: 'CONFIRMED',
+    });
   });
 
   it('conta as reservas da unidade no mês só com os estados que valem para o limite', async () => {

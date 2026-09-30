@@ -295,6 +295,44 @@ test.describe('Reservas', () => {
     expect(await freeSlots(request, headers, spaceId)).toContain(AFTERNOON.startAt);
   });
 
+  test('E2E-04: pendente vencida expira pelo job e o horário volta à agenda', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const spaceId = await createSpace(request, sindico, condominiumId, true);
+    const morador = await login(request, E2E_EMAIL);
+    const headers = authHeaders(morador, condominiumId);
+    const created = await request.post('/api/v1/reservations', {
+      headers,
+      data: { spaceId, unitId: moradorUnitId, ...AFTERNOON },
+    });
+    const pending = (await created.json()) as ReservationBody;
+    expect(pending.status).toBe('PENDING');
+    expect(await freeSlots(request, headers, spaceId)).not.toContain(AFTERNOON.startAt);
+
+    // Adianta o prazo para o passado; quem expira é o job agendado no BullMQ, não o teste.
+    const prisma = createPrisma();
+    try {
+      await prisma.reservation.update({
+        where: { id: pending.id },
+        data: { expiresAt: new Date(Date.now() - 60_000) },
+      });
+    } finally {
+      await prisma.$disconnect();
+    }
+
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(`/api/v1/reservations/${pending.id}`, { headers });
+          return ((await response.json()) as ReservationBody).status;
+        },
+        { timeout: 15_000, intervals: [500] },
+      )
+      .toBe('EXPIRED');
+    expect(await freeSlots(request, headers, spaceId)).toContain(AFTERNOON.startAt);
+  });
+
   test('E2E-06: reserva de outro tenant não é alcançável nem com id válido', async ({
     request,
   }) => {

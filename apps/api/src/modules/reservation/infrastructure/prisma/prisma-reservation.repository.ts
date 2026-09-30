@@ -107,6 +107,16 @@ export class PrismaReservationRepository implements ReservationRepository {
     return rows.map(toReservation);
   }
 
+  async findFinishedConfirmed(now: Date, limit: number): Promise<Reservation[]> {
+    const rows = await this.prisma.client().reservation.findMany({
+      where: { status: ReservationStatus.Confirmed, endAt: { lte: now } },
+      include: RESERVATION_INCLUDE,
+      orderBy: { endAt: 'asc' },
+      take: limit,
+    });
+    return rows.map(toReservation);
+  }
+
   async save(reservation: Reservation): Promise<void> {
     const data = {
       status: reservation.status,
