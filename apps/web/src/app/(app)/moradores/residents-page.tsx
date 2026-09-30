@@ -1,0 +1,310 @@
+'use client';
+
+import { type FormEvent, useState } from 'react';
+import { type UnitOption, UnitLinkForm, UnitRelationFields } from '@/components/unit-fields';
+import { Button } from '@/components/ui/button';
+import { Checkbox, Field, Input, Select } from '@/components/ui/form';
+import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { errorMessage } from '@/lib/api/client';
+import { useBlocks } from '@/lib/api/community';
+import {
+  type RelationType,
+  type Resident,
+  useResidentActions,
+  useResidents,
+  useUnitRows,
+} from '@/lib/api/people';
+import { unitLabel } from '@/lib/api/units';
+import { useCondominium } from '@/lib/condominium-context';
+import { firstName, formatDateOnly } from '@/lib/format';
+import { formatPhone, relationLabel } from '@/lib/people-labels';
+
+function ResidentRow({
+  resident,
+  options,
+  canUpdate,
+  busy,
+  onUnlink,
+  onLink,
+}: {
+  resident: Resident;
+  options: UnitOption[];
+  canUpdate: boolean;
+  busy: boolean;
+  onUnlink: () => void;
+  onLink: (unitId: string, relationType: RelationType) => Promise<boolean>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const unit = resident.blockName
+    ? `${resident.blockName} · ${resident.unitIdentifier}`
+    : resident.unitIdentifier;
+  const open = !resident.endDate;
+
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">{resident.fullName}</p>
+          <p className="text-sm text-muted-foreground">
+            {relationLabel(resident.relationType)} · Unidade {unit} · desde{' '}
+            {formatDateOnly(resident.startDate)}
+            {resident.phone ? ` · ${formatPhone(resident.phone)}` : ''}
+            {resident.cpfLast4 ? ` · CPF final ${resident.cpfLast4}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {open ? null : <Badge>Encerrado em {formatDateOnly(resident.endDate as string)}</Badge>}
+          {canUpdate && open && confirming ? (
+            <>
+              <span className="text-sm">
+                Encerrar o vínculo de {firstName(resident.fullName)} com a unidade {unit}?
+              </span>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={busy}
+                onClick={() => {
+                  onUnlink();
+                  setConfirming(false);
+                }}
+              >
+                Sim
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
+                Não
+              </Button>
+            </>
+          ) : canUpdate && open ? (
+            <>
+              {!linking ? (
+                <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
+                  Vincular a outra unidade
+                </Button>
+              ) : null}
+              <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>
+                Encerrar vínculo
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </div>
+      {linking ? (
+        <UnitLinkForm
+          idPrefix={`link-${resident.personUnitId}`}
+          options={options.filter((option) => option.id !== resident.unitId)}
+          busy={busy}
+          onLink={onLink}
+          onDone={() => setLinking(false)}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+function RegisterResident({
+  options,
+  onRegister,
+  busy,
+}: {
+  options: UnitOption[];
+  onRegister: (input: {
+    fullName: string;
+    unitId: string;
+    relationType: RelationType;
+    cpf?: string;
+    phone?: string;
+  }) => Promise<boolean>;
+  busy: boolean;
+}) {
+  const [fullName, setFullName] = useState('');
+  const [unitId, setUnitId] = useState('');
+  const [relationType, setRelationType] = useState<RelationType>('RESIDENT');
+  const [cpf, setCpf] = useState('');
+  const [phone, setPhone] = useState('');
+  const [missing, setMissing] = useState<string>();
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (fullName.trim().length < 2 || !unitId) {
+      setMissing('Informe o nome e a unidade.');
+      return;
+    }
+    setMissing(undefined);
+    const registered = await onRegister({
+      fullName: fullName.trim(),
+      unitId,
+      relationType,
+      cpf: cpf.trim() || undefined,
+      phone: phone.trim() || undefined,
+    });
+    if (registered) {
+      setFullName('');
+      setCpf('');
+      setPhone('');
+    }
+  };
+
+  return (
+    <Card>
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+        <div>
+          <CardTitle>Cadastrar morador</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            O cadastro não dá acesso ao app. Para isso, convide a pessoa em Convites com o mesmo
+            CPF, e o acesso fica ligado a este cadastro.
+          </p>
+        </div>
+        {missing ? <Alert tone="error">{missing}</Alert> : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nome completo" htmlFor="resident-name">
+            <Input
+              id="resident-name"
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+            />
+          </Field>
+          <UnitRelationFields
+            idPrefix="resident"
+            options={options}
+            unitId={unitId}
+            relationType={relationType}
+            onUnit={setUnitId}
+            onRelation={setRelationType}
+          />
+          <Field label="CPF" htmlFor="resident-cpf" hint="Opcional.">
+            <Input
+              id="resident-cpf"
+              inputMode="numeric"
+              value={cpf}
+              onChange={(event) => setCpf(event.target.value)}
+            />
+          </Field>
+          <Field label="Telefone" htmlFor="resident-phone" hint="Opcional.">
+            <Input
+              id="resident-phone"
+              inputMode="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+          </Field>
+        </div>
+        <Button type="submit" className="self-start" disabled={busy}>
+          {busy ? 'Cadastrando...' : 'Cadastrar'}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+export function ResidentsPage() {
+  const { membership, can } = useCondominium();
+  const condominiumId = membership?.condominiumId;
+  const [unitFilter, setUnitFilter] = useState('');
+  const [includeEnded, setIncludeEnded] = useState(false);
+  const blocks = useBlocks(condominiumId, true);
+  const units = useUnitRows(condominiumId);
+  const residents = useResidents(condominiumId, {
+    unitId: unitFilter || undefined,
+    includeEnded,
+  });
+  const { register, link, unlink } = useResidentActions(condominiumId);
+  const [failure, setFailure] = useState<string>();
+
+  const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
+  const options = (units.data ?? []).map((unit) => ({
+    id: unit.id,
+    label: unitLabel(unit, blockNames),
+  }));
+
+  const run = async (action: () => Promise<unknown>): Promise<boolean> => {
+    setFailure(undefined);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setFailure(errorMessage(error, 'Não foi possível salvar.'));
+      return false;
+    }
+  };
+
+  const page = residents.data;
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="text-2xl font-semibold">Moradores</h1>
+
+      <div className="flex flex-wrap items-end gap-4">
+        <Field label="Filtrar por unidade" htmlFor="residents-unit">
+          <Select
+            id="residents-unit"
+            className="w-56"
+            value={unitFilter}
+            onChange={(event) => setUnitFilter(event.target.value)}
+          >
+            <option value="">Todas as unidades</option>
+            {options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Checkbox
+          className="pb-2.5"
+          label="Mostrar vínculos encerrados"
+          checked={includeEnded}
+          onChange={(event) => setIncludeEnded(event.target.checked)}
+        />
+      </div>
+
+      {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {residents.error ? <Alert tone="error">{errorMessage(residents.error)}</Alert> : null}
+
+      <Card>
+        {page && page.data.length > 0 ? (
+          <>
+            <ul className="divide-y divide-border">
+              {page.data.map((resident) => (
+                <ResidentRow
+                  key={resident.personUnitId}
+                  resident={resident}
+                  options={options}
+                  canUpdate={can('resident.update')}
+                  busy={link.isPending || unlink.isPending}
+                  onUnlink={() =>
+                    void run(() =>
+                      unlink.mutateAsync({ personId: resident.personId, unitId: resident.unitId }),
+                    )
+                  }
+                  onLink={(unitId, relationType) =>
+                    run(() =>
+                      link.mutateAsync({ personId: resident.personId, unitId, relationType }),
+                    )
+                  }
+                />
+              ))}
+            </ul>
+            {page.meta.total > page.data.length ? (
+              <p className="pt-3 text-sm text-muted-foreground">
+                Mostrando {page.data.length} de {page.meta.total}. Filtre por unidade para ver os
+                demais.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <EmptyState>
+            {residents.isPending ? 'Carregando...' : 'Nenhum morador encontrado.'}
+          </EmptyState>
+        )}
+      </Card>
+
+      {can('resident.create') ? (
+        <RegisterResident
+          options={options}
+          busy={register.isPending}
+          onRegister={(input) => run(() => register.mutateAsync(input))}
+        />
+      ) : null}
+    </div>
+  );
+}

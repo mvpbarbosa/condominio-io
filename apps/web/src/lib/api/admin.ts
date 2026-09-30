@@ -13,6 +13,7 @@ export interface Role {
 export interface Member {
   membershipId: string;
   userId: string;
+  personId: string;
   fullName: string;
   email: string;
   userStatus: string;
@@ -23,6 +24,7 @@ export interface Member {
 
 export interface Invitation {
   id: string;
+  personId: string;
   destination: string;
   status: string;
   roleId?: string;
@@ -87,7 +89,7 @@ export function useInvitations(condominiumId: string | undefined) {
 export function useCreateInvitation(condominiumId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { fullName: string; email: string; roleId?: string }) =>
+    mutationFn: (input: { fullName: string; email: string; cpf?: string; roleId?: string }) =>
       api<CreatedInvitation>('invitations', { method: 'POST', condominiumId, body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['invitations', condominiumId] }),
   });

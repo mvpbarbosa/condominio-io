@@ -1,12 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import { type UnitOption, UnitLinkForm } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/form';
 import { Alert, Badge, Card, EmptyState } from '@/components/ui/surface';
 import { roleLabel } from '@/lib/admin-labels';
 import { type Member, type Role, useMemberActions, useMembers, useRoles } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
+import { useBlocks } from '@/lib/api/community';
+import { type RelationType, useResidentActions, useUnitRows } from '@/lib/api/people';
+import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
 import { firstName } from '@/lib/format';
 
@@ -62,17 +66,23 @@ function MemberRow({
   isSelf,
   roles,
   busy,
+  unitOptions,
   onSaveRoles,
   onStatus,
+  onLinkUnit,
 }: {
   member: Member;
   isSelf: boolean;
   roles: Role[];
   busy: boolean;
+  // Só vem para quem gere moradores: vincular a pessoa do acesso a uma unidade.
+  unitOptions?: UnitOption[];
   onSaveRoles: (roleIds: string[]) => Promise<boolean>;
   onStatus: (action: 'suspend' | 'reactivate') => void;
+  onLinkUnit: (unitId: string, relationType: RelationType) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const active = member.status === 'ACTIVE';
 
@@ -120,6 +130,11 @@ function MemberRow({
                   Alterar papéis
                 </Button>
               ) : null}
+              {unitOptions && !linking ? (
+                <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
+                  Vincular a unidade
+                </Button>
+              ) : null}
               {/* Suspender a si mesmo tiraria o acesso a esta tela no meio da ação. */}
               {active && !isSelf ? (
                 <Button
@@ -153,19 +168,55 @@ function MemberRow({
           }
         />
       ) : null}
+      {unitOptions && linking ? (
+        <UnitLinkForm
+          idPrefix={`member-${member.membershipId}`}
+          options={unitOptions}
+          busy={busy}
+          onLink={onLinkUnit}
+          onDone={() => setLinking(false)}
+        />
+      ) : null}
     </li>
   );
 }
 
 export function MembersPage() {
-  const { me, membership } = useCondominium();
+  const { me, membership, can } = useCondominium();
   const condominiumId = membership?.condominiumId;
+  const linksUnits = can('resident.update');
   const members = useMembers(condominiumId);
   const roles = useRoles(condominiumId);
+  const blocks = useBlocks(condominiumId, linksUnits);
+  const units = useUnitRows(condominiumId, linksUnits);
   const { replaceRoles, setStatus } = useMemberActions(condominiumId);
+  const { link } = useResidentActions(condominiumId);
   const [failure, setFailure] = useState<string>();
+  const [linked, setLinked] = useState<string>();
+
+  const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
+  const unitOptions = linksUnits
+    ? (units.data ?? []).map((unit) => ({ id: unit.id, label: unitLabel(unit, blockNames) }))
+    : undefined;
 
   const report = (error: unknown) => setFailure(errorMessage(error, 'Não foi possível salvar.'));
+
+  const linkUnit = async (
+    member: Member,
+    unitId: string,
+    relationType: RelationType,
+  ): Promise<boolean> => {
+    setFailure(undefined);
+    setLinked(undefined);
+    try {
+      await link.mutateAsync({ personId: member.personId, unitId, relationType });
+      setLinked(`${member.fullName} foi vinculado(a) à unidade.`);
+      return true;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  };
 
   const saveRoles = async (membershipId: string, roleIds: string[]): Promise<boolean> => {
     setFailure(undefined);
@@ -194,6 +245,7 @@ export function MembersPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {linked ? <Alert tone="success">{linked}</Alert> : null}
       {members.error ? <Alert tone="error">{errorMessage(members.error)}</Alert> : null}
 
       <Card>
@@ -206,9 +258,11 @@ export function MembersPage() {
                   member={member}
                   isSelf={member.userId === me.id}
                   roles={roles.data ?? []}
-                  busy={replaceRoles.isPending || setStatus.isPending}
+                  busy={replaceRoles.isPending || setStatus.isPending || link.isPending}
+                  unitOptions={unitOptions}
                   onSaveRoles={(roleIds) => saveRoles(member.membershipId, roleIds)}
                   onStatus={(action) => changeStatus(member.membershipId, action)}
+                  onLinkUnit={(unitId, relationType) => linkUnit(member, unitId, relationType)}
                 />
               ))}
             </ul>

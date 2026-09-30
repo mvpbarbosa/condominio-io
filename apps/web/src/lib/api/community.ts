@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { Communication, Notification, Page } from './types';
+import { fetchAllUnits } from './units';
 
 export type AudienceScope = 'CONDOMINIUM' | 'BLOCK' | 'UNIT' | 'USERS';
 
@@ -95,16 +96,13 @@ export function useBlocks(condominiumId: string | undefined, enabled: boolean) {
   });
 }
 
+// Mesma chave e mesma busca das telas de estrutura; aqui só se lê o nome de cada unidade.
 export function useUnits(condominiumId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['units', condominiumId],
     enabled: Boolean(condominiumId) && enabled,
-    queryFn: async () =>
-      (
-        await api<Page<{ id: string; identifier: string }>>(`condominiums/${condominiumId}/units`, {
-          query: { limit: 100 },
-        })
-      ).data.map((unit): Named => ({ id: unit.id, name: unit.identifier })),
+    queryFn: () => fetchAllUnits(condominiumId as string),
+    select: (units) => units.map((unit): Named => ({ id: unit.id, name: unit.identifier })),
   });
 }
 
@@ -172,6 +170,7 @@ export function notificationHref(notification: Notification): string | undefined
     return `/comunicados/${notification.payload.resourceId}`;
   }
   if (notification.type.startsWith('reservation.')) return '/reservas';
+  if (notification.type.startsWith('people.request.')) return '/pedidos';
   return undefined;
 }
 
