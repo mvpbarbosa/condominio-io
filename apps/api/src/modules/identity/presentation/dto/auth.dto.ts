@@ -38,15 +38,38 @@ export class SessionResponseDto {
   refreshTokenExpiresAt!: Date;
 }
 
+export class MembershipRoleResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'sindico' })
+  name!: string;
+}
+
 export class MembershipResponseDto {
   @ApiProperty()
   condominiumId!: string;
+
+  @ApiProperty({ example: 'Residencial Aurora' })
+  condominiumName!: string;
+
+  @ApiProperty({ example: 'America/Sao_Paulo' })
+  timezone!: string;
 
   @ApiProperty({ example: 'ACTIVE' })
   status!: string;
 
   @ApiProperty({ type: [String] })
   roleIds!: readonly string[];
+
+  @ApiProperty({ type: () => [MembershipRoleResponseDto] })
+  roles!: MembershipRoleResponseDto[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Para montar a navegação; o servidor confere a permissão em cada requisição',
+  })
+  permissions!: string[];
 }
 
 export class MePersonResponseDto {
@@ -78,4 +101,7 @@ export class MeResponseDto {
 
   @ApiProperty({ type: () => [MembershipResponseDto] })
   memberships!: MembershipResponseDto[];
+
+  @ApiProperty({ type: [String], example: [] })
+  platformPermissions!: string[];
 }

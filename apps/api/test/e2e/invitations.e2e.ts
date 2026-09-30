@@ -87,9 +87,13 @@ test.describe('Convite e primeiro acesso', () => {
     const profile = (await me.json()) as MeBody;
     expect(profile.email).toBe(email);
     expect(profile.status).toBe('ACTIVE');
-    expect(profile.memberships).toEqual([
-      { condominiumId, status: 'ACTIVE', roleIds: [moradorRoleId] },
-    ]);
+    expect(profile.memberships).toHaveLength(1);
+    expect(profile.memberships[0]).toMatchObject({
+      condominiumId,
+      status: 'ACTIVE',
+      roleIds: [moradorRoleId],
+      roles: [{ id: moradorRoleId, name: 'morador' }],
+    });
 
     const reuse = await request.post(`/api/v1/invitations/${invitation.token}/accept`, {
       data: { password: NEW_PASSWORD },

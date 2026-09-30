@@ -216,4 +216,29 @@ describe('PrismaAuthorizationRepository', () => {
       expect.arrayContaining([PERMISSIONS.platformTenantManage, PERMISSIONS.platformPlanManage]),
     );
   });
+
+  it('monta o contexto de cada condomínio ativo com nome, papéis e permissões', async () => {
+    const context = await seedContext('a');
+    await grantRole(context, 'portaria', [PERMISSIONS.spaceRead]);
+    await grantRole(context, 'gestao', [PERMISSIONS.spaceRead, PERMISSIONS.roleManage]);
+
+    const contexts = await authorization.findMembershipContexts(context.userId);
+
+    expect(contexts).toEqual([
+      {
+        membershipId: context.membershipId,
+        condominiumId: context.condominiumId,
+        condominiumName: 'Residencial a',
+        timezone: 'America/Sao_Paulo',
+        roles: [
+          { id: expect.any(String) as unknown, name: 'gestao' },
+          { id: expect.any(String) as unknown, name: 'portaria' },
+        ],
+        permissions: [PERMISSIONS.roleManage, PERMISSIONS.spaceRead],
+      },
+    ]);
+
+    await prisma.tenant.update({ where: { id: context.tenantId }, data: { status: 'SUSPENDED' } });
+    await expect(authorization.findMembershipContexts(context.userId)).resolves.toEqual([]);
+  });
 });

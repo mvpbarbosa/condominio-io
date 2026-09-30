@@ -56,6 +56,7 @@ configuração inválida.
 | `DATABASE_URL`                        | sim         |                                       | Postgres da aplicação                                    |
 | `REDIS_URL`                           | sim         |                                       | Redis                                                    |
 | `CORS_ORIGINS`                        | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção     |
+| `TRUST_PROXY`                         | não         | vazio (nenhum proxy)                  | Proxies confiáveis para `X-Forwarded-For` (ADR-0023)     |
 | `RATE_LIMIT_TTL_MS`                   | não         | `60000`                               | Janela do rate limit                                     |
 | `RATE_LIMIT_MAX`                      | não         | `100`                                 | Requisições por janela e por IP                          |
 | `AUTH_RATE_LIMIT_TTL_MS`              | não         | `60000`                               | Janela do rate limit das rotas de `/auth`                |
@@ -74,6 +75,24 @@ configuração inválida.
 | `RESERVATION_MAINTENANCE_INTERVAL_MS` | não         | `60000`                               | Intervalo do job que expira pendentes e conclui reservas |
 | `CPF_HASH_SECRET`                     | não         | valor de desenvolvimento              | Segredo do HMAC de CPF; produção recusa o valor padrão   |
 | `DATABASE_URL_TEST`                   | não         | `.../condominio_test`                 | Banco dos testes de integração                           |
+
+## Rodando o frontend
+
+O frontend (`apps/web`, Next.js) fala com a API pelo próprio servidor e guarda a sessão em cookies
+`httpOnly` (ADR-0023). Com a API rodando na porta 3000:
+
+```bash
+npm run dev --workspace @condominio/web     # http://localhost:3001
+```
+
+| Variável        | Padrão                                | Uso                                         |
+| --------------- | ------------------------------------- | ------------------------------------------- |
+| `API_URL`       | `http://localhost:3000`               | Endereço da API visto pelo servidor do Next |
+| `COOKIE_SECURE` | `true` em produção, `false` fora dela | Cookie da sessão só em HTTPS                |
+
+Na API, `TRUST_PROXY=loopback` faz o limite por IP valer por usuário quando o frontend roda na mesma
+máquina. Em produção, o frontend fica atrás de um proxy que sobrescreve o `X-Forwarded-For`, e
+`TRUST_PROXY` lista só a rede do frontend.
 
 ## Rodando a API
 
@@ -95,8 +114,9 @@ npm run test:integration    # Vitest — requer docker compose up
 npm run test:e2e            # build + Playwright sobe a API na porta 3100
 ```
 
-Os testes E2E da API usam o fixture `request` do Playwright e não precisam de navegador.
-Quando o frontend existir, rode `npx playwright install` para baixar os browsers.
+Os testes E2E da API usam o fixture `request` do Playwright e não precisam de navegador. Os do
+frontend dirigem um Chromium de verdade contra a API buildada (portas 3110 e 3120); na primeira vez,
+rode `npx playwright install chromium`.
 
 ## Qualidade
 

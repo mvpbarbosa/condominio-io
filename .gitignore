@@ -30,3 +30,7 @@ Thumbs.db
 
 # Claude Code — overrides pessoais
 .claude/settings.local.json
+
+# next.js
+.next/
+next-env.d.ts

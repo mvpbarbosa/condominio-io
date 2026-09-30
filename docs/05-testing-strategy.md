@@ -15,10 +15,13 @@
 | Unit        | ao lado do código em `apps/api/src` | `*.spec.ts`     | `npm run test:unit`        |
 | Integration | `apps/api/test/integration`         | `*.int-spec.ts` | `npm run test:integration` |
 | E2E         | `apps/api/test/e2e`                 | `*.e2e.ts`      | `npm run test:e2e`         |
+| Unit (web)  | `apps/web/test/unit`                | `*.spec.ts(x)`  | `npm run test:unit`        |
+| E2E (web)   | `apps/web/test/e2e`                 | `*.e2e.ts`      | `npm run test:e2e`         |
 
 - Vitest usa `unplugin-swc` para manter `emitDecoratorMetadata` (DI do NestJS em testes).
-- O Playwright builda a API e sobe `node dist/main.js` na porta 3100; até existir frontend os
-  E2E usam o fixture `request` (sem browser).
+- O Playwright builda a API e sobe `node dist/main.js` na porta 3100; os E2E da API usam o fixture
+  `request` (sem browser). Os do frontend sobem a API na 3110 e o Next na 3120 e dirigem um Chromium,
+  com o mesmo seed (ADR-0023).
 - Onde cada camada roda localmente: `pre-commit` (unit + build) e `pre-push` (integration + E2E)
   — ver [ADR-0002](adr/0002-estrategia-de-testes-e-hooks.md) e `docs/08-engineering-workflow.md`.
 
@@ -89,8 +92,8 @@ no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda 
 
 E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
 aceite → senha → sessão → vínculo como morador) e em `saas-platform.e2e.ts` no cadastro feito pela
-plataforma (tenant, condomínio e convite do primeiro síndico); a etapa de dashboard entra com o
-frontend.
+plataforma (tenant, condomínio e convite do primeiro síndico). A etapa de painel está em
+`apps/web/test/e2e/session.e2e.ts`: login e primeiro acesso pelo navegador até o painel.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

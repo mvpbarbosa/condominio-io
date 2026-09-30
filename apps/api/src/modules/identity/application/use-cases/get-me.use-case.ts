@@ -1,6 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { MembershipView, MeView } from '../dto/me.view';
-import { MEMBERSHIP_REPOSITORY, type MembershipRepository } from '../ports/membership.repository';
+import {
+  AUTHORIZATION_REPOSITORY,
+  type AuthorizationRepository,
+} from '../ports/authorization.repository';
 import { PERSON_REPOSITORY, type PersonRepository } from '../ports/person.repository';
 import { USER_REPOSITORY, type UserRepository } from '../ports/user.repository';
 
@@ -14,7 +17,7 @@ export class GetMeUseCase {
   constructor(
     @Inject(USER_REPOSITORY) private readonly users: UserRepository,
     @Inject(PERSON_REPOSITORY) private readonly people: PersonRepository,
-    @Inject(MEMBERSHIP_REPOSITORY) private readonly memberships: MembershipRepository,
+    @Inject(AUTHORIZATION_REPOSITORY) private readonly authorization: AuthorizationRepository,
   ) {}
 
   async execute(query: GetMeQuery): Promise<MeView> {
@@ -39,15 +42,20 @@ export class GetMeUseCase {
         cpfLast4: person.cpfLast4,
       },
       memberships: await this.listMemberships(query.userId),
+      platformPermissions: (await this.authorization.findPlatformPermissions(user.id)).sort(),
     };
   }
 
   async listMemberships(userId: string): Promise<MembershipView[]> {
-    const memberships = await this.memberships.findActiveByUser(userId);
-    return memberships.map((membership) => ({
-      condominiumId: membership.condominiumId,
-      status: membership.status,
-      roleIds: membership.roleIds,
+    const contexts = await this.authorization.findMembershipContexts(userId);
+    return contexts.map((context) => ({
+      condominiumId: context.condominiumId,
+      condominiumName: context.condominiumName,
+      timezone: context.timezone,
+      status: 'ACTIVE',
+      roleIds: context.roles.map((role) => role.id),
+      roles: context.roles,
+      permissions: context.permissions,
     }));
   }
 }
