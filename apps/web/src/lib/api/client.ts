@@ -21,6 +21,12 @@ const MESSAGES: Record<string, string> = {
   ADMINISTRATIVE_CAPACITY_REQUIRED:
     'O condomínio precisa manter alguém que administre os papéis. Promova outra pessoa antes.',
   ROLE_ASSIGNMENT_FORBIDDEN: 'Só quem administra papéis pode convidar já com um papel.',
+  ROLE_NOT_FOUND: 'Um dos papéis escolhidos não existe mais. Atualize a página.',
+  ROLE_NAME_TAKEN: 'Já existe um papel com este nome.',
+  SYSTEM_ROLE_IMMUTABLE: 'Papel padrão do sistema não pode ser alterado.',
+  MEMBER_NOT_FOUND: 'Esta pessoa não é mais membro do condomínio. Atualize a página.',
+  SPACE_NAME_TAKEN: 'Já existe um espaço com este nome.',
+  SPACE_NOT_FOUND: 'Este espaço não existe mais. Atualize a página.',
   EMAIL_ALREADY_REGISTERED: 'Este email já tem acesso à plataforma.',
   PLAN_NAME_TAKEN: 'Já existe um plano com este nome.',
   SUBSCRIPTION_ALREADY_OPEN: 'Este cliente já tem uma assinatura aberta.',
@@ -42,6 +48,10 @@ export class ApiError extends Error {
 
 export function messageFor(code: string): string {
   return MESSAGES[code] ?? FALLBACK_MESSAGE;
+}
+
+export function errorMessage(error: unknown, fallback = FALLBACK_MESSAGE): string {
+  return error instanceof ApiError ? error.message : fallback;
 }
 
 interface ErrorEnvelope {

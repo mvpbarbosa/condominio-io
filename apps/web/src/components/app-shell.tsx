@@ -5,9 +5,14 @@ import {
   Building2,
   CalendarDays,
   Car,
+  History,
+  LandPlot,
   LayoutDashboard,
   LogOut,
   Megaphone,
+  ShieldCheck,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,6 +32,7 @@ export interface NavItem {
   icon: ComponentType<{ className?: string }>;
   // Permissão no condomínio do contexto que mostra o item; sem ela, o item é de todo membro.
   permission?: string;
+  admin?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -35,7 +41,36 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/comunicados', label: 'Comunicados', icon: Megaphone },
   { href: '/notificacoes', label: 'Notificações', icon: Bell },
   { href: '/veiculos', label: 'Veículos', icon: Car, permission: 'vehicle.read' },
+  { href: '/espacos', label: 'Espaços', icon: LandPlot, permission: 'space.update', admin: true },
+  {
+    href: '/convites',
+    label: 'Convites',
+    icon: UserPlus,
+    permission: 'identity.invite',
+    admin: true,
+  },
+  { href: '/membros', label: 'Membros', icon: Users, permission: 'role.manage', admin: true },
+  { href: '/papeis', label: 'Papéis', icon: ShieldCheck, permission: 'role.manage', admin: true },
+  { href: '/auditoria', label: 'Auditoria', icon: History, permission: 'audit.read', admin: true },
 ];
+
+function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const { href, label, icon: Icon } = item;
+  const active = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+        active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted',
+      )}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </Link>
+  );
+}
 
 function UnreadBell() {
   const { data: unread = 0 } = useUnreadCount();
@@ -60,25 +95,22 @@ function Navigation() {
   const pathname = usePathname();
   const { can } = useCondominium();
   const items = NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
+  const admin = items.filter((item) => item.admin);
   return (
     <nav aria-label="Principal" className="flex gap-1 overflow-x-auto md:flex-col">
-      {items.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href || pathname.startsWith(`${href}/`);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
-              active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted',
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        );
-      })}
+      {items
+        .filter((item) => !item.admin)
+        .map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      {admin.length > 0 ? (
+        <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
+          Administração
+        </p>
+      ) : null}
+      {admin.map((item) => (
+        <NavLink key={item.href} item={item} pathname={pathname} />
+      ))}
     </nav>
   );
 }

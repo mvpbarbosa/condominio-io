@@ -11,6 +11,7 @@ export interface Space {
   guestLimit: number;
   approvalRequired: boolean;
   reservationDuration: number;
+  schedule: { weekday: number; startTime: string; endTime: string }[];
 }
 
 export interface Period {

@@ -20,6 +20,7 @@ export interface AuditEntry {
 
 export interface AuditRecord extends AuditEntry {
   id: string;
+  actorName?: string;
 }
 
 export interface AuditFilter {
