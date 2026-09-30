@@ -82,6 +82,7 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-14 | Auditoria (aprovação com ator e o mesmo x-request-id; expiração pelo job sem ator; permissão com antes e depois; morador sem acesso)                                                                                                         |
 | E2E-15 | Membros (convite com papel; quem não tem role.manage não atribui papel; troca de papéis, suspensão e reativação com perda e volta do acesso; único síndico protegido pelo RN-065)                                                            |
 | E2E-16 | Plataforma (plano, tenant, assinatura e condomínio; convite do primeiro síndico que entra administrando; suspensão corta login, refresh e rotas, e reativação devolve; assinatura segue a cobrança externa; casa da administração protegida) |
+| E2E-17 | Garagem (vaga criada, ligada e devolvida pelo síndico, morador só lê; morador cadastra, lista e remove o veículo da própria unidade, com auditoria; unidade sem vínculo recusada, síndico gere todas)                                        |
 
 E2E-02 a E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. O E2E-04 adianta o prazo da pendente
 no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda a cada 1 segundo.

@@ -39,7 +39,8 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `ROLE_ASSIGNMENT_FORBIDDEN`, `ADMINISTRATIVE_CAPACITY_REQUIRED`, `TENANT_ACCESS_BLOCKED`,
 `TENANT_NOT_FOUND`, `TENANT_CANCELLED`, `TENANT_INVALID_TRANSITION`, `PLATFORM_TENANT_IMMUTABLE`,
 `PLAN_NAME_TAKEN`, `PLAN_NOT_FOUND`, `SUBSCRIPTION_NOT_FOUND`, `SUBSCRIPTION_ALREADY_OPEN`,
-`SUBSCRIPTION_INVALID_TRANSITION`.
+`SUBSCRIPTION_INVALID_TRANSITION`, `PARKING_SPACE_IDENTIFIER_TAKEN`, `PARKING_SPACE_NOT_FOUND`,
+`VEHICLE_ALREADY_REGISTERED`, `VEHICLE_NOT_FOUND`, `VEHICLE_UNIT_NOT_ALLOWED`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -212,12 +213,28 @@ header `X-Condominium-Id`.
   responde 409 `REQUEST_ALREADY_REVIEWED`. `GET /requests` aceita `status` e `sort` (`createdAt`,
   mais novo primeiro por padrão).
 
-## Veículos
+## Garagem
 
-| Método | Rota                      | Permissão                                   |
-| ------ | ------------------------- | ------------------------------------------- |
-| POST   | `/units/:unitId/vehicles` | `vehicle.create` (dono do vínculo ou admin) |
-| GET    | `/units/:unitId/vehicles` | `vehicle.read`                              |
+Detalhes e motivos em [ADR-0022](adr/0022-garagem-vagas-e-veiculos.md).
+
+| Método | Rota                                              | Permissão                                              |
+| ------ | ------------------------------------------------- | ------------------------------------------------------ |
+| POST   | `/condominiums/:condominiumId/parking-spaces`     | `condominium.manage`                                   |
+| GET    | `/condominiums/:condominiumId/parking-spaces`     | `unit.read` (paginado, `unitId`)                       |
+| PATCH  | `/condominiums/:condominiumId/parking-spaces/:id` | `condominium.manage`                                   |
+| POST   | `/units/:unitId/vehicles`                         | `vehicle.create` (vínculo aberto ou `resident.update`) |
+| GET    | `/units/:unitId/vehicles`                         | `vehicle.read` (vínculo aberto ou `resident.update`)   |
+| DELETE | `/units/:unitId/vehicles/:vehicleId`              | `vehicle.create` (vínculo aberto ou `resident.update`) |
+
+- A vaga recebe `{ identifier, unitId? }`; o identificador é normalizado em maiúsculas, e repetido
+  no condomínio responde 409 `PARKING_SPACE_IDENTIFIER_TAKEN`. `PATCH` recebe `{ unitId }`, e
+  `null` devolve a vaga ao condomínio. Unidade de outro condomínio responde 404 `UNIT_NOT_FOUND`.
+- As rotas de veículo usam o header `X-Condominium-Id`. O veículo recebe `{ plate, model?, color? }`,
+  com placa antiga ou Mercosul normalizada (`ABC1D23`). Placa repetida na unidade responde 409
+  `VEHICLE_ALREADY_REGISTERED`.
+- Morador cadastra, lista e remove só nas unidades com vínculo aberto; fora delas, 403
+  `VEHICLE_UNIT_NOT_ALLOWED`. Quem tem `resident.update` gere os veículos de qualquer unidade.
+- Criar e trocar a unidade da vaga, cadastrar e remover veículo entram na trilha de auditoria.
 
 ## Espaços
 

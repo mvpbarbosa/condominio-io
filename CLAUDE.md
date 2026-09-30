@@ -120,6 +120,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Mudança que pode tirar `role.manage` de alguém (papéis do membro, suspensão, permissões do papel)
   roda em transação, pega `MembershipRepository.lockAdministration` e passa por
   `assertAdministrativeCapacity` (RN-065). Ver ADR-0020.
+- Garagem: vaga é estrutura do condomínio (`condominium.manage` cria e liga, `unit.read` lê);
+  veículo segue o vínculo aberto com a unidade, e quem tem `resident.update` gere os de todas as
+  unidades. Ver ADR-0022.
 - Tenant que não está ativo não abre sessão nem usa condomínio: login, refresh e aceite consultam
   `TenantAccess`, e `findCondominiumAccess` filtra pelo tenant ativo. Rota nova que emite sessão ou
   resolve acesso segue a mesma regra. Ver ADR-0021.

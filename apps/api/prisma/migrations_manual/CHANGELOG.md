@@ -67,3 +67,11 @@ Uma assinatura aberta por tenant é o que dá sentido a "o plano do cliente"; a 
 aplicação responde cedo, e o índice barra duas criações simultâneas. `plans.name` ficou único para
 o catálogo não ter dois planos com o mesmo nome. `updated_at` entra com default só para preencher
 linhas existentes e o default sai em seguida, porque quem mantém a coluna é o Prisma (ADR-0021).
+
+## 20260930150000_parking
+
+Sem SQL manual além do default temporário de `updated_at`. `vehicles [unit_id, plate]` ficou único
+porque cadastrar a mesma placa duas vezes na mesma unidade é sempre erro de digitação ou clique
+repetido, e o índice barra também a corrida entre dois cadastros simultâneos. A mesma placa em
+outra unidade continua permitida: carro compartilhado entre duas unidades existe. A vaga ganhou
+`updated_at`, porque a unidade dela muda depois da criação, e índice por unidade (ADR-0022).
