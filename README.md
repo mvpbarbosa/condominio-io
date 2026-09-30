@@ -11,6 +11,7 @@ Arquitetura: **Modular Monolith** com camadas Presentation → Application → D
 | Camada          | Tecnologia                                       |
 | --------------- | ------------------------------------------------ |
 | API             | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
+| Frontend        | Next.js 16, React 19, Tailwind 4, TanStack Query |
 | Persistência    | PostgreSQL 17, Prisma                            |
 | Filas / cache   | Redis 7, BullMQ                                  |
 | Testes          | Vitest (unit + integration), Playwright (E2E)    |
@@ -25,14 +26,17 @@ Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
 ```
 condominio-io/
 ├── apps/
-│   └── api/                 ← backend NestJS
-│       ├── prisma/          ← schema + migrations manuais
-│       ├── src/
-│       │   ├── core/        ← infraestrutura transversal (health, ...)
-│       │   └── modules/     ← bounded contexts (identity, reservation, ...)
-│       └── test/
-│           ├── integration/
-│           └── e2e/
+│   ├── api/                 ← backend NestJS
+│   │   ├── prisma/          ← schema + migrations manuais
+│   │   ├── src/
+│   │   │   ├── core/        ← infraestrutura transversal (health, ...)
+│   │   │   └── modules/     ← bounded contexts (identity, reservation, ...)
+│   │   └── test/
+│   │       ├── integration/
+│   │       └── e2e/
+│   └── web/                 ← frontend Next.js (telas e sessão no servidor)
+│       ├── src/app/         ← páginas e rotas /api do BFF
+│       └── test/            ← unit (Vitest) e e2e (Playwright com navegador)
 ├── docs/                    ← documentação técnica + ADRs + fontes (.docx)
 ├── scripts/git/             ← validações usadas pelos git hooks
 ├── .claude/                 ← agents e skills do projeto

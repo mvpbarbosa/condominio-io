@@ -28,6 +28,7 @@ como `Substituído por ADR-XXXX`).
 | [0020](0020-membros-e-capacidade-administrativa.md)       | Membros e capacidade administrativa                 | Aceito |
 | [0021](0021-plataforma-tenants-planos-e-assinaturas.md)   | Plataforma: tenants, planos e assinaturas           | Aceito |
 | [0022](0022-garagem-vagas-e-veiculos.md)                  | Garagem: vagas e veículos                           | Aceito |
+| [0023](0023-frontend-nextjs-e-sessao-no-servidor.md)      | Frontend Next.js com a sessão no servidor           | Aceito |
 
 ## Template
 

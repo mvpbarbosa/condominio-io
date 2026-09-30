@@ -109,6 +109,9 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 
 - O access token vai no header `Authorization: Bearer <token>`; as claims trazem só o usuário e o tenant, e as permissões são conferidas no servidor a cada requisição.
 - `POST /auth/refresh` recebe `{ refreshToken }`, rotaciona a sessão e devolve o mesmo formato. O token anterior deixa de valer.
+- `GET /me` traz a pessoa, os condomínios com vínculo ativo em tenant ativo (`condominiumName`,
+  `timezone`, `roles` e `permissions` de cada um) e `platformPermissions`. As permissões servem para
+  a tela montar a navegação; a API continua conferindo cada requisição (ADR-0023).
 - Reapresentar um refresh token já rotacionado responde 401 `SESSION_REUSE_DETECTED` e revoga todas as sessões daquele login. Token revogado ou expirado responde 401 `SESSION_INVALID`.
 - `POST /auth/logout` recebe `{ refreshToken }`, responde 204 e revoga a sessão. É idempotente.
 - Email inexistente, senha errada e conta inapta respondem o mesmo 401 `INVALID_CREDENTIALS`.

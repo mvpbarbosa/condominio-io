@@ -2,7 +2,8 @@
 
 SaaS multi-tenant de gestão de condomínios. Modular Monolith em monorepo (npm workspaces).
 Backend (`apps/api`): NestJS 11 + TypeScript 5.9 + Prisma + PostgreSQL 17 + Redis + BullMQ.
-Frontend (`apps/web`, futuro): Next.js + React + TypeScript + Tailwind + shadcn/ui + TanStack Query.
+Frontend (`apps/web`): Next.js 16 + React 19 + TypeScript + Tailwind 4 + componentes no padrão
+shadcn/ui + TanStack Query, com a sessão no servidor do Next (ADR-0023).
 Testes: Vitest (unit/integration) + Playwright (E2E).
 Observabilidade: OpenTelemetry (logs/metrics/traces) desde o MVP.
 Versões e motivos: `docs/adr/0001-monorepo-e-stack.md`.
@@ -137,6 +138,10 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados
   por `DomainEventPublisher` depois do commit, com o nome prefixado pelo módulo. Ver ADR-0010.
+- Frontend: o navegador fala só com `/api/session` e `/api/proxy/*` do próprio Next; token nunca
+  vai para o JavaScript da página. Chamada escopada passa `condominiumId` para `api()`, que manda o
+  `X-Condominium-Id`. Mensagem de erro sai do `code` da API em `lib/api/client.ts`, em português.
+  Hora aparece no fuso do condomínio (`membership.timezone`). Ver ADR-0023.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
