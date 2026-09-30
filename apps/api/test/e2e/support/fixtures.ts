@@ -99,6 +99,8 @@ async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise
   await prisma.person.deleteMany({ where: { tenantId } });
   await prisma.rolePermission.deleteMany({ where: { role: { condominium: { tenantId } } } });
   await prisma.role.deleteMany({ where: { condominium: { tenantId } } });
+  await prisma.vehicle.deleteMany({ where: { unit: { condominium: { tenantId } } } });
+  await prisma.parkingSpace.deleteMany({ where: { condominium: { tenantId } } });
   await prisma.unit.deleteMany({ where: { condominium: { tenantId } } });
   await prisma.block.deleteMany({ where: { condominium: { tenantId } } });
   await prisma.condominium.deleteMany({ where: { tenantId } });
