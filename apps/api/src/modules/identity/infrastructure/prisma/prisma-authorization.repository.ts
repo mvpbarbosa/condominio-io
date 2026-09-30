@@ -14,7 +14,13 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
     condominiumId: string,
   ): Promise<CondominiumAccess | null> {
     const membership = await this.prisma.client().condominiumMembership.findFirst({
-      where: { userId, condominiumId, status: 'ACTIVE' },
+      // Tenant suspenso ou cancelado perde o acesso na hora, sem esperar o access token vencer.
+      where: {
+        userId,
+        condominiumId,
+        status: 'ACTIVE',
+        condominium: { tenant: { status: 'ACTIVE' } },
+      },
       include: {
         condominium: { select: { tenantId: true, timezone: true } },
         roles: {

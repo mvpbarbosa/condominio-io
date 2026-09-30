@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import {
   IsEnum,
   IsNotEmpty,
@@ -12,7 +12,7 @@ import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from '../../../../shared/domain/value-objects/password';
-import { InvitationChannel } from '../../domain/entities/invitation';
+import { type Invitation, InvitationChannel } from '../../domain/entities/invitation';
 
 export class CreateInvitationDto {
   @ApiProperty({ example: 'Maria da Silva' })
@@ -101,4 +101,26 @@ export class CreatedInvitationResponseDto extends InvitationResponseDto {
     description: 'Token do convite, devolvido uma única vez para quem convida repassar o link',
   })
   token!: string;
+}
+
+// A plataforma convida o primeiro síndico: papel, canal e contexto são fixos.
+export class InviteManagerDto extends PickType(CreateInvitationDto, [
+  'fullName',
+  'email',
+  'phone',
+  'cpf',
+] as const) {}
+
+export function toInvitationResponse(invitation: Invitation): InvitationResponseDto {
+  return {
+    id: invitation.id,
+    personId: invitation.personId,
+    channel: invitation.channel,
+    destination: invitation.destination,
+    status: invitation.status,
+    context: invitation.context,
+    roleId: invitation.roleId,
+    expiresAt: invitation.expiresAt,
+    createdAt: invitation.createdAt,
+  };
 }

@@ -126,3 +126,12 @@ export class RoleAssignmentForbiddenError extends DomainError {
     super('Assigning a role requires role.manage');
   }
 }
+
+// Tenant suspenso ou cancelado pela plataforma: o usuário não abre sessão nem usa o condomínio.
+export class TenantAccessBlockedError extends DomainError {
+  readonly code = 'TENANT_ACCESS_BLOCKED';
+
+  constructor() {
+    super('Tenant access is blocked');
+  }
+}

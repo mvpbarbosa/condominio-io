@@ -17,12 +17,14 @@ import { REFRESH_TOKEN_GENERATOR } from './application/ports/refresh-token-gener
 import { REFRESH_TOKEN_REPOSITORY } from './application/ports/refresh-token.repository';
 import { ROLE_REPOSITORY } from './application/ports/role.repository';
 import { SESSION_OPTIONS, type SessionOptions } from './application/ports/session-options';
+import { TENANT_ACCESS } from './application/ports/tenant-access';
 import { USER_REPOSITORY } from './application/ports/user.repository';
 import { AcceptInvitationUseCase } from './application/use-cases/accept-invitation.use-case';
 import { CreateInvitationUseCase } from './application/use-cases/create-invitation.use-case';
 import { CreateRoleUseCase } from './application/use-cases/create-role.use-case';
 import { ListInvitationsUseCase } from './application/use-cases/list-invitations.use-case';
 import { GetMeUseCase } from './application/use-cases/get-me.use-case';
+import { InviteCondominiumManagerUseCase } from './application/use-cases/invite-condominium-manager.use-case';
 import { ListRolesUseCase } from './application/use-cases/list-roles.use-case';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { LogoutUseCase } from './application/use-cases/logout.use-case';
@@ -45,12 +47,14 @@ import { PrismaMembershipRepository } from './infrastructure/prisma/prisma-membe
 import { PrismaPersonRepository } from './infrastructure/prisma/prisma-person.repository';
 import { PrismaRefreshTokenRepository } from './infrastructure/prisma/prisma-refresh-token.repository';
 import { PrismaRoleRepository } from './infrastructure/prisma/prisma-role.repository';
+import { PrismaTenantAccess } from './infrastructure/prisma/prisma-tenant-access';
 import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository';
 import { SystemClock } from './infrastructure/system-clock';
 import { AuthController } from './presentation/controllers/auth.controller';
 import { InvitationsController } from './presentation/controllers/invitations.controller';
 import { MeController } from './presentation/controllers/me.controller';
 import { MembersController } from './presentation/controllers/members.controller';
+import { PlatformInvitationsController } from './presentation/controllers/platform-invitations.controller';
 import { RolesController } from './presentation/controllers/roles.controller';
 import { CondominiumContextGuard } from './presentation/guards/condominium-context.guard';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
@@ -64,6 +68,7 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
     InvitationsController,
     MeController,
     MembersController,
+    PlatformInvitationsController,
     RolesController,
   ],
   providers: [
@@ -77,6 +82,7 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
     CreateInvitationUseCase,
     AcceptInvitationUseCase,
     ListInvitationsUseCase,
+    InviteCondominiumManagerUseCase,
     ListMembersUseCase,
     ReplaceMemberRolesUseCase,
     SuspendMemberUseCase,
@@ -93,6 +99,7 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
     { provide: INVITATION_REPOSITORY, useClass: PrismaInvitationRepository },
     { provide: MEMBER_DIRECTORY, useClass: PrismaMemberDirectory },
     { provide: AUTHORIZATION_REPOSITORY, useClass: PrismaAuthorizationRepository },
+    { provide: TENANT_ACCESS, useClass: PrismaTenantAccess },
     { provide: CPF_HASHER, useClass: HmacCpfHasher },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
     { provide: ACCESS_TOKEN_ISSUER, useClass: JwtAccessTokenIssuer },

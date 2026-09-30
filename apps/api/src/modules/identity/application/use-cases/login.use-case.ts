@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Email } from '../../../../shared/domain/value-objects/email';
 import { RefreshToken } from '../../domain/entities/refresh-token';
-import { InvalidCredentialsError } from '../../domain/errors';
+import { InvalidCredentialsError, TenantAccessBlockedError } from '../../domain/errors';
 import type { SessionTokens } from '../dto/session';
 import { ACCESS_TOKEN_ISSUER, type AccessTokenIssuer } from '../ports/access-token-issuer';
 import { CLOCK, type Clock } from '../ports/clock';
@@ -15,6 +15,7 @@ import {
   type RefreshTokenRepository,
 } from '../ports/refresh-token.repository';
 import { SESSION_OPTIONS, type SessionOptions } from '../ports/session-options';
+import { TENANT_ACCESS, type TenantAccess } from '../ports/tenant-access';
 import { USER_REPOSITORY, type UserRepository } from '../ports/user.repository';
 import { issueSessionTokens, refreshTokenExpiry } from './issue-session';
 
@@ -38,6 +39,7 @@ export class LoginUseCase {
     @Inject(REFRESH_TOKEN_GENERATOR) private readonly refreshTokenGenerator: RefreshTokenGenerator,
     @Inject(SESSION_OPTIONS) private readonly options: SessionOptions,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(TENANT_ACCESS) private readonly tenants: TenantAccess,
   ) {}
 
   async execute(command: LoginCommand): Promise<SessionTokens> {
@@ -48,6 +50,10 @@ export class LoginUseCase {
     const matches = await this.passwords.verify(storedHash ?? DUMMY_HASH, command.password);
     if (!user || !storedHash || !matches) {
       throw new InvalidCredentialsError();
+    }
+    // Só depois da senha certa, para a resposta não revelar a situação do tenant a quem não tem a conta.
+    if (!(await this.tenants.isActive(user.tenantId))) {
+      throw new TenantAccessBlockedError();
     }
 
     const now = this.clock.now();

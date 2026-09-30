@@ -4,6 +4,7 @@ import {
   activeUser,
   FakeAccessTokenIssuer,
   FakePasswordHasher,
+  FakeTenantAccess,
   FixedClock,
   InMemoryRefreshTokenRepository,
   InMemoryUserRepository,
@@ -15,7 +16,7 @@ import { LoginUseCase } from './login.use-case';
 
 const NOW = new Date('2026-09-25T12:00:00Z');
 
-function setup(users = [activeUser()]) {
+function setup(users = [activeUser()], tenants = new FakeTenantAccess()) {
   const userRepository = new InMemoryUserRepository(users);
   const refreshTokens = new InMemoryRefreshTokenRepository();
   const useCase = new LoginUseCase(
@@ -26,6 +27,7 @@ function setup(users = [activeUser()]) {
     new SequentialRefreshTokenGenerator(),
     SESSION_TEST_OPTIONS,
     new FixedClock(NOW),
+    tenants,
   );
   return { useCase, userRepository, refreshTokens };
 }
@@ -114,5 +116,22 @@ describe('LoginUseCase', () => {
 
     expect(context.refreshTokens.tokens).toHaveLength(0);
     expect(context.userRepository.saved).toHaveLength(0);
+  });
+
+  it('senha certa em tenant suspenso ou cancelado não abre sessão (ADR-0021)', async () => {
+    const blocked = setup([activeUser()], new FakeTenantAccess(['tenant-1']));
+
+    await expect(blocked.useCase.execute(credentials)).rejects.toMatchObject({
+      code: 'TENANT_ACCESS_BLOCKED',
+    });
+    expect(blocked.refreshTokens.tokens).toHaveLength(0);
+  });
+
+  it('senha errada em tenant suspenso continua respondendo credencial inválida', async () => {
+    const blocked = setup([activeUser()], new FakeTenantAccess(['tenant-1']));
+
+    await expect(
+      blocked.useCase.execute({ ...credentials, password: 'senha-errada' }),
+    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
   });
 });

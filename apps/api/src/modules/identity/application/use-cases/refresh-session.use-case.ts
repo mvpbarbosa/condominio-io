@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SessionInvalidError, SessionReuseDetectedError } from '../../domain/errors';
+import {
+  SessionInvalidError,
+  SessionReuseDetectedError,
+  TenantAccessBlockedError,
+} from '../../domain/errors';
 import type { SessionTokens } from '../dto/session';
 import { ACCESS_TOKEN_ISSUER, type AccessTokenIssuer } from '../ports/access-token-issuer';
 import { CLOCK, type Clock } from '../ports/clock';
@@ -12,6 +16,7 @@ import {
   type RefreshTokenRepository,
 } from '../ports/refresh-token.repository';
 import { SESSION_OPTIONS, type SessionOptions } from '../ports/session-options';
+import { TENANT_ACCESS, type TenantAccess } from '../ports/tenant-access';
 import { USER_REPOSITORY, type UserRepository } from '../ports/user.repository';
 import { issueSessionTokens, refreshTokenExpiry } from './issue-session';
 
@@ -28,6 +33,7 @@ export class RefreshSessionUseCase {
     @Inject(REFRESH_TOKEN_GENERATOR) private readonly refreshTokenGenerator: RefreshTokenGenerator,
     @Inject(SESSION_OPTIONS) private readonly options: SessionOptions,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(TENANT_ACCESS) private readonly tenants: TenantAccess,
   ) {}
 
   async execute(command: RefreshSessionCommand): Promise<SessionTokens> {
@@ -53,6 +59,10 @@ export class RefreshSessionUseCase {
     if (!user?.canAuthenticate) {
       await this.refreshTokens.revokeFamily(presented.familyId, now);
       throw new SessionInvalidError();
+    }
+    // A família fica viva: se a plataforma reativar o tenant, o refresh volta a funcionar.
+    if (!(await this.tenants.isActive(user.tenantId))) {
+      throw new TenantAccessBlockedError();
     }
 
     const generated = this.refreshTokenGenerator.generate();
