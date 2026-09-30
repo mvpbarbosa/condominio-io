@@ -13,6 +13,7 @@ import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PeopleModule } from './modules/people/people.module';
+import { ReservationModule } from './modules/reservation/reservation.module';
 import { SpaceModule } from './modules/space/space.module';
 import { createValidationPipe } from './core/validation/validation-pipe';
 
@@ -39,6 +40,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     CondominiumModule,
     PeopleModule,
     SpaceModule,
+    ReservationModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

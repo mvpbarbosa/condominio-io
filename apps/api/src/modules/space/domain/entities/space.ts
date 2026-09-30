@@ -204,8 +204,8 @@ export class Space extends AggregateRoot {
     return block;
   }
 
-  // Janelas em que o espaço funciona naquele dia local, já sem os bloqueios (RN-036).
-  openWindowsOn(date: string, timeZone: string): DateRange[] {
+  // Horário do dia pela grade ou pela exceção, ainda sem bloqueios, já convertido em instantes.
+  private scheduledWindowsOn(date: string, timeZone: string): DateRange[] {
     if (!this.isActive) return [];
 
     const exception = this.props.exceptions.find((item) => item.date === date);
@@ -217,7 +217,6 @@ export class Space extends AggregateRoot {
           .filter((entry) => entry.weekday === weekdayOf(date))
           .map((entry) => entry.range);
 
-    const blocked = this.props.blocks.map((block) => block.range);
     return ranges
       .map((range) =>
         DateRange.create(
@@ -225,8 +224,39 @@ export class Space extends AggregateRoot {
           zonedDateTimeToInstant(date, range.endMinutes, timeZone),
         ),
       )
-      .flatMap((window) => window.subtract(blocked))
       .sort((left, right) => left.startAt.getTime() - right.startAt.getTime());
+  }
+
+  private get blockedRanges(): DateRange[] {
+    return this.props.blocks.map((block) => block.range);
+  }
+
+  // Janelas em que o espaço funciona naquele dia local, já sem os bloqueios (RN-036).
+  openWindowsOn(date: string, timeZone: string): DateRange[] {
+    return this.scheduledWindowsOn(date, timeZone).flatMap((window) =>
+      window.subtract(this.blockedRanges),
+    );
+  }
+
+  // Horários reserváveis do dia: grade que parte da abertura em passos da duração da reserva, sem
+  // os que cruzam bloqueio. A grade parte do horário programado, e não da janela depois do
+  // bloqueio, para um bloqueio não deslocar os horários do resto do dia (ADR-0014).
+  slotsOn(date: string, timeZone: string): DateRange[] {
+    const step = this.props.rules.reservationDuration * 60_000;
+    const blocked = this.blockedRanges;
+    return this.scheduledWindowsOn(date, timeZone)
+      .flatMap((window) => {
+        const slots: DateRange[] = [];
+        for (
+          let start = window.startAt.getTime();
+          start + step <= window.endAt.getTime();
+          start += step
+        ) {
+          slots.push(DateRange.create(new Date(start), new Date(start + step)));
+        }
+        return slots;
+      })
+      .filter((slot) => !blocked.some((range) => range.overlaps(slot)));
   }
 
   // SpaceIsOpenAtSpecification (docs/01 seção 5): o período cabe inteiro numa janela aberta do dia
@@ -234,6 +264,16 @@ export class Space extends AggregateRoot {
   isOpenFor(period: DateRange, timeZone: string): boolean {
     const date = localDateIn(timeZone, period.startAt);
     return this.openWindowsOn(date, timeZone).some((window) => window.contains(period));
+  }
+
+  // O que a reserva exige: o período é exatamente um dos horários da grade do dia.
+  offersSlot(period: DateRange, timeZone: string): boolean {
+    const date = localDateIn(timeZone, period.startAt);
+    return this.slotsOn(date, timeZone).some(
+      (slot) =>
+        slot.startAt.getTime() === period.startAt.getTime() &&
+        slot.endAt.getTime() === period.endAt.getTime(),
+    );
   }
 
   assertActive(): void {

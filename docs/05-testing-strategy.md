@@ -49,7 +49,9 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
    com ID válido (teste de IDOR).
 2. **Concorrência**: duas requisições concorrentes tentando confirmar reservas
    sobrepostas — apenas uma pode ter sucesso; a outra recebe `RESERVATION_CONFLICT`
-   vindo da constraint do banco, não de lock de aplicação.
+   vindo da constraint do banco, não de lock de aplicação. Coberto em
+   `reservation-repositories.int-spec.ts`, com a checagem de aplicação desligada para forçar a
+   corrida até o banco.
 3. **Transações**: falha ao inserir `ReservationGuest` deve fazer rollback da
    `Reservation` inteira (nada parcialmente persistido). O mesmo vale para o convite: pessoa,
    acesso e convite são escritos por `TransactionRunner` e uma falha no meio não deixa nada
@@ -72,6 +74,9 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-09 | Estrutura (plataforma cria condomínio com papéis padrão; síndico cria bloco e unidade; morador só lê)  |
 | E2E-10 | Pessoas (cadastro, RN-008, encerramento com histórico, escopo por unidade, pedido aprovado e aplicado) |
 | E2E-11 | Espaços (grade, bloqueio, exceção, disponibilidade no fuso do condomínio, conflito com reserva)        |
+
+E2E-02, E2E-03, E2E-05 e E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. E2E-04 depende do job
+de expiração; o use case já está coberto em unitário e integração, inclusive a idempotência.
 
 E2E-01 está coberto em `apps/api/test/e2e/invitations.e2e.ts` na parte de identidade (convite →
 aceite → senha → sessão → vínculo como morador); a etapa de dashboard entra com o frontend.

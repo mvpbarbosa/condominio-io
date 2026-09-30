@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { DomainError, InvalidValueError } from '../../shared/domain/domain-error';
+import { DomainError } from '../../shared/domain/domain-error';
 import { ErrorCode } from './error-code';
 import { statusForDomainCode } from './domain-error-status';
 import type { FieldViolation } from './request-validation.exception';
@@ -100,7 +100,7 @@ function fromDomainError(exception: DomainError, requestId: string): ErrorRespon
     message: exception.message,
     requestId,
   };
-  if (exception instanceof InvalidValueError) {
+  if (exception.field) {
     body.details = [{ field: exception.field, messages: [exception.message] }];
   }
   return { status: statusForDomainCode(exception.code), body };

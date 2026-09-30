@@ -128,6 +128,11 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(720)
   INVITATION_TTL_HOURS: number = 72;
+
+  @IsInt()
+  @Min(5)
+  @Max(10080)
+  RESERVATION_PENDING_TTL_MINUTES: number = 1440;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {

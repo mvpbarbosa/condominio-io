@@ -29,6 +29,13 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   SPACE_NAME_TAKEN: HttpStatus.CONFLICT,
   SPACE_INACTIVE: HttpStatus.CONFLICT,
   SPACE_BLOCK_CONFLICT: HttpStatus.CONFLICT,
+  RESERVATION_CONFLICT: HttpStatus.CONFLICT,
+  RESERVATION_POLICY_VIOLATION: HttpStatus.UNPROCESSABLE_ENTITY,
+  RESERVATION_NOT_FOUND: HttpStatus.NOT_FOUND,
+  RESERVATION_INVALID_TRANSITION: HttpStatus.CONFLICT,
+  RESERVATION_EXPIRED: HttpStatus.CONFLICT,
+  RESERVATION_UNIT_NOT_ALLOWED: HttpStatus.FORBIDDEN,
+  RESERVATION_NOT_OWNED: HttpStatus.FORBIDDEN,
   EMAIL_ALREADY_REGISTERED: HttpStatus.CONFLICT,
   // Convite inválido e convite expirado respondem 400 com codes distintos: a rota é pública e
   // não deve virar oráculo de tokens existentes.

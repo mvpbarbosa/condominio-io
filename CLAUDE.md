@@ -106,6 +106,10 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   catálogo em `identity/domain/permissions.ts`. Ver ADR-0009 e ADR-0011.
 - Listagem usa o helper de `core/pagination` (`PageQueryDto`, `parseSort` com allowlist), um único
   DTO de query por handler. Ver ADR-0011.
+- Regra de reserva é policy pura em `reservation/domain/policies/`, uma por arquivo, lendo só a
+  configuração do espaço; violação é `ReservationPolicyViolationError` com regra e campo (422).
+  Reserva ocupa exatamente um horário da grade (`Space.offersSlot`). Ver ADR-0014 e a skill
+  `condominio-reservation-policy`.
 - Hora local e "hoje" usam o fuso do condomínio, que chega em `CondominiumAccess.timezone`; conversão
   em `shared/domain/local-time.ts`, nunca pelo fuso do servidor. Ver ADR-0013.
 - Módulo que precisa de entidade de outro contexto declara um port próprio (ex.: `PersonDirectory`,
