@@ -59,6 +59,7 @@ async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
 
   const tenantId = tenant.id;
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
+  await prisma.notification.deleteMany({ where: { tenantId } });
   await prisma.request.deleteMany({ where: { condominium: { tenantId } } });
   const inTenant = { condominium: { tenantId } };
   await prisma.reservationGuest.deleteMany({ where: { reservation: inTenant } });

@@ -626,6 +626,9 @@ model Notification {
   userId    String    @map("user_id")
   type      String
   payload   Json
+  // Evento de origem (ex. "reservation.approved:<id>"): reprocessar o mesmo evento não duplica
+  // a notificação do mesmo usuário (ADR-0017).
+  sourceKey String    @map("source_key")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   readAt    DateTime? @map("read_at") @db.Timestamptz(3)
 
@@ -633,8 +636,9 @@ model Notification {
   user       User                   @relation(fields: [userId], references: [id])
   deliveries NotificationDelivery[]
 
+  @@unique([userId, sourceKey])
   @@index([tenantId])
-  @@index([userId])
+  @@index([userId, createdAt])
   @@map("notifications")
 }
 

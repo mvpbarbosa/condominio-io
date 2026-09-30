@@ -70,6 +70,8 @@ erDiagram
 - **UserRole**: papéis globais (Role.condominiumId nulo) atribuídos direto ao usuário, para a administração da plataforma (ADR-0009).
 - **Person.cpfHash**: único por tenant (`[tenant_id, cpf_hash]`), nunca global — evita vazamento de existência de CPF entre tenants (ADR-0004).
 - **Nomenclatura física**: tabelas, colunas e enums em `snake_case`; instantes em `timestamptz` (ADR-0004).
+- **Notification `[user_id, source_key]`**: único. `source_key` é o evento de origem, então a
+  mesma notificação não é gravada duas vezes para o mesmo usuário (ADR-0017).
 - **Condominium.timezone**: fuso IANA, padrão `America/Sao_Paulo`. `SpaceSchedule` e
   `SpaceScheduleException` guardam hora local (`"08:00"`), e é esse fuso que converte a hora local
   em instante (ADR-0013).

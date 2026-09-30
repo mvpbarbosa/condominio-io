@@ -39,6 +39,7 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   COMMUNICATION_NOT_FOUND: HttpStatus.NOT_FOUND,
   COMMUNICATION_ALREADY_PUBLISHED: HttpStatus.CONFLICT,
   AUDIENCE_TARGET_NOT_FOUND: HttpStatus.BAD_REQUEST,
+  NOTIFICATION_NOT_FOUND: HttpStatus.NOT_FOUND,
   EMAIL_ALREADY_REGISTERED: HttpStatus.CONFLICT,
   // Convite inválido e convite expirado respondem 400 com codes distintos: a rota é pública e
   // não deve virar oráculo de tokens existentes.

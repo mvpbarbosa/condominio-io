@@ -45,3 +45,10 @@ funcionamento de espaço é hora local ("08:00"), e disponibilidade e reserva tr
 Sem o fuso do condomínio não há como converter um no outro, e assumir o fuso do servidor erraria o
 horário em qualquer deploy fora de Brasília. Padrão `America/Sao_Paulo`, validado na aplicação
 contra os fusos IANA (ADR-0013).
+
+## 20260929220000_notification_source_key
+
+Sem SQL manual. A distribuição de notificações roda em fila, e uma fila pode entregar o mesmo job
+mais de uma vez (retry, reprocessamento). `source_key` identifica o evento de origem, e o índice
+único `[user_id, source_key]` faz a segunda gravação do mesmo evento para o mesmo usuário ser
+ignorada no banco, em vez de depender de o worker lembrar o que já fez (ADR-0017).
