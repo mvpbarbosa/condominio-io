@@ -214,7 +214,8 @@ header `X-Condominium-Id`.
   é validado na abertura; pedido sem campo para alterar responde 400 `VALIDATION_ERROR`.
 - Aprovar aplica a mudança na pessoa de quem pediu e responde 200 com o pedido; revisar de novo
   responde 409 `REQUEST_ALREADY_REVIEWED`. `GET /requests` aceita `status` e `sort` (`createdAt`,
-  mais novo primeiro por padrão).
+  mais novo primeiro por padrão), e cada pedido da lista traz `requesterName`, o nome atual de quem
+  pediu, para quem revisa saber de quem são os dados que vão mudar.
 
 ## Garagem
 
@@ -408,8 +409,9 @@ header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do sín
 | POST   | `/members/:id/reactivate` | `role.manage` |
 
 - `GET /members` lista os membros do condomínio por nome, com `fullName`, `email`, `userStatus`,
-  `status` (`ACTIVE` ou `SUSPENDED`) e `roles`. Aceita `status`, `roleId` e a paginação padrão. CPF
-  e telefone não aparecem.
+  `status` (`ACTIVE` ou `SUSPENDED`), `roles` e `personId`, a pessoa do acesso, que é quem se vincula
+  a uma unidade em `POST /residents/:personId/link-unit`. Aceita `status`, `roleId` e a paginação
+  padrão. CPF e telefone não aparecem.
 - `PUT /members/:id/roles` recebe `{ roleIds }` com ao menos um papel e substitui a lista inteira.
   Papel de outro condomínio responde 400 `ROLE_NOT_FOUND`; membro de outro condomínio, 404
   `MEMBER_NOT_FOUND`.

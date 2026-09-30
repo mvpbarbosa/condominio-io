@@ -214,6 +214,10 @@ describe('membros no Postgres', () => {
         { id: context.sindicoRoleId, name: 'sindico' },
       ],
     });
+    const anaUser = await prisma.user.findFirstOrThrow({
+      where: { email: 'ana.síndica@condominio.io' },
+    });
+    expect(all.data[0]?.personId).toBe(anaUser.personId);
     expect(suspended.data.map((view) => view.fullName)).toEqual(['Bia Suspensa']);
     expect(managers.data.map((view) => view.fullName)).toEqual(['Ana Síndica']);
     expect(await directory.findOne(ana, context.otherCondominiumId)).toBeNull();

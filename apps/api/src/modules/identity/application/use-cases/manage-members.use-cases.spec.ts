@@ -48,6 +48,7 @@ class StubMemberDirectory implements MemberDirectory {
       ? {
           membershipId: found.id,
           userId: found.userId,
+          personId: `person-of-${found.userId}`,
           fullName: 'Pessoa',
           email: 'pessoa@condominio.io',
           userStatus: 'ACTIVE',
