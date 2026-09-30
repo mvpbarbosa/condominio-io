@@ -14,6 +14,7 @@ import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
 import { CommunicationModule } from './modules/communication/communication.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { NotificationModule } from './modules/notification/notification.module';
 import { PeopleModule } from './modules/people/people.module';
 import { ReservationModule } from './modules/reservation/reservation.module';
 import { SpaceModule } from './modules/space/space.module';
@@ -45,6 +46,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     SpaceModule,
     ReservationModule,
     CommunicationModule,
+    NotificationModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
