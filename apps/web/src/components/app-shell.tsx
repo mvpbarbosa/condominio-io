@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, LayoutDashboard, LogOut } from 'lucide-react';
+import { Building2, CalendarDays, LayoutDashboard, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ComponentType, ReactNode } from 'react';
@@ -20,7 +20,10 @@ export interface NavItem {
   permission?: string;
 }
 
-export const NAV_ITEMS: NavItem[] = [{ href: '/painel', label: 'Painel', icon: LayoutDashboard }];
+export const NAV_ITEMS: NavItem[] = [
+  { href: '/painel', label: 'Painel', icon: LayoutDashboard },
+  { href: '/reservas', label: 'Reservas', icon: CalendarDays, permission: 'reservation.read' },
+];
 
 function Navigation() {
   const pathname = usePathname();

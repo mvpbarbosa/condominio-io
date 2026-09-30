@@ -1,0 +1,192 @@
+'use client';
+
+import { Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Alert, Badge, Card, EmptyState } from '@/components/ui/surface';
+import { ApiError } from '@/lib/api/client';
+import {
+  type ReservationAction,
+  useReservationAction,
+  useReservations,
+  useSpaces,
+  useUnitOptions,
+} from '@/lib/api/reservations';
+import type { Reservation } from '@/lib/api/types';
+import { useCondominium } from '@/lib/condominium-context';
+import { actionsFor, filterFor, type ReservationTab } from '@/lib/reservation-actions';
+import { formatPeriod, RESERVATION_STATUS } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+const ACTION_LABELS: Record<ReservationAction, { label: string; confirm: string }> = {
+  approve: { label: 'Aprovar', confirm: 'Confirmar aprovação?' },
+  reject: { label: 'Recusar', confirm: 'Confirmar recusa?' },
+  cancel: { label: 'Cancelar', confirm: 'Confirmar cancelamento?' },
+};
+
+function ReservationRow({
+  reservation,
+  spaceName,
+  unitLabel,
+  timeZone,
+  actions,
+  onAction,
+  busy,
+}: {
+  reservation: Reservation;
+  spaceName: string;
+  unitLabel?: string;
+  timeZone: string;
+  actions: ReservationAction[];
+  onAction: (action: ReservationAction) => void;
+  busy: boolean;
+}) {
+  const [confirming, setConfirming] = useState<ReservationAction>();
+  const status = RESERVATION_STATUS[reservation.status];
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="font-medium">{spaceName}</p>
+        <p className="text-sm text-muted-foreground">
+          {formatPeriod(reservation.startAt, reservation.endAt, timeZone)}
+          {unitLabel ? ` · Unidade ${unitLabel}` : ''}
+          {reservation.guestCount > 0 ? ` · ${reservation.guestCount} convidado(s)` : ''}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={status.tone}>{status.label}</Badge>
+        {confirming ? (
+          <>
+            <span className="text-sm">{ACTION_LABELS[confirming].confirm}</span>
+            <Button
+              size="sm"
+              variant={confirming === 'approve' ? 'primary' : 'destructive'}
+              disabled={busy}
+              onClick={() => {
+                onAction(confirming);
+                setConfirming(undefined);
+              }}
+            >
+              Sim
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirming(undefined)}>
+              Não
+            </Button>
+          </>
+        ) : (
+          actions.map((action) => (
+            <Button
+              key={action}
+              size="sm"
+              variant={action === 'approve' ? 'primary' : 'secondary'}
+              disabled={busy}
+              onClick={() => setConfirming(action)}
+            >
+              {ACTION_LABELS[action].label}
+            </Button>
+          ))
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function ReservationsPage() {
+  const { me, membership, can } = useCondominium();
+  const condominiumId = membership?.condominiumId;
+  const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
+  const manages = can('reservation.approve');
+  const [tab, setTab] = useState<ReservationTab>('upcoming');
+  const filter = useMemo(() => filterFor(tab), [tab]);
+
+  const reservations = useReservations(condominiumId, filter);
+  const spaces = useSpaces(condominiumId);
+  const units = useUnitOptions(condominiumId, me.person.id, manages);
+  const action = useReservationAction(condominiumId);
+
+  const spaceNames = new Map(spaces.data?.map((space) => [space.id, space.name]));
+  const unitLabels = new Map(units.data?.map((unit) => [unit.id, unit.label]));
+  const tabs: { id: ReservationTab; label: string }[] = [
+    { id: 'upcoming', label: 'Próximas' },
+    ...(manages ? [{ id: 'pending' as const, label: 'Aguardando aprovação' }] : []),
+    { id: 'history', label: 'Anteriores' },
+  ];
+
+  const failure =
+    action.error instanceof ApiError
+      ? action.error.code === 'RESERVATION_POLICY_VIOLATION'
+        ? 'O prazo para cancelar esta reserva já passou.'
+        : action.error.message
+      : undefined;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Reservas</h1>
+        {can('reservation.create') ? (
+          <Link
+            href="/reservas/nova"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+            Nova reserva
+          </Link>
+        ) : null}
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Filtro de reservas"
+        className="flex gap-1 border-b border-border"
+      >
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+              tab === item.id
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {failure ? <Alert tone="error">{failure}</Alert> : null}
+
+      <Card>
+        {reservations.data && reservations.data.data.length > 0 ? (
+          <ul className="divide-y divide-border">
+            {reservations.data.data.map((reservation) => (
+              <ReservationRow
+                key={reservation.id}
+                reservation={reservation}
+                spaceName={spaceNames.get(reservation.spaceId) ?? 'Espaço'}
+                unitLabel={unitLabels.get(reservation.unitId)}
+                timeZone={timeZone}
+                actions={actionsFor(reservation, me.id, manages)}
+                busy={action.isPending}
+                onAction={(chosen) => action.mutate({ id: reservation.id, action: chosen })}
+              />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState>
+            {reservations.isPending
+              ? 'Carregando...'
+              : tab === 'pending'
+                ? 'Nada aguardando aprovação.'
+                : 'Nenhuma reserva por aqui.'}
+          </EmptyState>
+        )}
+      </Card>
+    </div>
+  );
+}

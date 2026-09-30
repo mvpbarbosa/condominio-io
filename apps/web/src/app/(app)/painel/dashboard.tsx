@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Bell, CalendarDays, ClipboardCheck, Megaphone } from 'lucide-react';
+import Link from 'next/link';
 import type { ComponentType, ReactNode } from 'react';
 import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
 import { api } from '@/lib/api/client';
@@ -23,10 +24,12 @@ interface SpaceSummary {
 function Section({
   title,
   icon: Icon,
+  href,
   children,
 }: {
   title: string;
   icon: ComponentType<{ className?: string }>;
+  href?: string;
   children: ReactNode;
 }) {
   return (
@@ -34,6 +37,11 @@ function Section({
       <div className="mb-3 flex items-center gap-2">
         <Icon aria-hidden className="h-4 w-4 text-primary" />
         <CardTitle>{title}</CardTitle>
+        {href ? (
+          <Link href={href} className="ml-auto text-sm font-medium text-primary hover:underline">
+            Ver todas
+          </Link>
+        ) : null}
       </div>
       {children}
     </Card>
@@ -139,7 +147,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Próximas reservas" icon={CalendarDays}>
+        <Section title="Próximas reservas" icon={CalendarDays} href="/reservas">
           {upcoming.data && upcoming.data.data.length > 0 ? (
             <ReservationList
               reservations={upcoming.data.data}
@@ -154,7 +162,7 @@ export function Dashboard() {
         </Section>
 
         {can('reservation.approve') ? (
-          <Section title="Aguardando aprovação" icon={ClipboardCheck}>
+          <Section title="Aguardando aprovação" icon={ClipboardCheck} href="/reservas">
             {pending.data && pending.data.data.length > 0 ? (
               <ReservationList
                 reservations={pending.data.data}
