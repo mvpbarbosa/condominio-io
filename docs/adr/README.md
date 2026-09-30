@@ -21,6 +21,7 @@ como `Substituído por ADR-XXXX`).
 | [0013](0013-espacos-fuso-e-disponibilidade.md)   | Espaços, fuso do condomínio e disponibilidade       | Aceito |
 | [0014](0014-reservas-policies-e-concorrencia.md) | Reservas, policies e concorrência                   | Aceito |
 | [0015](0015-jobs-e-filas-bullmq.md)              | Jobs e filas com BullMQ                             | Aceito |
+| [0016](0016-comunicados-e-publico-alvo.md)       | Comunicados e público-alvo                          | Aceito |
 
 ## Template
 

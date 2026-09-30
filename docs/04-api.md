@@ -34,7 +34,8 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `PERSON_UNIT_ALREADY_ENDED`, `REQUEST_NOT_FOUND`, `REQUEST_ALREADY_REVIEWED`, `SPACE_NOT_FOUND`,
 `SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`, `RESERVATION_NOT_FOUND`,
 `RESERVATION_INVALID_TRANSITION`, `RESERVATION_EXPIRED`, `RESERVATION_UNIT_NOT_ALLOWED`,
-`RESERVATION_NOT_OWNED`.
+`RESERVATION_NOT_OWNED`, `COMMUNICATION_NOT_FOUND`, `COMMUNICATION_ALREADY_PUBLISHED`,
+`AUDIENCE_TARGET_NOT_FOUND`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -305,8 +306,22 @@ o header `X-Condominium-Id`; "admin" aqui é quem tem `reservation.approve`.
 | Método | Rota                          | Permissão                |
 | ------ | ----------------------------- | ------------------------ |
 | POST   | `/communications`             | `communication.create`   |
+| PATCH  | `/communications/:id`         | `communication.create`   |
 | POST   | `/communications/:id/publish` | `communication.publish`  |
 | GET    | `/communications`             | membership no condomínio |
+| GET    | `/communications/:id`         | membership no condomínio |
+
+Detalhes e motivos em [ADR-0016](adr/0016-comunicados-e-publico-alvo.md). Todas as rotas usam o
+header `X-Condominium-Id`.
+
+- `POST /communications` recebe `{ title, body, audiences: [{ scope, targetId? }] }` e cria
+  rascunho. `scope` é `CONDOMINIUM`, `BLOCK`, `UNIT` ou `USERS`; os três últimos exigem `targetId`.
+  Alvo que não é do condomínio responde 400 `AUDIENCE_TARGET_NOT_FOUND`.
+- `PATCH /communications/:id` edita o rascunho. Editar ou publicar de novo um comunicado publicado
+  responde 409 `COMMUNICATION_ALREADY_PUBLISHED`.
+- A resposta traz `status` `DRAFT` ou `PUBLISHED`. Quem tem `communication.create` lista todos,
+  inclusive rascunhos; os demais listam só o publicado que os alcança, e fora disso o comunicado
+  responde 404 `COMMUNICATION_NOT_FOUND`.
 
 ## Administração / Auditoria / Plataforma
 
