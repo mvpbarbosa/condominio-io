@@ -40,6 +40,10 @@ describe('validateEnv', () => {
       JWT_ACCESS_SECRET: DEVELOPMENT_JWT_ACCESS_SECRET,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
+      INVITATION_TTL_HOURS: 72,
+      RESERVATION_PENDING_TTL_MINUTES: 1440,
+      JOBS_ENABLED: true,
+      RESERVATION_MAINTENANCE_INTERVAL_MS: 60_000,
     });
   });
 
@@ -52,6 +56,8 @@ describe('validateEnv', () => {
       SWAGGER_ENABLED: 'false',
       ACCESS_TOKEN_TTL_SECONDS: '600',
       REFRESH_TOKEN_TTL_DAYS: '7',
+      JOBS_ENABLED: 'false',
+      RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
     });
 
     expect(env.PORT).toBe(8080);
@@ -60,6 +66,8 @@ describe('validateEnv', () => {
     expect(env.SWAGGER_ENABLED).toBe(false);
     expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(600);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
+    expect(env.JOBS_ENABLED).toBe(false);
+    expect(env.RESERVATION_MAINTENANCE_INTERVAL_MS).toBe(1000);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL'])('rejeita configuração sem %s', (key) => {

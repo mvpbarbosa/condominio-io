@@ -9,6 +9,7 @@ import { HealthCheckResult, HealthCheckService, PrismaHealthIndicator } from '@n
 import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../database/prisma.service';
 import { ErrorResponseDto } from '../errors/error-response.dto';
+import { QueueHealthIndicator } from './queue.health';
 import { RedisHealthIndicator } from './redis.health';
 
 export interface LivenessResponse {
@@ -26,6 +27,7 @@ export class HealthController {
     private readonly prismaHealth: PrismaHealthIndicator,
     private readonly prisma: PrismaService,
     private readonly redisHealth: RedisHealthIndicator,
+    private readonly queueHealth: QueueHealthIndicator,
   ) {}
 
   @Get('live')
@@ -38,7 +40,7 @@ export class HealthController {
 
   @Get('ready')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Readiness: Postgres e Redis acessíveis' })
+  @ApiOperation({ summary: 'Readiness: Postgres, Redis e filas acessíveis' })
   @ApiOkResponse({
     schema: {
       example: { status: 'ok', info: { database: { status: 'up' }, redis: { status: 'up' } } },
@@ -50,6 +52,7 @@ export class HealthController {
       () =>
         this.prismaHealth.pingCheck('database', this.prisma, { timeout: DEPENDENCY_TIMEOUT_MS }),
       () => this.redisHealth.isHealthy('redis', DEPENDENCY_TIMEOUT_MS),
+      () => this.queueHealth.isHealthy('queues', DEPENDENCY_TIMEOUT_MS),
     ]);
   }
 }

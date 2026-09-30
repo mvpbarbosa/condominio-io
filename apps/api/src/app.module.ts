@@ -7,6 +7,7 @@ import { validateEnv } from './core/config/env.validation';
 import { DatabaseModule } from './core/database/database.module';
 import { EventsModule } from './core/events/events.module';
 import { HttpExceptionFilter } from './core/errors/http-exception.filter';
+import { QueuesModule } from './core/queues/queues.module';
 import { HealthModule } from './core/health/health.module';
 import { LoggingModule } from './core/logging/logging.module';
 import { RedisModule } from './core/redis/redis.module';
@@ -35,6 +36,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     DatabaseModule,
     EventsModule,
     RedisModule,
+    QueuesModule,
     HealthModule,
     IdentityModule,
     CondominiumModule,
