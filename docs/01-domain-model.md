@@ -209,6 +209,10 @@ Não confiar só em lock de aplicação/Redis. Estratégia em duas camadas:
    aplicação é barrada pelo Postgres (SQLSTATE `23P01`), erro traduzido para
    `RESERVATION_CONFLICT`. O intervalo é semiaberto: reservas encostadas não conflitam.
    Coberto por `apps/api/test/integration/database-constraints.int-spec.ts`.
+3. **Fila por espaço**: a gravação da reserva começa pegando a trava de transação do espaço
+   (`pg_advisory_xact_lock`). Sem ela, duas gravações simultâneas podem se esperar na checagem da
+   constraint, e o Postgres aborta uma por deadlock (40P01) em vez de responder 23P01. A trava só
+   ordena as gravações; quem decide o conflito continua sendo a constraint (ADR-0018).
 
 ## 8. Multi-tenancy (regra crítica)
 
