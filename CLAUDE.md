@@ -112,6 +112,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   `condominio-reservation-policy`.
 - Hora local e "hoje" usam o fuso do condomínio, que chega em `CondominiumAccess.timezone`; conversão
   em `shared/domain/local-time.ts`, nunca pelo fuso do servidor. Ver ADR-0013.
+- Trabalho periódico é job BullMQ: a fila entra no catálogo `core/queues/queue-names.ts`, o
+  processor fica no módulo dono com listener de `error`, e o use case chamado é idempotente. Ver
+  ADR-0015.
 - Módulo que precisa de entidade de outro contexto declara um port próprio (ex.: `PersonDirectory`,
   `UnitDirectory`) e o adaptador de infraestrutura usa o repositório exportado pelo módulo dono.
   Ver ADR-0011 e ADR-0012.
