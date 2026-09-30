@@ -20,6 +20,7 @@ import type {
 } from '../ports/refresh-token-generator';
 import type { RefreshTokenRepository } from '../ports/refresh-token.repository';
 import type { SessionOptions } from '../ports/session-options';
+import type { TenantAccess } from '../ports/tenant-access';
 import type { UserRepository } from '../ports/user.repository';
 
 export const SESSION_TEST_OPTIONS: SessionOptions = {
@@ -278,3 +279,18 @@ export function sampleMembership(): CondominiumMembership {
 }
 
 export const USER_STATUS = UserStatus;
+
+export class FakeTenantAccess implements TenantAccess {
+  constructor(
+    private readonly blocked: string[] = [],
+    private readonly condominiums: Record<string, string> = {},
+  ) {}
+
+  isActive(tenantId: string): Promise<boolean> {
+    return Promise.resolve(!this.blocked.includes(tenantId));
+  }
+
+  tenantOfCondominium(condominiumId: string): Promise<string | null> {
+    return Promise.resolve(this.condominiums[condominiumId] ?? null);
+  }
+}

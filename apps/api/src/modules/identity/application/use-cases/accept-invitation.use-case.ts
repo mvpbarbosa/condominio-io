@@ -11,7 +11,11 @@ import { Password } from '../../../../shared/domain/value-objects/password';
 import { CondominiumMembership } from '../../domain/entities/condominium-membership';
 import { type Invitation, InvitationStatus } from '../../domain/entities/invitation';
 import { RefreshToken } from '../../domain/entities/refresh-token';
-import { InvitationExpiredError, InvitationInvalidError } from '../../domain/errors';
+import {
+  InvitationExpiredError,
+  InvitationInvalidError,
+  TenantAccessBlockedError,
+} from '../../domain/errors';
 import { SYSTEM_ROLES } from '../../domain/permissions';
 import { invitationIsValid } from '../../domain/specifications/invitation-is-valid.specification';
 import type { SessionTokens } from '../dto/session';
@@ -34,6 +38,7 @@ import {
 } from '../ports/refresh-token.repository';
 import { ROLE_REPOSITORY, type RoleRepository } from '../ports/role.repository';
 import { SESSION_OPTIONS, type SessionOptions } from '../ports/session-options';
+import { TENANT_ACCESS, type TenantAccess } from '../ports/tenant-access';
 import { USER_REPOSITORY, type UserRepository } from '../ports/user.repository';
 import { issueSessionTokens, refreshTokenExpiry } from './issue-session';
 
@@ -60,12 +65,16 @@ export class AcceptInvitationUseCase {
     @Inject(TRANSACTION_RUNNER) private readonly transaction: TransactionRunner,
     @Inject(DOMAIN_EVENT_PUBLISHER) private readonly events: DomainEventPublisher,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(TENANT_ACCESS) private readonly tenants: TenantAccess,
   ) {}
 
   async execute(command: AcceptInvitationCommand): Promise<SessionTokens> {
     const password = Password.create(command.password);
     const now = this.clock.now();
     const invitation = await this.loadUsableInvitation(command.token, now);
+    if (!(await this.tenants.isActive(invitation.tenantId))) {
+      throw new TenantAccessBlockedError();
+    }
 
     const user = await this.users.findByPersonId(invitation.personId);
     if (!user) {

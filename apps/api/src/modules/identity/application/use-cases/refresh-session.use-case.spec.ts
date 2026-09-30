@@ -4,6 +4,7 @@ import type { User } from '../../domain/entities/user';
 import {
   activeUser,
   FakeAccessTokenIssuer,
+  FakeTenantAccess,
   FixedClock,
   InMemoryRefreshTokenRepository,
   InMemoryUserRepository,
@@ -15,7 +16,7 @@ import { RefreshSessionUseCase } from './refresh-session.use-case';
 const NOW = new Date('2026-09-25T12:00:00Z');
 const EXPIRES_AT = new Date('2026-10-25T12:00:00Z');
 
-function setup(user: User = activeUser()) {
+function setup(user: User = activeUser(), tenants = new FakeTenantAccess()) {
   const refreshTokens = new InMemoryRefreshTokenRepository();
   const clock = new FixedClock(NOW);
   const generator = new SequentialRefreshTokenGenerator();
@@ -26,6 +27,7 @@ function setup(user: User = activeUser()) {
     generator,
     SESSION_TEST_OPTIONS,
     clock,
+    tenants,
   );
 
   const issued = RefreshToken.issue({
@@ -108,5 +110,14 @@ describe('RefreshSessionUseCase', () => {
       blockedContext.useCase.execute({ refreshToken: 'raw-token-atual' }),
     ).rejects.toMatchObject({ code: 'SESSION_INVALID' });
     expect(blockedContext.refreshTokens.revokedFamilies).toContain(blockedContext.issued.familyId);
+  });
+
+  it('tenant suspenso não renova a sessão, mas a família continua viva', async () => {
+    const blocked = setup(activeUser(), new FakeTenantAccess(['tenant-1']));
+
+    await expect(
+      blocked.useCase.execute({ refreshToken: 'raw-token-atual' }),
+    ).rejects.toMatchObject({ code: 'TENANT_ACCESS_BLOCKED' });
+    expect(blocked.refreshTokens.revokedFamilies).toEqual([]);
   });
 });

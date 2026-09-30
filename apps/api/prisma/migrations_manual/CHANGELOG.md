@@ -59,3 +59,11 @@ Sem SQL manual. O primeiro síndico de um condomínio novo e quem o síndico já
 administrador não podem entrar como morador para depois ser promovidos: no condomínio novo não
 existe ninguém para promover. `role_id` guarda o papel que o aceite concede, e nulo mantém o
 comportamento anterior, o papel `morador` (ADR-0020).
+
+## 20260930120000_platform_catalog
+
+SQL manual: índice único parcial `subscriptions_one_open_per_tenant`, que o Prisma não expressa.
+Uma assinatura aberta por tenant é o que dá sentido a "o plano do cliente"; a checagem de
+aplicação responde cedo, e o índice barra duas criações simultâneas. `plans.name` ficou único para
+o catálogo não ter dois planos com o mesmo nome. `updated_at` entra com default só para preencher
+linhas existentes e o default sai em seguida, porque quem mantém a coluna é o Prisma (ADR-0021).

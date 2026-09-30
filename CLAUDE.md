@@ -120,6 +120,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Mudança que pode tirar `role.manage` de alguém (papéis do membro, suspensão, permissões do papel)
   roda em transação, pega `MembershipRepository.lockAdministration` e passa por
   `assertAdministrativeCapacity` (RN-065). Ver ADR-0020.
+- Tenant que não está ativo não abre sessão nem usa condomínio: login, refresh e aceite consultam
+  `TenantAccess`, e `findCondominiumAccess` filtra pelo tenant ativo. Rota nova que emite sessão ou
+  resolve acesso segue a mesma regra. Ver ADR-0021.
 - Auditoria consome eventos de domínio em `audit/infrastructure/audit-events.listener.ts`: ação
   auditável nova é um evento com handler ali, nunca uma chamada dentro do use case. Ator e
   `requestId` vêm de `RequestContext` (`core/context`); processor de job abre contexto próprio

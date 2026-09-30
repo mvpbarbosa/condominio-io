@@ -48,10 +48,13 @@ enum TenantStatus {
 }
 
 model Plan {
-  id     String  @id @default(uuid())
-  name   String
-  limits Json
-  price  Decimal @db.Decimal(10, 2)
+  id        String   @id @default(uuid())
+  name      String   @unique
+  // Limites comerciais ainda são decisão em aberto (docs/07): opaco até a primeira regra que os leia.
+  limits    Json
+  price     Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   subscriptions Subscription[]
 
@@ -65,10 +68,12 @@ model Subscription {
   status           SubscriptionStatus @default(TRIALING)
   currentPeriodEnd DateTime           @map("current_period_end") @db.Timestamptz(3)
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   plan   Plan   @relation(fields: [planId], references: [id])
 
+  // Índice único parcial na migration: no máximo uma assinatura não cancelada por tenant.
   @@index([tenantId])
   @@map("subscriptions")
 }

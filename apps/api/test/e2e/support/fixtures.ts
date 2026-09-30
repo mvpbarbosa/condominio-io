@@ -28,6 +28,8 @@ export const E2E_SYSTEM_ROLE_NAME = 'papel-do-sistema';
 export const E2E_PLATFORM_TENANT_NAME = 'Tenant E2E Plataforma';
 export const E2E_PLATFORM_EMAIL = 'plataforma-e2e@condominio.io';
 export const E2E_CONDOMINIUM_NAME = 'Residencial E2E';
+export const E2E_ONBOARDING_PREFIX = 'E2E Onboarding';
+export const E2E_PLAN_PREFIX = 'Plano E2E';
 export const E2E_ADDRESS = {
   street: 'Rua das Palmeiras',
   number: '1000',
@@ -55,9 +57,24 @@ export function createPrisma(): PrismaClient {
 
 async function removeTenant(prisma: PrismaClient, name: string): Promise<void> {
   const tenant = await prisma.tenant.findFirst({ where: { name } });
-  if (!tenant) return;
+  if (tenant) await removeTenantById(prisma, tenant.id);
+}
 
-  const tenantId = tenant.id;
+// Tenants e planos do fluxo de plataforma levam nome único por execução; o seed apaga os de
+// execuções anteriores pelo prefixo.
+async function removeOnboardingData(prisma: PrismaClient): Promise<void> {
+  const leftovers = await prisma.tenant.findMany({
+    where: { name: { startsWith: E2E_ONBOARDING_PREFIX } },
+    select: { id: true },
+  });
+  for (const { id } of leftovers) {
+    await removeTenantById(prisma, id);
+  }
+  await prisma.plan.deleteMany({ where: { name: { startsWith: E2E_PLAN_PREFIX } } });
+}
+
+async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise<void> {
+  await prisma.subscription.deleteMany({ where: { tenantId } });
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
   await prisma.notification.deleteMany({ where: { tenantId } });
   // Ator de outro tenant (usuário de plataforma) também prende a linha pela chave estrangeira.
@@ -138,6 +155,7 @@ async function createAccount(
 }
 
 export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtures> {
+  await removeOnboardingData(prisma);
   await removeTenant(prisma, E2E_TENANT_NAME);
   await removeTenant(prisma, E2E_OTHER_TENANT_NAME);
   await removeTenant(prisma, E2E_PLATFORM_TENANT_NAME);

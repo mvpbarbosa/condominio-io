@@ -142,8 +142,16 @@ requisição que publicou o evento; ação feita por job fica sem ator e com `re
 
 ### 2.10 Plataforma / SaaS
 
-- **Plan**(id, name, limits(jsonb), price)
-- **Subscription**(id, tenantId, planId, status[TRIALING|ACTIVE|PAST_DUE|CANCELLED], currentPeriodEnd)
+- **Tenant**: `ACTIVE`, `SUSPENDED` ou `CANCELLED`; cancelado é definitivo. Tenant que não está
+  ativo não abre sessão (login, refresh e aceite de convite respondem 403 `TENANT_ACCESS_BLOCKED`)
+  e perde as rotas de condomínio na hora; token já emitido vale até vencer (15 minutos). O tenant
+  que abriga usuário com papel de plataforma não aparece na lista nem muda de situação (ADR-0021).
+- **Plan**(id, name, limits(jsonb), price, createdAt, updatedAt): nome único; preço em reais com
+  até duas casas; `limits` é opaco, porque os limites comerciais ainda são decisão em aberto.
+- **Subscription**(id, tenantId, planId, status[TRIALING|ACTIVE|PAST_DUE|CANCELLED], currentPeriodEnd, createdAt, updatedAt)
+  No máximo uma não cancelada por tenant (índice único parcial). A cobrança é externa no MVP: a
+  plataforma registra o que o provedor informou, e a situação da assinatura não muda o acesso;
+  quem corta o acesso é a suspensão do tenant (ADR-0021).
 
 ## 3. Value Objects
 
@@ -202,6 +210,9 @@ comportamento, não por "estética DDD"):
 | PermissionChanged                     | UpdateRolePermissionsUseCase                           | Audit                 |
 | MembershipRolesChanged                | ReplaceMemberRolesUseCase                              | Audit                 |
 | MembershipSuspended / Reactivated     | SuspendMemberUseCase, ReactivateMemberUseCase          | Audit                 |
+| TenantCreated / TenantUpdated         | CreateTenantUseCase, UpdateTenantUseCase               | Audit                 |
+| PlanChanged                           | CreatePlanUseCase, UpdatePlanUseCase                   | Audit                 |
+| SubscriptionChanged                   | StartSubscriptionUseCase, UpdateSubscriptionUseCase    | Audit                 |
 
 Eventos são publicados **depois** do commit da transação, nunca dentro da transação que ainda pode
 sofrer rollback. No MVP a publicação usa barramento in-process (`DomainEventPublisher` sobre
@@ -235,4 +246,6 @@ Não confiar só em lock de aplicação/Redis. Estratégia em duas camadas:
 
 Toda entidade tenant-scoped carrega `tenantId` (direto ou via `condominiumId`).
 Todo acesso passa por: `autenticação → membership ativa → permission → resource.tenantId/condominiumId`.
+O tenant também precisa estar ativo: suspensão ou cancelamento pela plataforma corta a cadeia no
+primeiro elo (ADR-0021).
 Nunca expor `GET /resource/:id` sem essa cadeia (ver seção IDOR do master spec).

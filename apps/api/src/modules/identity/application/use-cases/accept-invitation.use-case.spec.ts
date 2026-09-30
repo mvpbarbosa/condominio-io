@@ -18,6 +18,7 @@ import { AcceptInvitationUseCase } from './accept-invitation.use-case';
 import {
   FakeAccessTokenIssuer,
   FakePasswordHasher,
+  FakeTenantAccess,
   FixedClock,
   InMemoryMembershipRepository,
   InMemoryRefreshTokenRepository,
@@ -83,6 +84,7 @@ function setup(
     users?: User[];
     memberships?: CondominiumMembership[];
     roles?: Role[];
+    blockedTenants?: string[];
   } = {},
 ) {
   const invitations = new InMemoryInvitationRepository(
@@ -108,6 +110,7 @@ function setup(
     transaction,
     events,
     new FixedClock(NOW),
+    new FakeTenantAccess(options.blockedTenants),
   );
   return { useCase, invitations, users, memberships, refreshTokens, events, transaction };
 }
@@ -246,5 +249,15 @@ describe('AcceptInvitationUseCase', () => {
     await expect(
       withBlocked.useCase.execute({ token: TOKEN, password: PASSWORD }),
     ).rejects.toBeInstanceOf(UserBlockedError);
+  });
+
+  it('convite de tenant suspenso não é aceito e continua pendente', async () => {
+    const blocked = setup({ blockedTenants: ['tenant-1'] });
+
+    await expect(
+      blocked.useCase.execute({ token: TOKEN, password: PASSWORD }),
+    ).rejects.toMatchObject({ code: 'TENANT_ACCESS_BLOCKED' });
+    expect(blocked.invitations.saved).toHaveLength(0);
+    expect(blocked.users.saved).toHaveLength(0);
   });
 });

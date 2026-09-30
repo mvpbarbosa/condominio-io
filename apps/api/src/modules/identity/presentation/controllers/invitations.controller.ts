@@ -25,7 +25,6 @@ import type { SessionTokens } from '../../application/dto/session';
 import { AcceptInvitationUseCase } from '../../application/use-cases/accept-invitation.use-case';
 import { CreateInvitationUseCase } from '../../application/use-cases/create-invitation.use-case';
 import { ListInvitationsUseCase } from '../../application/use-cases/list-invitations.use-case';
-import type { Invitation } from '../../domain/entities/invitation';
 import { PERMISSIONS } from '../../domain/permissions';
 import { CONDOMINIUM_HEADER } from '../authenticated-request';
 import { CurrentCondominium } from '../current-condominium.decorator';
@@ -37,6 +36,7 @@ import {
   CreateInvitationDto,
   CreatedInvitationResponseDto,
   InvitationResponseDto,
+  toInvitationResponse,
 } from '../dto/invitation.dto';
 import { CondominiumContextGuard } from '../guards/condominium-context.guard';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -50,20 +50,6 @@ const INVITE_RATE_LIMIT = {
     ttl: Number(process.env.AUTH_RATE_LIMIT_TTL_MS ?? 60_000),
   },
 };
-
-function toResponse(invitation: Invitation): InvitationResponseDto {
-  return {
-    id: invitation.id,
-    personId: invitation.personId,
-    channel: invitation.channel,
-    destination: invitation.destination,
-    status: invitation.status,
-    context: invitation.context,
-    roleId: invitation.roleId,
-    expiresAt: invitation.expiresAt,
-    createdAt: invitation.createdAt,
-  };
-}
 
 @ApiTags('invitations')
 @Controller('invitations')
@@ -85,7 +71,7 @@ export class InvitationsController {
     @CurrentCondominium() condominium: CondominiumAccess,
   ): Promise<InvitationResponseDto[]> {
     const invitations = await this.listInvitations.execute(condominium.condominiumId);
-    return invitations.map(toResponse);
+    return invitations.map(toInvitationResponse);
   }
 
   @Post()
@@ -113,7 +99,7 @@ export class InvitationsController {
       roleId: body.roleId,
       canAssignRoles: condominium.permissions.includes(PERMISSIONS.roleManage),
     });
-    return { ...toResponse(result.invitation), token: result.token };
+    return { ...toInvitationResponse(result.invitation), token: result.token };
   }
 
   @Post(':token/accept')

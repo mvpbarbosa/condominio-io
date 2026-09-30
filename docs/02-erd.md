@@ -68,6 +68,9 @@ erDiagram
 - Constraint de **não sobreposição de reserva** (EXCLUDE gist por `space_id` + `tstzrange(start_at, end_at, '[)')` filtrando status ativo) e `CHECK (end_at > start_at)` não são representáveis em Mermaid/Prisma — estão no SQL da migration inicial, com referência canônica em `apps/api/prisma/migrations_manual/`.
 - **User.email**: único na plataforma (não por tenant), porque o login recebe só email e senha (ADR-0008).
 - **RefreshToken**: uma linha por token emitido; `familyId` liga as rotações de um mesmo login e `replacedByTokenId` identifica reuso.
+- **Plan.name**: único. **Subscription**: no máximo uma não cancelada por tenant, pelo índice único
+  parcial `subscriptions_one_open_per_tenant` (`WHERE status <> 'CANCELLED'`), que o Prisma não
+  expressa e fica no SQL da migration (ADR-0021).
 - **Invitation → Role**: 0..1. `role_id` é o papel que o aceite concede; nulo concede o papel
   `morador` (ADR-0020).
 - **UserRole**: papéis globais (Role.condominiumId nulo) atribuídos direto ao usuário, para a administração da plataforma (ADR-0009).
