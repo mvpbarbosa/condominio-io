@@ -417,11 +417,13 @@ model ParkingSpace {
   unitId        String?  @map("unit_id")
   identifier    String
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   condominium Condominium @relation(fields: [condominiumId], references: [id])
   unit        Unit?       @relation(fields: [unitId], references: [id])
 
   @@unique([condominiumId, identifier])
+  @@index([unitId])
   @@map("parking_spaces")
 }
 
@@ -435,6 +437,8 @@ model Vehicle {
 
   unit Unit @relation(fields: [unitId], references: [id])
 
+  // A mesma placa não é cadastrada duas vezes na mesma unidade.
+  @@unique([unitId, plate])
   @@index([unitId])
   @@map("vehicles")
 }

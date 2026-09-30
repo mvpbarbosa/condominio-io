@@ -13,6 +13,7 @@ import type { RolePermissionsChanged } from '../../identity/domain/events/role-p
 import type { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { PersonUnitUnlinked } from '../../people/domain/events/person-unit-unlinked.event';
 import type { RequestReviewed } from '../../people/domain/events/request-reviewed.event';
+import type { ParkingSpaceChanged, VehicleChanged } from '../../parking/domain/parking.events';
 import type { PlanChanged } from '../../platform/domain/events/plan-changed.event';
 import type { SubscriptionChanged } from '../../platform/domain/events/subscription-changed.event';
 import type { TenantCreated } from '../../platform/domain/events/tenant-created.event';
@@ -152,6 +153,29 @@ export class AuditEventsListener {
       resourceId: event.subscriptionId,
       before: event.before ? { ...event.before } : undefined,
       after: { ...event.after },
+    }));
+  }
+
+  @OnEvent('parking.space.created')
+  @OnEvent('parking.space.assigned')
+  onParkingSpaceChanged(event: ParkingSpaceChanged): Promise<void> {
+    return this.record(event, () => ({
+      condominiumId: event.condominiumId,
+      resource: 'parking-space',
+      resourceId: event.parkingSpaceId,
+      before: event.before ? { ...event.before } : undefined,
+      after: { ...event.after },
+    }));
+  }
+
+  @OnEvent('parking.vehicle.registered')
+  @OnEvent('parking.vehicle.removed')
+  onVehicleChanged(event: VehicleChanged): Promise<void> {
+    return this.record(event, async () => ({
+      condominiumId: await this.condominiumOfUnit(event.unitId),
+      resource: 'vehicle',
+      resourceId: event.vehicleId,
+      after: { unitId: event.unitId, plate: event.plate },
     }));
   }
 
