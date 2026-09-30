@@ -36,6 +36,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
         tokenHash: invitation.tokenHash,
         status,
         context: invitation.context,
+        roleId: invitation.roleId ?? null,
         expiresAt: invitation.expiresAt,
         createdAt: invitation.createdAt,
         usedAt: invitation.usedAt ?? null,

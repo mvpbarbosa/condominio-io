@@ -91,3 +91,38 @@ export class EmailAlreadyRegisteredError extends DomainError {
     super('Email already registered');
   }
 }
+
+// RN-065.
+export class AdministrativeCapacityError extends DomainError {
+  readonly code = 'ADMINISTRATIVE_CAPACITY_REQUIRED';
+
+  constructor() {
+    super('Condominium must keep an active member who manages roles');
+  }
+}
+
+export class MemberNotFoundError extends DomainError {
+  readonly code = 'MEMBER_NOT_FOUND';
+
+  constructor() {
+    super('Member not found');
+  }
+}
+
+// Papel citado no corpo da requisição que não é do condomínio do contexto.
+export class RoleNotFoundError extends DomainError {
+  readonly code = 'ROLE_NOT_FOUND';
+
+  constructor(override readonly field: string) {
+    super('Role not found in this condominium');
+  }
+}
+
+// Convidar já com papel é atribuir papel, então exige role.manage além de identity.invite.
+export class RoleAssignmentForbiddenError extends DomainError {
+  readonly code = 'ROLE_ASSIGNMENT_FORBIDDEN';
+
+  constructor() {
+    super('Assigning a role requires role.manage');
+  }
+}

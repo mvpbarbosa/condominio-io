@@ -35,6 +35,15 @@ export class PrismaRoleRepository implements RoleRepository {
     return row ? toRole(row) : null;
   }
 
+  async findManyForCondominium(ids: string[], condominiumId: string): Promise<Role[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.client().role.findMany({
+      where: { id: { in: ids }, condominiumId },
+      include: withPermissions,
+    });
+    return rows.map(toRole);
+  }
+
   async findByNameForCondominium(condominiumId: string, name: string): Promise<Role | null> {
     const row = await this.prisma.client().role.findFirst({
       where: { condominiumId, name },

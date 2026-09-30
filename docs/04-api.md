@@ -35,7 +35,8 @@ Códigos de negócio: `TENANT_MISMATCH`, `RESERVATION_CONFLICT`, `RESERVATION_PO
 `SPACE_NAME_TAKEN`, `SPACE_INACTIVE`, `SPACE_BLOCK_CONFLICT`, `RESERVATION_NOT_FOUND`,
 `RESERVATION_INVALID_TRANSITION`, `RESERVATION_EXPIRED`, `RESERVATION_UNIT_NOT_ALLOWED`,
 `RESERVATION_NOT_OWNED`, `COMMUNICATION_NOT_FOUND`, `COMMUNICATION_ALREADY_PUBLISHED`,
-`AUDIENCE_TARGET_NOT_FOUND`, `NOTIFICATION_NOT_FOUND`.
+`AUDIENCE_TARGET_NOT_FOUND`, `NOTIFICATION_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ROLE_NOT_FOUND`,
+`ROLE_ASSIGNMENT_FORBIDDEN`, `ADMINISTRATIVE_CAPACITY_REQUIRED`.
 
 Códigos de plataforma, usados quando a exceção não informa um `code` próprio:
 
@@ -136,9 +137,12 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 - `channel` aceita `email` (padrão) ou `phone`; no canal `phone` o telefone é obrigatório.
 - Pessoa e acesso são reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um
   acesso ainda `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`.
+- `roleId` é opcional: é o papel do condomínio que o aceite concede. Convidar com papel exige
+  `role.manage` (403 `ROLE_ASSIGNMENT_FORBIDDEN`), e papel de outro condomínio responde 400
+  `ROLE_NOT_FOUND`. Sem `roleId`, o convidado entra como `morador` (ADR-0020).
 - `GET /invitations` lista os convites pendentes do condomínio, sem o token.
 - `POST /invitations/:token/accept` é público, recebe `{ password }` (10 a 128 caracteres), define a
-  senha, ativa o usuário, cria o vínculo com o papel `morador` e responde 200 com o mesmo par de
+  senha, ativa o usuário, cria o vínculo com o papel do convite (sem papel, `morador`) e responde 200 com o mesmo par de
   tokens do login. Token desconhecido ou já usado responde 400 `INVITATION_INVALID`; convite vencido
   responde 400 `INVITATION_EXPIRED` e passa a `EXPIRED`. A rota tem o mesmo limite de requisições de
   `/auth`.
@@ -363,6 +367,29 @@ Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md
 - Nome repetido no condomínio responde 409 `ROLE_NAME_TAKEN`; papel padrão do sistema responde
   403 `SYSTEM_ROLE_IMMUTABLE`; misturar permissão de plataforma com papel de condomínio responde
   400 `ROLE_PERMISSION_SCOPE`.
+
+### Membros
+
+Detalhes e motivos em [ADR-0020](adr/0020-membros-e-capacidade-administrativa.md). As rotas usam o
+header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do síndico.
+
+| Método | Rota                      | Permissão     |
+| ------ | ------------------------- | ------------- |
+| GET    | `/members`                | `role.manage` |
+| PUT    | `/members/:id/roles`      | `role.manage` |
+| POST   | `/members/:id/suspend`    | `role.manage` |
+| POST   | `/members/:id/reactivate` | `role.manage` |
+
+- `GET /members` lista os membros do condomínio por nome, com `fullName`, `email`, `userStatus`,
+  `status` (`ACTIVE` ou `SUSPENDED`) e `roles`. Aceita `status`, `roleId` e a paginação padrão. CPF
+  e telefone não aparecem.
+- `PUT /members/:id/roles` recebe `{ roleIds }` com ao menos um papel e substitui a lista inteira.
+  Papel de outro condomínio responde 400 `ROLE_NOT_FOUND`; membro de outro condomínio, 404
+  `MEMBER_NOT_FOUND`.
+- Membro suspenso perde o acesso só a este condomínio: as rotas dele respondem 403
+  `MEMBERSHIP_REQUIRED` até a reativação.
+- RN-065: troca de papéis, suspensão ou `PATCH /roles/:id/permissions` que deixaria o condomínio sem
+  membro ativo com `role.manage` responde 409 `ADMINISTRATIVE_CAPACITY_REQUIRED`.
 
 ### Auditoria
 

@@ -14,6 +14,14 @@ export class InMemoryRoleRepository implements RoleRepository {
     return Promise.resolve(role && role.condominiumId === condominiumId ? role : null);
   }
 
+  findManyForCondominium(ids: string[], condominiumId: string): Promise<Role[]> {
+    return Promise.resolve(
+      ids
+        .map((id) => this.byId.get(id))
+        .filter((role): role is Role => role !== undefined && role.condominiumId === condominiumId),
+    );
+  }
+
   findByNameForCondominium(condominiumId: string, name: string): Promise<Role | null> {
     const found = [...this.byId.values()].find(
       (role) => role.condominiumId === condominiumId && role.name === name,

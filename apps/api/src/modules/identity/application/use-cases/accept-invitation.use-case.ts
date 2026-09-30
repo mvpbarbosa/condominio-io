@@ -76,7 +76,11 @@ export class AcceptInvitationUseCase {
     user.activate(passwordHash);
     user.recordLogin(now);
 
-    const membership = await this.resolveMembership(user.id, invitation.condominiumId);
+    const membership = await this.resolveMembership(
+      user.id,
+      invitation.condominiumId,
+      invitation.roleId,
+    );
     invitation.accept(now);
 
     const generated = this.refreshTokenGenerator.generate();
@@ -94,7 +98,10 @@ export class AcceptInvitationUseCase {
       await this.refreshTokens.save(refreshToken);
     });
 
-    await this.events.publishAll(invitation.pullDomainEvents());
+    await this.events.publishAll([
+      ...invitation.pullDomainEvents(),
+      ...membership.pullDomainEvents(),
+    ]);
 
     return issueSessionTokens(
       {
@@ -132,19 +139,23 @@ export class AcceptInvitationUseCase {
   private async resolveMembership(
     userId: string,
     condominiumId: string,
+    roleId: string | undefined,
   ): Promise<CondominiumMembership> {
     const existing = await this.memberships.findForUserAndCondominium(userId, condominiumId);
     if (existing) {
       if (!existing.isActive) existing.reactivate();
+      if (roleId) existing.assignRole(roleId);
       return existing;
     }
 
-    // Convidado entra como morador (RN-063); ajustes de papel ficam com o síndico.
-    const resident = await this.roles.findByNameForCondominium(condominiumId, SYSTEM_ROLES.morador);
+    // Convite sem papel entra como morador; quem tem role.manage ajusta depois (ADR-0020).
+    const granted =
+      roleId ??
+      (await this.roles.findByNameForCondominium(condominiumId, SYSTEM_ROLES.morador))?.id;
     return CondominiumMembership.create({
       userId,
       condominiumId,
-      roleIds: resident ? [resident.id] : [],
+      roleIds: granted ? [granted] : [],
     });
   }
 }

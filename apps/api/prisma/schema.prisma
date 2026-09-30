@@ -197,6 +197,7 @@ model Role {
   permissions RolePermission[]
   memberships MembershipRole[]
   users       UserRole[]
+  invitations Invitation[]
 
   // NULLS NOT DISTINCT aplicado na migration: role global não repete nome.
   @@unique([condominiumId, name])
@@ -257,6 +258,8 @@ model Invitation {
   tokenHash     String           @unique @map("token_hash")
   status        InvitationStatus @default(PENDING)
   context       String // ex: "onboarding", "reset_access"
+  // Papel concedido no aceite; nulo concede o papel morador (ADR-0020).
+  roleId        String?          @map("role_id")
   expiresAt     DateTime         @map("expires_at") @db.Timestamptz(3)
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   usedAt        DateTime?        @map("used_at") @db.Timestamptz(3)
@@ -264,6 +267,7 @@ model Invitation {
   tenant      Tenant      @relation(fields: [tenantId], references: [id])
   condominium Condominium @relation(fields: [condominiumId], references: [id])
   person      Person      @relation(fields: [personId], references: [id])
+  role        Role?       @relation(fields: [roleId], references: [id])
 
   @@index([tenantId])
   @@index([condominiumId])

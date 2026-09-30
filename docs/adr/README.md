@@ -25,6 +25,7 @@ como `Substituído por ADR-XXXX`).
 | [0017](0017-notificacoes-no-app.md)                       | Notificações no app                                 | Aceito |
 | [0018](0018-trava-por-espaco-nas-gravacoes-de-reserva.md) | Trava por espaço nas gravações de reserva           | Aceito |
 | [0019](0019-auditoria-por-eventos.md)                     | Auditoria por eventos e contexto da requisição      | Aceito |
+| [0020](0020-membros-e-capacidade-administrativa.md)       | Membros e capacidade administrativa                 | Aceito |
 
 ## Template
 

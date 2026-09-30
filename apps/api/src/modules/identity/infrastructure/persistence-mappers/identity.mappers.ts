@@ -99,6 +99,7 @@ export interface InvitationRow {
   tokenHash: string;
   status: string;
   context: string;
+  roleId: string | null;
   expiresAt: Date;
   createdAt: Date;
   usedAt: Date | null;
@@ -114,6 +115,7 @@ export function toInvitation(row: InvitationRow): Invitation {
     tokenHash: row.tokenHash,
     status: row.status as InvitationStatus,
     context: row.context,
+    roleId: row.roleId ?? undefined,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
     usedAt: row.usedAt ?? undefined,
