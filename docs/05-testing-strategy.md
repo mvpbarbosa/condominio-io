@@ -108,7 +108,9 @@ aprova e o telefone novo aparece no cadastro; o vínculo encerrado segue no hist
 aberto por Membros. Em `apps/web/test/e2e/platform.e2e.ts`, o E2E-01 começa pela plataforma: o admin
 da plataforma, sem condomínio, cria um plano e um cliente, abre e ativa a assinatura, cadastra o
 condomínio e convida o primeiro síndico, que entra pelo link já com a administração do condomínio
-novo; suspender o cliente tira o acesso dele no login.
+novo; suspender o cliente tira o acesso dele no login. Em `apps/web/test/e2e/spaces.e2e.ts`, o síndico
+muda as regras de um espaço pela página dele, fecha um sábado com uma exceção e bloqueia a manhã de
+outro, e o morador não encontra horário no sábado fechado nem na manhã bloqueada ao reservar.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

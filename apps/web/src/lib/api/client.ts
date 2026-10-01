@@ -27,6 +27,9 @@ const MESSAGES: Record<string, string> = {
   MEMBER_NOT_FOUND: 'Esta pessoa não é mais membro do condomínio. Atualize a página.',
   SPACE_NAME_TAKEN: 'Já existe um espaço com este nome.',
   SPACE_NOT_FOUND: 'Este espaço não existe mais. Atualize a página.',
+  SPACE_INACTIVE: 'Este espaço está desativado e não recebe reservas.',
+  SPACE_BLOCK_CONFLICT:
+    'Há reservas ativas nesse período. Cancele essas reservas antes de bloquear o espaço.',
   BLOCK_NAME_TAKEN: 'Já existe um bloco com este nome.',
   BLOCK_NOT_FOUND: 'Este bloco não existe mais. Atualize a página.',
   UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação.',
