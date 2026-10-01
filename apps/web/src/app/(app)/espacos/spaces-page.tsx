@@ -41,7 +41,12 @@ function SpaceRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="min-w-0">
-        <p className="font-medium">{space.name}</p>
+        <Link
+          href={`/espacos/${space.id}`}
+          className="font-medium hover:text-primary hover:underline"
+        >
+          {space.name}
+        </Link>
         <p className="text-sm text-muted-foreground">
           {spaceTypeLabel(space.type)} · até {space.capacity} pessoas · {space.guestLimit}{' '}
           convidado(s) · reservas de {durationLabel(space.reservationDuration).toLowerCase()} ·{' '}

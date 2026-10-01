@@ -205,6 +205,64 @@ export function toNewSpace(values: SpaceFormValues): {
   };
 }
 
+export interface SpaceView {
+  name: string;
+  type: string;
+  capacity: number;
+  guestLimit: number;
+  approvalRequired: boolean;
+  reservationDuration: number;
+  minimumAdvance: number;
+  maximumAdvance: number;
+  cancellationPolicy: { allowCancellation: boolean; minimumCancellationAdvance: number };
+  reservationLimit?: number;
+  fee?: string;
+  schedule: { weekday: number; startTime: string; endTime: string }[];
+}
+
+// Valor que não fecha em horas ou dias inteiros aparece com a fração, e a validação pede um número
+// inteiro antes de salvar, em vez de arredondar a regra sem ninguém ver.
+function inUnits(minutes: number, unit: number): string {
+  const value = minutes / unit;
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+export function valuesFromSpace(space: SpaceView): {
+  values: SpaceFormValues;
+  scheduleLocked: boolean;
+} {
+  const byDay = WEEKDAYS.map((_, weekday) =>
+    space.schedule
+      .filter((entry) => entry.weekday === weekday)
+      .sort((left, right) => left.startTime.localeCompare(right.startTime)),
+  );
+  return {
+    scheduleLocked: byDay.some((entries) => entries.length > 1),
+    values: {
+      name: space.name,
+      type: space.type,
+      capacity: String(space.capacity),
+      guestLimit: String(space.guestLimit),
+      approvalRequired: space.approvalRequired,
+      duration: String(space.reservationDuration),
+      minimumAdvanceHours: inUnits(space.minimumAdvance, MINUTES_PER_HOUR),
+      maximumAdvanceDays: inUnits(space.maximumAdvance, MINUTES_PER_DAY),
+      allowCancellation: space.cancellationPolicy.allowCancellation,
+      cancellationHours: inUnits(
+        space.cancellationPolicy.minimumCancellationAdvance,
+        MINUTES_PER_HOUR,
+      ),
+      reservationLimit: space.reservationLimit === undefined ? '' : String(space.reservationLimit),
+      fee: space.fee ? space.fee.replace('.', ',') : '',
+      schedule: byDay.map(([first]) =>
+        first
+          ? { open: true, startTime: first.startTime, endTime: first.endTime }
+          : { open: false, startTime: '10:00', endTime: '22:00' },
+      ),
+    },
+  };
+}
+
 // Campo que a API recusou (details da resposta) para o campo do formulário que o mostra.
 export function formFieldOf(apiField: string): SpaceFormField | undefined {
   const map: Record<string, SpaceFormField> = {
