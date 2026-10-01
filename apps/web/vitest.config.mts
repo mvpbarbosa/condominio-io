@@ -11,5 +11,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['test/unit/**/*.spec.{ts,tsx}'],
     setupFiles: ['test/unit/setup.ts'],
+    // Os testes de formulário digitam campo a campo; com o hook de commit rodando typecheck, build
+    // e as duas suítes na mesma máquina, passam dos 5 s padrão sem estarem errados.
+    testTimeout: 20_000,
   },
 });
