@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { E2E_DATABASE_URL, E2E_REDIS_URL } from './test/e2e/support/environment';
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const isCI = Boolean(process.env.CI);
@@ -30,9 +31,8 @@ export default defineConfig({
       AUTH_RATE_LIMIT_MAX: '1000',
       // Job de manutenção rápido para o E2E-04 enxergar a expiração em segundos.
       RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
-      DATABASE_URL:
-        process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio',
-      REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+      DATABASE_URL: E2E_DATABASE_URL,
+      REDIS_URL: E2E_REDIS_URL,
     },
   },
 });

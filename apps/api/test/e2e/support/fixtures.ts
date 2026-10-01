@@ -8,9 +8,9 @@ import {
   PLATFORM_ADMIN_ROLE,
   SYSTEM_ROLES,
 } from '../../../src/modules/identity/domain/permissions';
+import { E2E_DATABASE_URL } from './environment';
 
-export const DATABASE_URL =
-  process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio';
+export const DATABASE_URL = E2E_DATABASE_URL;
 
 // Nomes fixos para o seed ser idempotente: cada execução remove o que a anterior deixou.
 export const E2E_TENANT_NAME = 'Tenant E2E';

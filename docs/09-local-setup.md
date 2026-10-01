@@ -118,6 +118,11 @@ Os testes E2E da API usam o fixture `request` do Playwright e não precisam de n
 frontend dirigem um Chromium de verdade contra a API buildada (portas 3110 e 3120); na primeira vez,
 rode `npx playwright install chromium`.
 
+O E2E tem banco e Redis próprios, para nunca disputar dados nem fila com a API de desenvolvimento
+aberta: `E2E_DATABASE_URL` (padrão `condominio_e2e`, criado na primeira execução e aceito só com nome
+terminado em `_e2e`) e `E2E_REDIS_URL` (padrão `redis://localhost:6379/1`). O seed do E2E apaga e
+recria os próprios tenants a cada execução.
+
 ## Qualidade
 
 ```bash
