@@ -1,10 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_DATABASE_URL, E2E_REDIS_URL } from '../api/test/e2e/support/environment';
 
 const API_PORT = Number(process.env.E2E_API_PORT ?? 3110);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3120);
 const isCI = Boolean(process.env.CI);
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? 'postgresql://condominio:condominio@localhost:5432/condominio';
 
 // Sobe a API buildada e o Next em modo produção, em portas próprias, e dirige um navegador de
 // verdade: é o único lugar em que login, cookies da sessão e telas são testados juntos.
@@ -39,8 +38,8 @@ export default defineConfig({
         AUTH_RATE_LIMIT_MAX: '1000',
         TRUST_PROXY: 'loopback',
         RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
-        DATABASE_URL,
-        REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+        DATABASE_URL: E2E_DATABASE_URL,
+        REDIS_URL: E2E_REDIS_URL,
       },
     },
     {
