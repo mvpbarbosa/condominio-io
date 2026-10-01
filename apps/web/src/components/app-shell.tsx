@@ -3,6 +3,7 @@
 import {
   Bell,
   Blocks,
+  Briefcase,
   Building2,
   CalendarDays,
   Car,
@@ -14,12 +15,13 @@ import {
   LogOut,
   Megaphone,
   ShieldCheck,
+  Tags,
   UserPlus,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ComponentType, ReactNode } from 'react';
+import { type ComponentType, Fragment, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { Alert } from '@/components/ui/surface';
@@ -29,48 +31,125 @@ import { CondominiumProvider, useCondominium, useMe } from '@/lib/condominium-co
 import { firstName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+type NavGroup = 'main' | 'admin' | 'platform';
+
 export interface NavItem {
   href: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
+  group: NavGroup;
   // Permissão no condomínio do contexto que mostra o item; sem ela, o item é de todo membro.
   permission?: string;
-  admin?: boolean;
+  // Permissão de papel global, para os itens da plataforma.
+  platformPermission?: string;
+  // Tela que só existe dentro de um condomínio: some para quem não tem vínculo com nenhum.
+  needsCondominium?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/painel', label: 'Painel', icon: LayoutDashboard },
-  { href: '/reservas', label: 'Reservas', icon: CalendarDays, permission: 'reservation.read' },
-  { href: '/comunicados', label: 'Comunicados', icon: Megaphone },
-  { href: '/notificacoes', label: 'Notificações', icon: Bell },
-  { href: '/veiculos', label: 'Veículos', icon: Car, permission: 'vehicle.read' },
-  { href: '/pedidos', label: 'Pedidos', icon: ClipboardList },
+  { href: '/painel', label: 'Painel', icon: LayoutDashboard, group: 'main' },
+  {
+    href: '/reservas',
+    label: 'Reservas',
+    icon: CalendarDays,
+    group: 'main',
+    permission: 'reservation.read',
+  },
+  {
+    href: '/comunicados',
+    label: 'Comunicados',
+    icon: Megaphone,
+    group: 'main',
+    needsCondominium: true,
+  },
+  { href: '/notificacoes', label: 'Notificações', icon: Bell, group: 'main' },
+  { href: '/veiculos', label: 'Veículos', icon: Car, group: 'main', permission: 'vehicle.read' },
+  {
+    href: '/pedidos',
+    label: 'Pedidos',
+    icon: ClipboardList,
+    group: 'main',
+    needsCondominium: true,
+  },
   {
     href: '/estrutura',
     label: 'Estrutura',
     icon: Blocks,
+    group: 'admin',
     permission: 'condominium.manage',
-    admin: true,
   },
   {
     href: '/moradores',
     label: 'Moradores',
     icon: Contact,
+    group: 'admin',
     permission: 'resident.create',
-    admin: true,
   },
-  { href: '/espacos', label: 'Espaços', icon: LandPlot, permission: 'space.update', admin: true },
+  {
+    href: '/espacos',
+    label: 'Espaços',
+    icon: LandPlot,
+    group: 'admin',
+    permission: 'space.update',
+  },
   {
     href: '/convites',
     label: 'Convites',
     icon: UserPlus,
+    group: 'admin',
     permission: 'identity.invite',
-    admin: true,
   },
-  { href: '/membros', label: 'Membros', icon: Users, permission: 'role.manage', admin: true },
-  { href: '/papeis', label: 'Papéis', icon: ShieldCheck, permission: 'role.manage', admin: true },
-  { href: '/auditoria', label: 'Auditoria', icon: History, permission: 'audit.read', admin: true },
+  { href: '/membros', label: 'Membros', icon: Users, group: 'admin', permission: 'role.manage' },
+  {
+    href: '/papeis',
+    label: 'Papéis',
+    icon: ShieldCheck,
+    group: 'admin',
+    permission: 'role.manage',
+  },
+  {
+    href: '/auditoria',
+    label: 'Auditoria',
+    icon: History,
+    group: 'admin',
+    permission: 'audit.read',
+  },
+  {
+    href: '/plataforma/clientes',
+    label: 'Clientes',
+    icon: Briefcase,
+    group: 'platform',
+    platformPermission: 'platform.tenant.manage',
+  },
+  {
+    href: '/plataforma/planos',
+    label: 'Planos',
+    icon: Tags,
+    group: 'platform',
+    platformPermission: 'platform.plan.manage',
+  },
 ];
+
+const GROUP_TITLES: Record<Exclude<NavGroup, 'main'>, string> = {
+  admin: 'Administração',
+  platform: 'Plataforma',
+};
+
+export function visibleNavItems(
+  items: NavItem[],
+  access: {
+    can: (permission: string) => boolean;
+    canOnPlatform: (permission: string) => boolean;
+    hasCondominium: boolean;
+  },
+): NavItem[] {
+  return items.filter(
+    (item) =>
+      (!item.permission || access.can(item.permission)) &&
+      (!item.platformPermission || access.canOnPlatform(item.platformPermission)) &&
+      (!item.needsCondominium || access.hasCondominium),
+  );
+}
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const { href, label, icon: Icon } = item;
@@ -111,23 +190,33 @@ function UnreadBell() {
 
 function Navigation() {
   const pathname = usePathname();
-  const { can } = useCondominium();
-  const items = NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
-  const admin = items.filter((item) => item.admin);
+  const { can, canOnPlatform, membership } = useCondominium();
+  const items = visibleNavItems(NAV_ITEMS, {
+    can,
+    canOnPlatform,
+    hasCondominium: Boolean(membership),
+  });
+  const groups = (['admin', 'platform'] as const).filter((group) =>
+    items.some((item) => item.group === group),
+  );
   return (
     <nav aria-label="Principal" className="flex gap-1 overflow-x-auto md:flex-col">
       {items
-        .filter((item) => !item.admin)
+        .filter((item) => item.group === 'main')
         .map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
-      {admin.length > 0 ? (
-        <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
-          Administração
-        </p>
-      ) : null}
-      {admin.map((item) => (
-        <NavLink key={item.href} item={item} pathname={pathname} />
+      {groups.map((group) => (
+        <Fragment key={group}>
+          <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
+            {GROUP_TITLES[group]}
+          </p>
+          {items
+            .filter((item) => item.group === group)
+            .map((item) => (
+              <NavLink key={item.href} item={item} pathname={pathname} />
+            ))}
+        </Fragment>
       ))}
     </nav>
   );

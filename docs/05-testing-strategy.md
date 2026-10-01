@@ -105,7 +105,10 @@ grade da semana é desativado. Em `apps/web/test/e2e/people.e2e.ts` está a etap
 E2E-01 pela tela: o síndico cria bloco, unidade e vaga, cadastra a moradora com CPF e a convida com o
 mesmo CPF; ela entra pelo link já com a unidade do cadastro e pede para trocar o telefone, o síndico
 aprova e o telefone novo aparece no cadastro; o vínculo encerrado segue no histórico e volta a ser
-aberto por Membros.
+aberto por Membros. Em `apps/web/test/e2e/platform.e2e.ts`, o E2E-01 começa pela plataforma: o admin
+da plataforma, sem condomínio, cria um plano e um cliente, abre e ativa a assinatura, cadastra o
+condomínio e convida o primeiro síndico, que entra pelo link já com a administração do condomínio
+novo; suspender o cliente tira o acesso dele no login.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 
