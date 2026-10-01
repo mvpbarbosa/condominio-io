@@ -50,13 +50,14 @@ import {
 
 const REQUEST_SORT_FIELDS = ['createdAt'] as const;
 
-function toResponse(request: Request): RequestResponseDto {
+function toResponse(request: Request, requesterName?: string): RequestResponseDto {
   return {
     id: request.id,
     type: request.type,
     payload: request.payload,
     status: request.status,
     requestedByUserId: request.requestedByUserId,
+    requesterName,
     reviewedByUserId: request.reviewedByUserId,
     reviewedAt: request.reviewedAt,
     createdAt: request.createdAt,
@@ -112,7 +113,10 @@ export class RequestsController {
       },
       { page: query.page, limit: query.limit, sort: parseSort(query.sort, REQUEST_SORT_FIELDS) },
     );
-    return { data: result.data.map(toResponse), meta: result.meta };
+    return {
+      data: result.data.map((item) => toResponse(item.request, item.requesterName)),
+      meta: result.meta,
+    };
   }
 
   @Post(':requestId/approve')

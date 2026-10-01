@@ -2,9 +2,12 @@
 
 import {
   Bell,
+  Blocks,
   Building2,
   CalendarDays,
   Car,
+  ClipboardList,
+  Contact,
   History,
   LandPlot,
   LayoutDashboard,
@@ -41,6 +44,21 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/comunicados', label: 'Comunicados', icon: Megaphone },
   { href: '/notificacoes', label: 'Notificações', icon: Bell },
   { href: '/veiculos', label: 'Veículos', icon: Car, permission: 'vehicle.read' },
+  { href: '/pedidos', label: 'Pedidos', icon: ClipboardList },
+  {
+    href: '/estrutura',
+    label: 'Estrutura',
+    icon: Blocks,
+    permission: 'condominium.manage',
+    admin: true,
+  },
+  {
+    href: '/moradores',
+    label: 'Moradores',
+    icon: Contact,
+    permission: 'resident.create',
+    admin: true,
+  },
   { href: '/espacos', label: 'Espaços', icon: LandPlot, permission: 'space.update', admin: true },
   {
     href: '/convites',

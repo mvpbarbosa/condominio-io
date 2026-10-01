@@ -173,12 +173,21 @@ describe('ReviewRequestUseCase', () => {
 });
 
 describe('ListRequestsUseCase', () => {
-  it('morador vê só os próprios pedidos; revisor vê todos', async () => {
+  const setup = () => {
     const repository = new InMemoryRequestRepository([
       pending('request-1', 'user-1'),
       pending('request-2', 'user-2'),
     ]);
-    const useCase = new ListRequestsUseCase(repository);
+    const people = new InMemoryPersonDirectory(
+      [{ id: 'person-1', tenantId: 'tenant-1', fullName: 'Maria da Silva' }],
+      {},
+      { 'user-1': 'person-1' },
+    );
+    return new ListRequestsUseCase(repository, people);
+  };
+
+  it('morador vê só os próprios pedidos; revisor vê todos', async () => {
+    const useCase = setup();
 
     const own = await useCase.execute(
       { condominiumId: 'cond-1', userId: 'user-1', canReview: false },
@@ -189,7 +198,18 @@ describe('ListRequestsUseCase', () => {
       { page: 1, limit: 20 },
     );
 
-    expect(own.data.map((request) => request.id)).toEqual(['request-1']);
+    expect(own.data.map((item) => item.request.id)).toEqual(['request-1']);
     expect(all.meta.total).toBe(2);
+  });
+
+  it('traz o nome atual de quem pediu, sem inventar nome para quem não é encontrado', async () => {
+    const all = await setup().execute(
+      { condominiumId: 'cond-1', userId: 'reviewer-1', canReview: true },
+      { page: 1, limit: 20 },
+    );
+    const nameOf = (id: string) => all.data.find((item) => item.request.id === id)?.requesterName;
+
+    expect(nameOf('request-1')).toBe('Maria da Silva');
+    expect(nameOf('request-2')).toBeUndefined();
   });
 });

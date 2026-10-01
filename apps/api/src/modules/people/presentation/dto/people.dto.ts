@@ -198,6 +198,12 @@ export class RequestResponseDto {
   @ApiProperty()
   requestedByUserId!: string;
 
+  @ApiPropertyOptional({
+    example: 'Maria da Silva',
+    description: 'Nome atual de quem pediu; vem na listagem',
+  })
+  requesterName?: string;
+
   @ApiPropertyOptional()
   reviewedByUserId?: string;
 

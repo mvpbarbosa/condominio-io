@@ -35,12 +35,14 @@ describe('público do comunicado', () => {
 });
 
 describe('notificationHref', () => {
-  it('leva o comunicado para a página dele e a reserva para a lista', () => {
+  it('leva o comunicado para a página dele, e reserva e pedido para as listas deles', () => {
     expect(notificationHref(notification('communication.published'))).toBe('/comunicados/c1');
     expect(notificationHref(notification('reservation.approved'))).toBe('/reservas');
+    expect(notificationHref(notification('people.request.created'))).toBe('/pedidos');
+    expect(notificationHref(notification('people.request.reviewed'))).toBe('/pedidos');
   });
 
   it('tipo sem tela própria fica só na lista', () => {
-    expect(notificationHref(notification('people.request.created'))).toBeUndefined();
+    expect(notificationHref(notification('tipo.novo'))).toBeUndefined();
   });
 });

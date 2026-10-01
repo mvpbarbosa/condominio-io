@@ -7,6 +7,8 @@ export const MEMBER_DIRECTORY = Symbol('MemberDirectory');
 export interface MemberView {
   membershipId: string;
   userId: string;
+  // Pessoa por trás do acesso: é com ela que o vínculo com a unidade é feito.
+  personId: string;
   fullName: string;
   email: string;
   userStatus: string;

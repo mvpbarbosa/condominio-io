@@ -10,7 +10,9 @@ import type {
 import type { MembershipStatus } from '../../domain/entities/condominium-membership';
 
 const MEMBER_INCLUDE = {
-  user: { select: { email: true, status: true, person: { select: { fullName: true } } } },
+  user: {
+    select: { email: true, status: true, personId: true, person: { select: { fullName: true } } },
+  },
   roles: { select: { role: { select: { id: true, name: true } } } },
 } satisfies Prisma.CondominiumMembershipInclude;
 
@@ -20,6 +22,7 @@ function toMemberView(row: MemberRow): MemberView {
   return {
     membershipId: row.id,
     userId: row.userId,
+    personId: row.user.personId,
     fullName: row.user.person.fullName,
     email: row.user.email,
     userStatus: row.user.status,

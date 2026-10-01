@@ -41,6 +41,9 @@ export class MemberResponseDto {
   @ApiProperty()
   userId!: string;
 
+  @ApiProperty({ description: 'Pessoa do acesso, usada em POST /residents/:personId/link-unit' })
+  personId!: string;
+
   @ApiProperty({ example: 'Maria da Silva' })
   fullName!: string;
 

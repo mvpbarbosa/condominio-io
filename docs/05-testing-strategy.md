@@ -101,7 +101,11 @@ ao morador pela fila e abre o comunicado, e o morador cadastra e remove um veíc
 Em `apps/web/test/e2e/admin.e2e.ts`, o morador não vê a administração; o síndico cria um papel,
 convida alguém já com ele e a pessoa entra pelo link de primeiro acesso num navegador sem sessão; o
 síndico suspende e reativa esse membro, a auditoria mostra quem suspendeu, e um espaço criado com a
-grade da semana é desativado.
+grade da semana é desativado. Em `apps/web/test/e2e/people.e2e.ts` está a etapa de cadastro do
+E2E-01 pela tela: o síndico cria bloco, unidade e vaga, cadastra a moradora com CPF e a convida com o
+mesmo CPF; ela entra pelo link já com a unidade do cadastro e pede para trocar o telefone, o síndico
+aprova e o telefone novo aparece no cadastro; o vínculo encerrado segue no histórico e volta a ser
+aberto por Membros.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

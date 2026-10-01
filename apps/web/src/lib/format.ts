@@ -18,6 +18,12 @@ export function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone }).format(new Date(iso));
 }
 
+// Data sem hora (vínculo com unidade) não passa por fuso: é o mesmo dia em qualquer lugar.
+export function formatDateOnly(date: string): string {
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 export function formatPeriod(startAt: string, endAt: string, timeZone: string): string {
   return `${formatDate(startAt, timeZone)}, ${formatTime(startAt, timeZone)} às ${formatTime(endAt, timeZone)}`;
 }
@@ -38,8 +44,8 @@ const NOTIFICATION_LABELS: Record<string, string> = {
   'reservation.rejected': 'Reserva recusada',
   'reservation.cancelled': 'Reserva cancelada',
   'reservation.expired': 'Reserva expirada',
-  'people.request.created': 'Novo pedido de cadastro',
-  'people.request.reviewed': 'Pedido de cadastro analisado',
+  'people.request.created': 'Novo pedido de alteração de dados',
+  'people.request.reviewed': 'Pedido de alteração analisado',
 };
 
 export function notificationLabel(type: string): string {
