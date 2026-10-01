@@ -27,7 +27,7 @@ Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
 condominio-io/
 ├── apps/
 │   ├── api/                 ← backend NestJS
-│   │   ├── prisma/          ← schema + migrations manuais
+│   │   ├── prisma/          ← schema, migrations, seed e o comando do primeiro admin
 │   │   ├── src/
 │   │   │   ├── core/        ← infraestrutura transversal (health, ...)
 │   │   │   └── modules/     ← bounded contexts (identity, reservation, ...)
@@ -48,11 +48,27 @@ condominio-io/
 
 ```bash
 npm ci
+cp apps/api/.env.example apps/api/.env
 docker compose up -d
-npm run start:dev --workspace @condominio/api
+npm run prisma:migrate:deploy --workspace @condominio/api
+npm run prisma:seed --workspace @condominio/api
+npm run start:dev --workspace @condominio/api   # API em http://localhost:3000
+npm run dev --workspace @condominio/web         # telas em http://localhost:3001
 ```
 
-Passo a passo completo: [docs/09-local-setup.md](docs/09-local-setup.md).
+Instalação nova não tem nenhuma conta: crie o primeiro admin da plataforma com
+`npm run platform:admin --workspace @condominio/api` e siga o primeiro acesso em
+[docs/09-local-setup.md](docs/09-local-setup.md#primeiro-acesso).
+
+## Telas
+
+O menu mostra a cada pessoa só o que as permissões do papel dela permitem (ADR-0009).
+
+| Perfil                  | O que faz pela tela                                                                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Morador                 | Painel, reservas (pedir e cancelar), comunicados, notificações, veículos das próprias unidades e pedidos de alteração dos próprios dados                                                                                   |
+| Síndico e administração | Além disso: aprovar reservas e pedidos, publicar comunicados, estrutura (blocos, unidades e vagas), moradores e vínculos, espaços (regras, grade, exceções e bloqueios), convites, membros, papéis e a trilha de auditoria |
+| Admin da plataforma     | Planos, clientes, assinaturas, condomínios e o convite do primeiro síndico                                                                                                                                                 |
 
 ## Comandos
 
