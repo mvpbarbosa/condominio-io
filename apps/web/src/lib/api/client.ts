@@ -43,8 +43,17 @@ const MESSAGES: Record<string, string> = {
   REQUEST_NOT_FOUND: 'Este pedido não existe mais. Atualize a página.',
   EMAIL_ALREADY_REGISTERED: 'Este email já tem acesso à plataforma.',
   PLAN_NAME_TAKEN: 'Já existe um plano com este nome.',
+  PLAN_NOT_FOUND: 'Este plano não existe mais. Atualize a página.',
   SUBSCRIPTION_ALREADY_OPEN: 'Este cliente já tem uma assinatura aberta.',
+  SUBSCRIPTION_INVALID_TRANSITION: 'A assinatura não pode ir para essa situação a partir da atual.',
+  SUBSCRIPTION_NOT_FOUND: 'Esta assinatura não existe mais. Atualize a página.',
   PLATFORM_TENANT_IMMUTABLE: 'A conta da administração da plataforma não pode ser alterada.',
+  TENANT_NOT_FOUND: 'Este cliente não existe mais. Atualize a página.',
+  TENANT_NOT_ACTIVE: 'O cliente não está ativo.',
+  TENANT_CANCELLED: 'O cliente foi cancelado e não volta a ser ativado.',
+  TENANT_INVALID_TRANSITION: 'O cliente não pode ir para essa situação a partir da atual.',
+  CONDOMINIUM_DOCUMENT_TAKEN: 'Já existe um condomínio com este CNPJ.',
+  CONDOMINIUM_NOT_FOUND: 'Este condomínio não existe mais. Atualize a página.',
 };
 
 const FALLBACK_MESSAGE = 'Não foi possível concluir. Tente de novo em instantes.';

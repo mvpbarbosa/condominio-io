@@ -95,7 +95,7 @@ function ReservationList({
 }
 
 export function Dashboard() {
-  const { me, membership, can } = useCondominium();
+  const { me, membership, can, canOnPlatform } = useCondominium();
   const condominiumId = membership?.condominiumId;
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const spaces = useSpaceNames(condominiumId);
@@ -131,10 +131,36 @@ export function Dashboard() {
   });
 
   if (!membership) {
+    const platform = [
+      canOnPlatform('platform.tenant.manage')
+        ? { href: '/plataforma/clientes', label: 'Clientes e condomínios' }
+        : undefined,
+      canOnPlatform('platform.plan.manage')
+        ? { href: '/plataforma/planos', label: 'Catálogo de planos' }
+        : undefined,
+    ].filter((item) => item !== undefined);
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-semibold">Olá, {firstName(me.person.fullName)}</h1>
-        <Alert>Você ainda não tem vínculo ativo com nenhum condomínio.</Alert>
+        {platform.length > 0 ? (
+          <Card>
+            <CardTitle className="mb-2">Você administra a plataforma.</CardTitle>
+            <ul className="flex flex-wrap gap-3">
+              {platform.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : (
+          <Alert>Você ainda não tem vínculo ativo com nenhum condomínio.</Alert>
+        )}
       </div>
     );
   }
