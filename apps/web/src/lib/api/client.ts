@@ -2,6 +2,7 @@
 // morador, então a tradução fica aqui, e code desconhecido cai na mensagem genérica.
 const MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: 'Email ou senha incorretos.',
+  CURRENT_PASSWORD_INVALID: 'A senha atual não confere.',
   TENANT_ACCESS_BLOCKED: 'O acesso da sua administradora está suspenso. Fale com o suporte.',
   SESSION_INVALID: 'Sua sessão terminou. Entre de novo.',
   SESSION_REUSE_DETECTED: 'Sua sessão foi encerrada por segurança. Entre de novo.',

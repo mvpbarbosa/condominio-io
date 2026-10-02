@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Tags,
   UserPlus,
+  UserRound,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -71,6 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'main',
     needsCondominium: true,
   },
+  { href: '/conta', label: 'Minha conta', icon: UserRound, group: 'main' },
   {
     href: '/estrutura',
     label: 'Estrutura',
@@ -257,9 +259,13 @@ function TopBar() {
             <span className="text-sm text-muted-foreground">{membership.condominiumName}</span>
           ) : null}
           <UnreadBell />
-          <span className="hidden text-sm font-medium sm:inline">
+          <Link
+            href="/conta"
+            title="Minha conta"
+            className="hidden text-sm font-medium hover:text-primary hover:underline sm:inline"
+          >
             {firstName(me.person.fullName)}
-          </span>
+          </Link>
           <Button variant="ghost" size="sm" onClick={() => void logout()}>
             <LogOut aria-hidden className="h-4 w-4" />
             Sair
