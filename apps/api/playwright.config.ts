@@ -1,10 +1,12 @@
 import { defineConfig } from '@playwright/test';
+import { E2E_DATABASE_URL, E2E_REDIS_URL } from './test/e2e/support/environment';
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: './test/e2e',
+  globalSetup: './test/e2e/global-setup.ts',
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: isCI,
@@ -20,6 +22,17 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/health/live`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { NODE_ENV: 'test', PORT: String(PORT) },
+    env: {
+      NODE_ENV: 'test',
+      PORT: String(PORT),
+      LOG_LEVEL: 'silent',
+      SWAGGER_ENABLED: 'true',
+      RATE_LIMIT_MAX: '1000',
+      AUTH_RATE_LIMIT_MAX: '1000',
+      // Job de manutenção rápido para o E2E-04 enxergar a expiração em segundos.
+      RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
+      DATABASE_URL: E2E_DATABASE_URL,
+      REDIS_URL: E2E_REDIS_URL,
+    },
   },
 });

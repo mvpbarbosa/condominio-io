@@ -8,14 +8,16 @@ Arquitetura: **Modular Monolith** com camadas Presentation → Application → D
 
 ## Stack
 
-| Camada        | Tecnologia                                       |
-| ------------- | ------------------------------------------------ |
-| API           | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
-| Persistência  | PostgreSQL 17, Prisma                            |
-| Filas / cache | Redis 7, BullMQ                                  |
-| Testes        | Vitest (unit + integration), Playwright (E2E)    |
-| Qualidade     | ESLint, Prettier, Husky, lint-staged, commitlint |
-| CI            | GitHub Actions                                   |
+| Camada          | Tecnologia                                       |
+| --------------- | ------------------------------------------------ |
+| API             | NestJS 11, TypeScript 5.9, Node.js 24 LTS        |
+| Frontend        | Next.js 16, React 19, Tailwind 4, TanStack Query |
+| Persistência    | PostgreSQL 17, Prisma                            |
+| Filas / cache   | Redis 7, BullMQ                                  |
+| Testes          | Vitest (unit + integration), Playwright (E2E)    |
+| Qualidade       | ESLint, Prettier, Husky, lint-staged, commitlint |
+| CI              | GitHub Actions                                   |
+| Observabilidade | OpenTelemetry (OTLP), Jaeger local               |
 
 Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
 
@@ -24,14 +26,17 @@ Motivos das versões: [ADR-0001](docs/adr/0001-monorepo-e-stack.md).
 ```
 condominio-io/
 ├── apps/
-│   └── api/                 ← backend NestJS
-│       ├── prisma/          ← schema + migrations manuais
-│       ├── src/
-│       │   ├── core/        ← infraestrutura transversal (health, ...)
-│       │   └── modules/     ← bounded contexts (identity, reservation, ...)
-│       └── test/
-│           ├── integration/
-│           └── e2e/
+│   ├── api/                 ← backend NestJS
+│   │   ├── prisma/          ← schema, migrations, seed e o comando do primeiro admin
+│   │   ├── src/
+│   │   │   ├── core/        ← infraestrutura transversal (health, ...)
+│   │   │   └── modules/     ← bounded contexts (identity, reservation, ...)
+│   │   └── test/
+│   │       ├── integration/
+│   │       └── e2e/
+│   └── web/                 ← frontend Next.js (telas e sessão no servidor)
+│       ├── src/app/         ← páginas e rotas /api do BFF
+│       └── test/            ← unit (Vitest) e e2e (Playwright com navegador)
 ├── docs/                    ← documentação técnica + ADRs + fontes (.docx)
 ├── scripts/git/             ← validações usadas pelos git hooks
 ├── .claude/                 ← agents e skills do projeto
@@ -43,11 +48,27 @@ condominio-io/
 
 ```bash
 npm ci
+cp apps/api/.env.example apps/api/.env
 docker compose up -d
-npm run start:dev --workspace @condominio/api
+npm run prisma:migrate:deploy --workspace @condominio/api
+npm run prisma:seed --workspace @condominio/api
+npm run start:dev --workspace @condominio/api   # API em http://localhost:3000
+npm run dev --workspace @condominio/web         # telas em http://localhost:3001
 ```
 
-Passo a passo completo: [docs/09-local-setup.md](docs/09-local-setup.md).
+Instalação nova não tem nenhuma conta: crie o primeiro admin da plataforma com
+`npm run platform:admin --workspace @condominio/api` e siga o primeiro acesso em
+[docs/09-local-setup.md](docs/09-local-setup.md#primeiro-acesso).
+
+## Telas
+
+O menu mostra a cada pessoa só o que as permissões do papel dela permitem (ADR-0009).
+
+| Perfil                  | O que faz pela tela                                                                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Morador                 | Painel, reservas (pedir e cancelar), comunicados, notificações, veículos das próprias unidades e pedidos de alteração dos próprios dados                                                                                   |
+| Síndico e administração | Além disso: aprovar reservas e pedidos, publicar comunicados, estrutura (blocos, unidades e vagas), moradores e vínculos, espaços (regras, grade, exceções e bloqueios), convites, membros, papéis e a trilha de auditoria |
+| Admin da plataforma     | Planos, clientes, assinaturas, condomínios e o convite do primeiro síndico                                                                                                                                                 |
 
 ## Comandos
 

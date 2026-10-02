@@ -1,16 +1,20 @@
 // Condomín.io — Prisma Schema
 // Ver docs/01-domain-model.md para justificativa de cada entidade/relacionamento.
-// Convenções: UUID como PK, timestamps em todas as tabelas mutáveis, enums em snake/UPPER,
-// tenant isolation via tenantId (direto ou via condominiumId -> tenantId).
+// Convenções (ADR-0004):
+// - UUID como PK; tabelas, colunas e enums em snake_case no banco (@map/@@map), camelCase no client.
+// - Instantes em timestamptz(3); datas de calendário em date.
+// - Tenant isolation via tenantId (direto ou via condominiumId -> tenantId).
+// - Constraints que o Prisma não expressa (EXCLUDE de reserva, extensão btree_gist) vivem no
+//   SQL das migrations — ver prisma/migrations_manual/CHANGELOG.md.
 
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
-  provider   = "postgresql"
-  url        = env("DATABASE_URL")
-  extensions = [btree_gist]
+  provider = "postgresql"
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -18,11 +22,11 @@ datasource db {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Tenant {
-  id        String   @id @default(uuid())
+  id        String       @id @default(uuid())
   name      String
   status    TenantStatus @default(ACTIVE)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   condominiums  Condominium[]
   people        Person[]
@@ -39,13 +43,18 @@ enum TenantStatus {
   ACTIVE
   SUSPENDED
   CANCELLED
+
+  @@map("tenant_status")
 }
 
 model Plan {
-  id     String  @id @default(uuid())
-  name   String
-  limits Json
-  price  Decimal @db.Decimal(10, 2)
+  id        String   @id @default(uuid())
+  name      String   @unique
+  // Limites comerciais ainda são decisão em aberto (docs/07): opaco até a primeira regra que os leia.
+  limits    Json
+  price     Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   subscriptions Subscription[]
 
@@ -53,16 +62,18 @@ model Plan {
 }
 
 model Subscription {
-  id                String             @id @default(uuid())
-  tenantId          String
-  planId            String
-  status            SubscriptionStatus @default(TRIALING)
-  currentPeriodEnd  DateTime
-  createdAt         DateTime           @default(now())
+  id               String             @id @default(uuid())
+  tenantId         String             @map("tenant_id")
+  planId           String             @map("plan_id")
+  status           SubscriptionStatus @default(TRIALING)
+  currentPeriodEnd DateTime           @map("current_period_end") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   plan   Plan   @relation(fields: [planId], references: [id])
 
+  // Índice único parcial na migration: no máximo uma assinatura não cancelada por tenant.
   @@index([tenantId])
   @@map("subscriptions")
 }
@@ -72,6 +83,8 @@ enum SubscriptionStatus {
   ACTIVE
   PAST_DUE
   CANCELLED
+
+  @@map("subscription_status")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -79,65 +92,92 @@ enum SubscriptionStatus {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Person {
-  id         String    @id @default(uuid())
-  tenantId   String
-  fullName   String
-  birthDate  DateTime? @db.Date
-  phone      String?
-  cpfHash    String?   @unique // hash do CPF, nunca texto puro
-  cpfLast4   String? // apenas para exibição parcial
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id        String    @id @default(uuid())
+  tenantId  String    @map("tenant_id")
+  fullName  String    @map("full_name")
+  birthDate DateTime? @map("birth_date") @db.Date
+  phone     String?
+  // HMAC-SHA256 do CPF normalizado com chave secreta da aplicação — nunca texto puro nem hash
+  // simples (espaço de CPFs é pequeno o bastante para força bruta). Único por tenant (ADR-0004).
+  cpfHash   String?   @map("cpf_hash")
+  cpfLast4  String?   @map("cpf_last4") // apenas para exibição parcial
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant     Tenant       @relation(fields: [tenantId], references: [id])
-  user       User?
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  user        User?
   personUnits PersonUnit[]
   invitations Invitation[]
 
+  @@unique([tenantId, cpfHash])
   @@index([tenantId])
   @@map("people")
 }
 
 model User {
   id           String     @id @default(uuid())
-  tenantId     String
-  personId     String     @unique
-  email        String
-  passwordHash String?
+  tenantId     String     @map("tenant_id")
+  personId     String     @unique @map("person_id")
+  // Uma conta por pessoa em toda a plataforma: o login recebe email e senha, sem informar
+  // tenant (ADR-0008). Os condomínios do usuário vêm dos memberships (RN-002).
+  email        String     @unique
+  passwordHash String?    @map("password_hash")
   status       UserStatus @default(INVITED)
-  lastLoginAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant      Tenant                  @relation(fields: [tenantId], references: [id])
-  person      Person                  @relation(fields: [personId], references: [id])
-  memberships CondominiumMembership[]
-  reservationsRequested Reservation[] @relation("ReservationRequestedBy")
-  requestsCreated  Request[]          @relation("RequestCreatedBy")
-  requestsReviewed Request[]          @relation("RequestReviewedBy")
-  notifications    Notification[]
-  auditLogs        AuditLog[]
+  tenant                Tenant                  @relation(fields: [tenantId], references: [id])
+  person                Person                  @relation(fields: [personId], references: [id])
+  memberships           CondominiumMembership[]
+  reservationsRequested Reservation[]           @relation("ReservationRequestedBy")
+  requestsCreated       Request[]               @relation("RequestCreatedBy")
+  requestsReviewed      Request[]               @relation("RequestReviewedBy")
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  refreshTokens         RefreshToken[]
+  globalRoles           UserRole[]
 
-  @@unique([tenantId, email])
   @@index([tenantId])
   @@map("users")
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  // Sessões emitidas a partir do mesmo login compartilham a família: se um token já rotacionado
+  // for reapresentado, a família inteira é revogada (ADR-0008).
+  familyId          String    @map("family_id")
+  tokenHash         String    @unique @map("token_hash")
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedByTokenId String?   @map("replaced_by_token_id")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 enum UserStatus {
   ACTIVE
   INVITED
   BLOCKED
+
+  @@map("user_status")
 }
 
 model CondominiumMembership {
-  id             String           @id @default(uuid())
-  userId         String
-  condominiumId  String
-  status         MembershipStatus @default(ACTIVE)
-  createdAt      DateTime         @default(now())
+  id            String           @id @default(uuid())
+  userId        String           @map("user_id")
+  condominiumId String           @map("condominium_id")
+  status        MembershipStatus @default(ACTIVE)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user        User            @relation(fields: [userId], references: [id])
-  condominium Condominium     @relation(fields: [condominiumId], references: [id])
+  user        User             @relation(fields: [userId], references: [id])
+  condominium Condominium      @relation(fields: [condominiumId], references: [id])
   roles       MembershipRole[]
 
   @@unique([userId, condominiumId])
@@ -148,20 +188,38 @@ model CondominiumMembership {
 enum MembershipStatus {
   ACTIVE
   SUSPENDED
+
+  @@map("membership_status")
 }
 
 model Role {
-  id              String   @id @default(uuid())
-  condominiumId   String? // null = role global de plataforma
+  id              String  @id @default(uuid())
+  condominiumId   String? @map("condominium_id") // null = role global de plataforma
   name            String
-  isSystemDefault Boolean  @default(false)
+  isSystemDefault Boolean @default(false) @map("is_system_default")
 
   condominium Condominium?     @relation(fields: [condominiumId], references: [id])
   permissions RolePermission[]
   memberships MembershipRole[]
+  users       UserRole[]
+  invitations Invitation[]
 
+  // NULLS NOT DISTINCT aplicado na migration: role global não repete nome.
   @@unique([condominiumId, name])
   @@map("roles")
+}
+
+// Papéis globais de plataforma (Role.condominiumId nulo). Admin da plataforma não tem
+// membership em condomínio, então o vínculo com o papel é direto no usuário (ADR-0009).
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
 }
 
 model Permission {
@@ -174,8 +232,8 @@ model Permission {
 }
 
 model RolePermission {
-  roleId       String
-  permissionId String
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
 
   role       Role       @relation(fields: [roleId], references: [id])
   permission Permission @relation(fields: [permissionId], references: [id])
@@ -185,8 +243,8 @@ model RolePermission {
 }
 
 model MembershipRole {
-  membershipId String
-  roleId       String
+  membershipId String @map("membership_id")
+  roleId       String @map("role_id")
 
   membership CondominiumMembership @relation(fields: [membershipId], references: [id])
   role       Role                  @relation(fields: [roleId], references: [id])
@@ -197,21 +255,24 @@ model MembershipRole {
 
 model Invitation {
   id            String           @id @default(uuid())
-  tenantId      String
-  condominiumId String
-  personId      String
+  tenantId      String           @map("tenant_id")
+  condominiumId String           @map("condominium_id")
+  personId      String           @map("person_id")
   channel       String // email | phone — canal configurável
   destination   String
-  tokenHash     String           @unique
+  tokenHash     String           @unique @map("token_hash")
   status        InvitationStatus @default(PENDING)
   context       String // ex: "onboarding", "reset_access"
-  expiresAt     DateTime
-  createdAt     DateTime         @default(now())
-  usedAt        DateTime?
+  // Papel concedido no aceite; nulo concede o papel morador (ADR-0020).
+  roleId        String?          @map("role_id")
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt        DateTime?        @map("used_at") @db.Timestamptz(3)
 
   tenant      Tenant      @relation(fields: [tenantId], references: [id])
   condominium Condominium @relation(fields: [condominiumId], references: [id])
   person      Person      @relation(fields: [personId], references: [id])
+  role        Role?       @relation(fields: [roleId], references: [id])
 
   @@index([tenantId])
   @@index([condominiumId])
@@ -223,6 +284,8 @@ enum InvitationStatus {
   ACCEPTED
   EXPIRED
   CANCELLED
+
+  @@map("invitation_status")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -230,31 +293,33 @@ enum InvitationStatus {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Condominium {
-  id         String            @id @default(uuid())
-  tenantId   String
-  name       String
-  legalName  String
-  document   String // CNPJ
-  phone      String?
-  email      String?
-  address    Json
-  settings   Json              @default("{}")
-  status     CondominiumStatus @default(ACTIVE)
-  createdAt  DateTime          @default(now())
-  updatedAt  DateTime          @updatedAt
+  id        String            @id @default(uuid())
+  tenantId  String            @map("tenant_id")
+  name      String
+  legalName String            @map("legal_name")
+  document  String // CNPJ
+  phone     String?
+  email     String?
+  address   Json
+  settings  Json              @default("{}")
+  // Fuso IANA: horário de espaço é hora local do condomínio (ADR-0013).
+  timezone  String            @default("America/Sao_Paulo")
+  status    CondominiumStatus @default(ACTIVE)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant       Tenant                  @relation(fields: [tenantId], references: [id])
-  blocks       Block[]
-  units        Unit[]
-  roles        Role[]
-  memberships  CondominiumMembership[]
-  spaces       Space[]
-  reservations Reservation[]
-  invitations  Invitation[]
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id])
+  blocks         Block[]
+  units          Unit[]
+  roles          Role[]
+  memberships    CondominiumMembership[]
+  spaces         Space[]
+  reservations   Reservation[]
+  invitations    Invitation[]
   communications Communication[]
-  requests     Request[]
-  parkingSpaces ParkingSpace[]
-  auditLogs    AuditLog[]
+  requests       Request[]
+  parkingSpaces  ParkingSpace[]
+  auditLogs      AuditLog[]
 
   @@unique([tenantId, document])
   @@index([tenantId])
@@ -264,11 +329,13 @@ model Condominium {
 enum CondominiumStatus {
   ACTIVE
   SUSPENDED
+
+  @@map("condominium_status")
 }
 
 model Block {
   id            String @id @default(uuid())
-  condominiumId String
+  condominiumId String @map("condominium_id")
   name          String
 
   condominium Condominium @relation(fields: [condominiumId], references: [id])
@@ -280,12 +347,12 @@ model Block {
 
 model Unit {
   id            String     @id @default(uuid())
-  condominiumId String
-  blockId       String? // opcional — nem todo condomínio tem blocos
+  condominiumId String     @map("condominium_id")
+  blockId       String?    @map("block_id") // opcional — nem todo condomínio tem blocos
   identifier    String // ex: "101"
   type          UnitType   @default(APARTMENT)
   status        UnitStatus @default(ACTIVE)
-  createdAt     DateTime   @default(now())
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   condominium   Condominium    @relation(fields: [condominiumId], references: [id])
   block         Block?         @relation(fields: [blockId], references: [id])
@@ -294,6 +361,7 @@ model Unit {
   vehicles      Vehicle[]
   reservations  Reservation[]
 
+  // NULLS NOT DISTINCT aplicado na migration: unidade sem bloco não repete identificador.
   @@unique([condominiumId, blockId, identifier])
   @@index([condominiumId])
   @@map("units")
@@ -302,21 +370,25 @@ model Unit {
 enum UnitType {
   APARTMENT
   // futuro: HOUSE, COMMERCIAL — não implementar sem necessidade real (seção 8 master spec)
+
+  @@map("unit_type")
 }
 
 enum UnitStatus {
   ACTIVE
   INACTIVE
+
+  @@map("unit_status")
 }
 
 model PersonUnit {
   id           String       @id @default(uuid())
-  personId     String
-  unitId       String
-  relationType RelationType
-  startDate    DateTime     @db.Date
-  endDate      DateTime?    @db.Date
-  createdAt    DateTime     @default(now())
+  personId     String       @map("person_id")
+  unitId       String       @map("unit_id")
+  relationType RelationType @map("relation_type")
+  startDate    DateTime     @map("start_date") @db.Date
+  endDate      DateTime?    @map("end_date") @db.Date
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   person Person @relation(fields: [personId], references: [id])
   unit   Unit   @relation(fields: [unitId], references: [id])
@@ -331,6 +403,8 @@ enum RelationType {
   RESIDENT
   TENANT
   DEPENDENT
+
+  @@map("relation_type")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -339,28 +413,32 @@ enum RelationType {
 
 model ParkingSpace {
   id            String   @id @default(uuid())
-  condominiumId String
-  unitId        String?
+  condominiumId String   @map("condominium_id")
+  unitId        String?  @map("unit_id")
   identifier    String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   condominium Condominium @relation(fields: [condominiumId], references: [id])
   unit        Unit?       @relation(fields: [unitId], references: [id])
 
   @@unique([condominiumId, identifier])
+  @@index([unitId])
   @@map("parking_spaces")
 }
 
 model Vehicle {
   id        String   @id @default(uuid())
-  unitId    String
+  unitId    String   @map("unit_id")
   plate     String // VO LicensePlate normalizado na camada de domínio
   model     String?
   color     String?
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   unit Unit @relation(fields: [unitId], references: [id])
 
+  // A mesma placa não é cadastrada duas vezes na mesma unidade.
+  @@unique([unitId, plate])
   @@index([unitId])
   @@map("vehicles")
 }
@@ -371,25 +449,25 @@ model Vehicle {
 
 model Space {
   id                  String      @id @default(uuid())
-  condominiumId       String
+  condominiumId       String      @map("condominium_id")
   name                String
   type                String // ex: "party_hall", "grill", "sports_court" — não hardcode no domínio
-  capacity             Int
-  guestLimit           Int
-  approvalRequired     Boolean     @default(false)
-  reservationDuration  Int // minutos
-  minimumAdvance       Int // minutos
-  maximumAdvance       Int // minutos
-  cancellationPolicy   Json        @default("{}")
-  reservationLimit     Int? // maxReservationsPerPeriod
-  fee                  Decimal?    @db.Decimal(10, 2) // cobrança externa — apenas referência
-  status               SpaceStatus @default(ACTIVE)
-  createdAt            DateTime    @default(now())
+  capacity            Int
+  guestLimit          Int         @map("guest_limit")
+  approvalRequired    Boolean     @default(false) @map("approval_required")
+  reservationDuration Int         @map("reservation_duration") // minutos
+  minimumAdvance      Int         @map("minimum_advance") // minutos
+  maximumAdvance      Int         @map("maximum_advance") // minutos
+  cancellationPolicy  Json        @default("{}") @map("cancellation_policy")
+  reservationLimit    Int?        @map("reservation_limit") // maxReservationsPerPeriod
+  fee                 Decimal?    @db.Decimal(10, 2) // cobrança externa — apenas referência
+  status              SpaceStatus @default(ACTIVE)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  condominium Condominium              @relation(fields: [condominiumId], references: [id])
-  schedules   SpaceSchedule[]
-  exceptions  SpaceScheduleException[]
-  blocks      SpaceBlock[]
+  condominium  Condominium              @relation(fields: [condominiumId], references: [id])
+  schedules    SpaceSchedule[]
+  exceptions   SpaceScheduleException[]
+  blocks       SpaceBlock[]
   reservations Reservation[]
 
   @@index([condominiumId])
@@ -399,14 +477,16 @@ model Space {
 enum SpaceStatus {
   ACTIVE
   INACTIVE
+
+  @@map("space_status")
 }
 
 model SpaceSchedule {
   id        String @id @default(uuid())
-  spaceId   String
+  spaceId   String @map("space_id")
   weekday   Int // 0=domingo .. 6=sábado
-  startTime String // "08:00"
-  endTime   String // "22:00"
+  startTime String @map("start_time") // "08:00"
+  endTime   String @map("end_time") // "22:00"
 
   space Space @relation(fields: [spaceId], references: [id])
 
@@ -416,11 +496,11 @@ model SpaceSchedule {
 
 model SpaceScheduleException {
   id        String   @id @default(uuid())
-  spaceId   String
+  spaceId   String   @map("space_id")
   date      DateTime @db.Date
-  isClosed  Boolean  @default(true)
-  startTime String?
-  endTime   String?
+  isClosed  Boolean  @default(true) @map("is_closed")
+  startTime String?  @map("start_time")
+  endTime   String?  @map("end_time")
 
   space Space @relation(fields: [spaceId], references: [id])
 
@@ -430,12 +510,12 @@ model SpaceScheduleException {
 
 model SpaceBlock {
   id        String   @id @default(uuid())
-  spaceId   String
-  startAt   DateTime
-  endAt     DateTime
+  spaceId   String   @map("space_id")
+  startAt   DateTime @map("start_at") @db.Timestamptz(3)
+  endAt     DateTime @map("end_at") @db.Timestamptz(3)
   reason    String
-  createdBy String
-  createdAt DateTime @default(now())
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   space Space @relation(fields: [spaceId], references: [id])
 
@@ -448,32 +528,32 @@ model SpaceBlock {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Reservation {
-  id                 String            @id @default(uuid())
-  condominiumId      String
-  spaceId            String
-  unitId             String
-  requestedByUserId  String
-  status             ReservationStatus @default(PENDING)
-  startAt            DateTime
-  endAt              DateTime
-  expiresAt          DateTime?
-  guestCount         Int               @default(0)
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  id                String            @id @default(uuid())
+  condominiumId     String            @map("condominium_id")
+  spaceId           String            @map("space_id")
+  unitId            String            @map("unit_id")
+  requestedByUserId String            @map("requested_by_user_id")
+  status            ReservationStatus @default(PENDING)
+  startAt           DateTime          @map("start_at") @db.Timestamptz(3)
+  endAt             DateTime          @map("end_at") @db.Timestamptz(3)
+  expiresAt         DateTime?         @map("expires_at") @db.Timestamptz(3)
+  guestCount        Int               @default(0) @map("guest_count")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  condominium Condominium                  @relation(fields: [condominiumId], references: [id])
-  space       Space                        @relation(fields: [spaceId], references: [id])
-  unit        Unit                         @relation(fields: [unitId], references: [id])
-  requestedBy User                         @relation("ReservationRequestedBy", fields: [requestedByUserId], references: [id])
-  guests      ReservationGuest[]
+  condominium     Condominium                 @relation(fields: [condominiumId], references: [id])
+  space           Space                       @relation(fields: [spaceId], references: [id])
+  unit            Unit                        @relation(fields: [unitId], references: [id])
+  requestedBy     User                        @relation("ReservationRequestedBy", fields: [requestedByUserId], references: [id])
+  guests          ReservationGuest[]
   visitorVehicles ReservationVisitorVehicle[]
 
+  // Constraint de exclusão contra sobreposição de horário no mesmo espaço, apenas para
+  // reservas ativas (PENDING/CONFIRMED), criada no SQL da migration (Prisma não gera EXCLUDE)
+  // — ver docs/01-domain-model.md §7 e prisma/migrations_manual/001_reservation_no_overlap.sql.
   @@index([condominiumId])
   @@index([spaceId, startAt, endAt])
   @@index([unitId])
-  // Constraint de exclusão contra sobreposição de horário no mesmo espaço,
-  // apenas para reservas ativas (PENDING/CONFIRMED). Criada via migration manual
-  // (Prisma não gera EXCLUDE nativamente) — ver docs/01-domain-model.md §7.
   @@map("reservations")
 }
 
@@ -484,11 +564,13 @@ enum ReservationStatus {
   CANCELLED
   EXPIRED
   COMPLETED
+
+  @@map("reservation_status")
 }
 
 model ReservationGuest {
   id            String  @id @default(uuid())
-  reservationId String
+  reservationId String  @map("reservation_id")
   name          String
   phone         String?
 
@@ -500,7 +582,7 @@ model ReservationGuest {
 
 model ReservationVisitorVehicle {
   id            String  @id @default(uuid())
-  reservationId String
+  reservationId String  @map("reservation_id")
   plate         String
   model         String?
 
@@ -516,12 +598,12 @@ model ReservationVisitorVehicle {
 
 model Communication {
   id            String    @id @default(uuid())
-  condominiumId String
+  condominiumId String    @map("condominium_id")
   title         String
   body          String
-  publishedAt   DateTime?
-  createdBy     String
-  createdAt     DateTime  @default(now())
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
+  createdBy     String    @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   condominium Condominium             @relation(fields: [condominiumId], references: [id])
   audiences   CommunicationAudience[]
@@ -531,10 +613,10 @@ model Communication {
 }
 
 model CommunicationAudience {
-  id              String              @id @default(uuid())
-  communicationId String
+  id              String        @id @default(uuid())
+  communicationId String        @map("communication_id")
   scope           AudienceScope
-  targetId        String? // null quando scope=CONDOMINIUM; blockId/unitId/userId conforme scope
+  targetId        String?       @map("target_id") // null quando scope=CONDOMINIUM; blockId/unitId/userId conforme scope
 
   communication Communication @relation(fields: [communicationId], references: [id])
 
@@ -547,33 +629,39 @@ enum AudienceScope {
   BLOCK
   UNIT
   USERS
+
+  @@map("audience_scope")
 }
 
 model Notification {
   id        String    @id @default(uuid())
-  tenantId  String
-  userId    String
+  tenantId  String    @map("tenant_id")
+  userId    String    @map("user_id")
   type      String
   payload   Json
-  createdAt DateTime  @default(now())
-  readAt    DateTime?
+  // Evento de origem (ex. "reservation.approved:<id>"): reprocessar o mesmo evento não duplica
+  // a notificação do mesmo usuário (ADR-0017).
+  sourceKey String    @map("source_key")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
 
-  tenant     Tenant                @relation(fields: [tenantId], references: [id])
-  user       User                  @relation(fields: [userId], references: [id])
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id])
+  user       User                   @relation(fields: [userId], references: [id])
   deliveries NotificationDelivery[]
 
+  @@unique([userId, sourceKey])
   @@index([tenantId])
-  @@index([userId])
+  @@index([userId, createdAt])
   @@map("notifications")
 }
 
 model NotificationDelivery {
-  id             String             @id @default(uuid())
-  notificationId String
+  id             String              @id @default(uuid())
+  notificationId String              @map("notification_id")
   channel        NotificationChannel
-  status         DeliveryStatus     @default(PENDING)
-  attemptedAt    DateTime?
-  errorReason    String?
+  status         DeliveryStatus      @default(PENDING)
+  attemptedAt    DateTime?           @map("attempted_at") @db.Timestamptz(3)
+  errorReason    String?             @map("error_reason")
 
   notification Notification @relation(fields: [notificationId], references: [id])
 
@@ -586,12 +674,16 @@ enum NotificationChannel {
   WHATSAPP
   SMS
   PUSH
+
+  @@map("notification_channel")
 }
 
 enum DeliveryStatus {
   PENDING
   SENT
   FAILED
+
+  @@map("delivery_status")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -600,14 +692,14 @@ enum DeliveryStatus {
 
 model Request {
   id                String        @id @default(uuid())
-  condominiumId     String
-  requestedByUserId String
+  condominiumId     String        @map("condominium_id")
+  requestedByUserId String        @map("requested_by_user_id")
   type              String // RESIDENT_UPDATE | RESIDENT_CREATE | VEHICLE_UPDATE | ...
   payload           Json
   status            RequestStatus @default(PENDING)
-  reviewedByUserId  String?
-  reviewedAt        DateTime?
-  createdAt         DateTime      @default(now())
+  reviewedByUserId  String?       @map("reviewed_by_user_id")
+  reviewedAt        DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   condominium Condominium @relation(fields: [condominiumId], references: [id])
   requestedBy User        @relation("RequestCreatedBy", fields: [requestedByUserId], references: [id])
@@ -621,6 +713,8 @@ enum RequestStatus {
   PENDING
   APPROVED
   REJECTED
+
+  @@map("request_status")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -629,16 +723,16 @@ enum RequestStatus {
 
 model AuditLog {
   id            String   @id @default(uuid())
-  tenantId      String
-  condominiumId String?
-  actorUserId   String?
+  tenantId      String   @map("tenant_id")
+  condominiumId String?  @map("condominium_id")
+  actorUserId   String?  @map("actor_user_id")
   action        String
   resource      String
-  resourceId    String
+  resourceId    String   @map("resource_id")
   before        Json?
   after         Json?
-  requestId     String
-  createdAt     DateTime @default(now())
+  requestId     String   @map("request_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id])
   condominium Condominium? @relation(fields: [condominiumId], references: [id])
