@@ -20,7 +20,10 @@ npm ci                      # instala dependências, gera o Prisma Client e ativ
 cp apps/api/.env.example apps/api/.env
 docker compose up -d        # Postgres 17 (5432), Redis 7 (6379) e Jaeger (16686, OTLP 4318)
 npm run prisma:migrate:deploy --workspace @condominio/api
+npm run prisma:seed --workspace @condominio/api   # permissões, tenant e papel da plataforma
 ```
+
+Depois, crie o primeiro admin da plataforma (ver [Primeiro acesso](#primeiro-acesso)).
 
 ## Banco de dados (Prisma 7)
 
@@ -105,6 +108,29 @@ npm run start:dev --workspace @condominio/api
 - Swagger: `http://localhost:3000/api/docs`
 - Traces (com OTEL_ENABLED=true): `http://localhost:16686`
 - Rotas de produto: prefixo `/api/v1` (ver `docs/04-api.md`)
+
+## Primeiro acesso
+
+Instalação nova não tem nenhuma conta, e todo acesso nasce de convite (ADR-0024). Com o seed
+aplicado, defina no `apps/api/.env` `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_NAME` e
+`PLATFORM_ADMIN_PASSWORD` (de 10 a 128 caracteres) e crie o admin da plataforma:
+
+```bash
+npm run platform:admin --workspace @condominio/api
+```
+
+Só esse comando lê as três variáveis; a API não usa. Rodar de novo não duplica nada e nunca troca a
+senha de uma conta que já existe. Depois de criar, tire a senha do `.env`.
+
+Com a API e o frontend no ar, entre em `http://localhost:3001` com esse email e senha:
+
+1. Em **Planos**, crie um plano.
+2. Em **Clientes**, crie o cliente, abra a assinatura e cadastre o condomínio.
+3. No condomínio, **Convidar síndico** mostra o link de primeiro acesso. Sem provedor de email
+   (pendência do docs/07), o link é copiado e enviado à pessoa, que define a senha e entra já
+   administrando o condomínio.
+4. O síndico monta a **Estrutura** (blocos, unidades e vagas), os **Espaços** e os **Moradores**, e
+   convida as pessoas em **Convites**.
 
 ## Testes
 

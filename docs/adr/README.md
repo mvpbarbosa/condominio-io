@@ -29,6 +29,7 @@ como `Substituído por ADR-XXXX`).
 | [0021](0021-plataforma-tenants-planos-e-assinaturas.md)   | Plataforma: tenants, planos e assinaturas           | Aceito |
 | [0022](0022-garagem-vagas-e-veiculos.md)                  | Garagem: vagas e veículos                           | Aceito |
 | [0023](0023-frontend-nextjs-e-sessao-no-servidor.md)      | Frontend Next.js com a sessão no servidor           | Aceito |
+| [0024](0024-primeiro-admin-da-plataforma.md)              | Primeiro admin da plataforma por comando            | Aceito |
 
 ## Template
 
