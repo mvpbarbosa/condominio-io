@@ -42,14 +42,7 @@ import { CondominiumContextGuard } from '../guards/condominium-context.guard';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SessionResponseDto } from '../dto/auth.dto';
-
-// Mesmo limite do login: aceitar convite é rota pública com token adivinhável por tentativa.
-const INVITE_RATE_LIMIT = {
-  default: {
-    limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
-    ttl: Number(process.env.AUTH_RATE_LIMIT_TTL_MS ?? 60_000),
-  },
-};
+import { AUTH_RATE_LIMIT } from '../auth-rate-limit';
 
 @ApiTags('invitations')
 @Controller('invitations')
@@ -103,7 +96,8 @@ export class InvitationsController {
   }
 
   @Post(':token/accept')
-  @Throttle(INVITE_RATE_LIMIT)
+  // Mesmo limite do login: aceitar convite é rota pública com token adivinhável por tentativa.
+  @Throttle(AUTH_RATE_LIMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Define a senha pelo convite e abre a sessão' })
   @ApiOkResponse({ type: SessionResponseDto })

@@ -59,4 +59,11 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
       data: { revokedAt: at },
     });
   }
+
+  async revokeAllForUser(userId: string, at: Date): Promise<void> {
+    await this.prisma.client().refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: at },
+    });
+  }
 }

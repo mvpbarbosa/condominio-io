@@ -23,6 +23,7 @@ import { AcceptInvitationUseCase } from './application/use-cases/accept-invitati
 import { CreateInvitationUseCase } from './application/use-cases/create-invitation.use-case';
 import { CreateRoleUseCase } from './application/use-cases/create-role.use-case';
 import { ListInvitationsUseCase } from './application/use-cases/list-invitations.use-case';
+import { ChangePasswordUseCase } from './application/use-cases/change-password.use-case';
 import { GetMeUseCase } from './application/use-cases/get-me.use-case';
 import { InviteCondominiumManagerUseCase } from './application/use-cases/invite-condominium-manager.use-case';
 import { ListRolesUseCase } from './application/use-cases/list-roles.use-case';
@@ -76,6 +77,7 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
     RefreshSessionUseCase,
     LogoutUseCase,
     GetMeUseCase,
+    ChangePasswordUseCase,
     CreateRoleUseCase,
     UpdateRolePermissionsUseCase,
     ListRolesUseCase,
