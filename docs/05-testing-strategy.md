@@ -110,7 +110,12 @@ da plataforma, sem condomínio, cria um plano e um cliente, abre e ativa a assin
 condomínio e convida o primeiro síndico, que entra pelo link já com a administração do condomínio
 novo; suspender o cliente tira o acesso dele no login. Em `apps/web/test/e2e/spaces.e2e.ts`, o síndico
 muda as regras de um espaço pela página dele, fecha um sábado com uma exceção e bloqueia a manhã de
-outro, e o morador não encontra horário no sábado fechado nem na manhã bloqueada ao reservar.
+outro, e o morador não encontra horário no sábado fechado nem na manhã bloqueada ao reservar. A
+troca de senha tem E2E na API (`apps/api/test/e2e/password.e2e.ts`: as outras sessões caem, a senha
+antiga deixa de entrar, senha atual errada responde 403) e no navegador
+(`apps/web/test/e2e/account.e2e.ts`: Minha conta mostra os dados e troca a senha sem tirar a pessoa
+da tela). Os dois usam uma conta criada por convite no próprio arquivo, para não mexer na senha das
+contas compartilhadas do seed.
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

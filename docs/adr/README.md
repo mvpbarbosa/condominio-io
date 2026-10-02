@@ -30,6 +30,7 @@ como `Substituído por ADR-XXXX`).
 | [0022](0022-garagem-vagas-e-veiculos.md)                  | Garagem: vagas e veículos                           | Aceito |
 | [0023](0023-frontend-nextjs-e-sessao-no-servidor.md)      | Frontend Next.js com a sessão no servidor           | Aceito |
 | [0024](0024-primeiro-admin-da-plataforma.md)              | Primeiro admin da plataforma por comando            | Aceito |
+| [0025](0025-troca-de-senha-encerra-as-sessoes.md)         | Troca de senha encerra todas as sessões             | Aceito |
 
 ## Template
 
