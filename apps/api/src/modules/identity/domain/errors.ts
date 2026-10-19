@@ -26,6 +26,16 @@ export class InvalidCredentialsError extends DomainError {
   }
 }
 
+// Fora do 401 de propósito: quem chama já está autenticado, e 401 faria o cliente tratar a senha
+// errada como sessão vencida.
+export class CurrentPasswordInvalidError extends DomainError {
+  readonly code = 'CURRENT_PASSWORD_INVALID';
+
+  constructor() {
+    super('Current password does not match');
+  }
+}
+
 export class SessionInvalidError extends DomainError {
   readonly code = 'SESSION_INVALID';
 

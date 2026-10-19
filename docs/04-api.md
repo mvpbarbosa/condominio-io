@@ -91,6 +91,7 @@ produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 | GET    | `/invitations`               | `identity.invite`       |
 | GET    | `/me`                        | autenticado             |
 | GET    | `/me/memberships`            | autenticado             |
+| POST   | `/me/password`               | autenticado             |
 
 ### Sessão
 
@@ -118,6 +119,12 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 - Senha certa em tenant suspenso ou cancelado responde 403 `TENANT_ACCESS_BLOCKED`, e o refresh
   também; a família de sessões continua viva para quando a plataforma reativar o tenant (ADR-0021).
 - Rotas de `/auth` têm limite de 10 requisições por minuto por IP.
+- `POST /me/password` recebe `{ currentPassword, newPassword }` e responde 204. A senha nova segue
+  as regras do primeiro acesso (10 a 128 caracteres); fora disso, 400 `VALIDATION_ERROR`. Senha atual
+  errada responde 403 `CURRENT_PASSWORD_INVALID`, e não 401, porque quem chama já está autenticado.
+  A troca revoga todas as sessões do usuário, inclusive a de quem trocou, que entra de novo com a
+  senha nova. Tem o mesmo limite de requisições do login e entra na trilha de auditoria do tenant
+  do usuário (ADR-0025).
 
 ### Convite e primeiro acesso
 

@@ -28,7 +28,7 @@ describe('menu', () => {
         platformPermissions: ['platform.tenant.manage', 'platform.plan.manage'],
         hasCondominium: false,
       }),
-    ).toEqual(['Painel', 'Notificações', 'Clientes', 'Planos']);
+    ).toEqual(['Painel', 'Notificações', 'Minha conta', 'Clientes', 'Planos']);
   });
 
   it('morador vê o dia a dia do condomínio, sem administração nem plataforma', () => {
@@ -37,7 +37,15 @@ describe('menu', () => {
         permissions: ['reservation.read', 'vehicle.read', 'space.read'],
         hasCondominium: true,
       }),
-    ).toEqual(['Painel', 'Reservas', 'Comunicados', 'Notificações', 'Veículos', 'Pedidos']);
+    ).toEqual([
+      'Painel',
+      'Reservas',
+      'Comunicados',
+      'Notificações',
+      'Veículos',
+      'Pedidos',
+      'Minha conta',
+    ]);
   });
 });
 

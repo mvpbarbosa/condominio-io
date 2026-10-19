@@ -288,4 +288,19 @@ describe('PrismaRefreshTokenRepository', () => {
     const untouched = await refreshTokens.findByHash('hash-3');
     expect(untouched?.isActive(NOW)).toBe(true);
   });
+
+  it('revoga todas as sessões do usuário sem tocar nas de outra pessoa', async () => {
+    const owner = await seedTenant('a');
+    const other = await seedTenant('b');
+    await refreshTokens.save(issue(owner, 'hash-1'));
+    await refreshTokens.save(issue(owner, 'hash-2'));
+    await refreshTokens.save(issue(other, 'hash-3'));
+
+    await refreshTokens.revokeAllForUser(owner.userId, NOW);
+
+    await expect(refreshTokens.findByHash('hash-1')).resolves.toMatchObject({ revokedAt: NOW });
+    await expect(refreshTokens.findByHash('hash-2')).resolves.toMatchObject({ revokedAt: NOW });
+    const untouched = await refreshTokens.findByHash('hash-3');
+    expect(untouched?.isActive(NOW)).toBe(true);
+  });
 });

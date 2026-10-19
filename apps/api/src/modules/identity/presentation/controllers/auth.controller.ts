@@ -6,18 +6,10 @@ import type { SessionTokens } from '../../application/dto/session';
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import { LogoutUseCase } from '../../application/use-cases/logout.use-case';
 import { RefreshSessionUseCase } from '../../application/use-cases/refresh-session.use-case';
+import { AUTH_RATE_LIMIT } from '../auth-rate-limit';
 import { LoginDto, RefreshSessionDto, SessionResponseDto } from '../dto/auth.dto';
 
-// Limite mais apertado que o global: são as rotas alvo de força bruta (docs/06). Metadata de
-// decorator é estática, por isso este é o único ponto que lê process.env direto; os valores
-// também passam pela validação de ambiente para ficarem documentados.
-const AUTH_RATE_LIMIT = {
-  default: {
-    limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
-    ttl: Number(process.env.AUTH_RATE_LIMIT_TTL_MS ?? 60_000),
-  },
-};
-
+// Limite mais apertado que o global: são as rotas alvo de força bruta (docs/06).
 @ApiTags('auth')
 @Throttle(AUTH_RATE_LIMIT)
 @Controller('auth')
