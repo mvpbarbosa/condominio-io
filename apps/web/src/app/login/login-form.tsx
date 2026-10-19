@@ -58,7 +58,7 @@ export function LoginForm({ next }: { next: string }) {
           {...register('password')}
         />
       </Field>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" loading={isSubmitting}>
         {isSubmitting ? 'Entrando...' : 'Entrar'}
       </Button>
     </form>

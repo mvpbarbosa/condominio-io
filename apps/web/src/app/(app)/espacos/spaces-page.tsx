@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Alert, Badge, Card, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { useSpaceActions } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
 import { type Space, useSpaces } from '@/lib/api/reservations';
@@ -62,7 +62,7 @@ function SpaceRow({
             <Button
               size="sm"
               variant="destructive"
-              disabled={busy}
+              loading={busy}
               onClick={() => {
                 onStatus('INACTIVE');
                 setConfirming(false);
@@ -85,7 +85,7 @@ function SpaceRow({
               Desativar
             </Button>
           ) : (
-            <Button size="sm" disabled={busy} onClick={() => onStatus('ACTIVE')}>
+            <Button size="sm" loading={busy} onClick={() => onStatus('ACTIVE')}>
               Reativar
             </Button>
           )
@@ -100,11 +100,6 @@ export function SpacesPage() {
   const condominiumId = membership?.condominiumId;
   const spaces = useSpaces(condominiumId);
   const { setStatus } = useSpaceActions(condominiumId);
-  const failure = setStatus.error
-    ? errorMessage(setStatus.error, 'Não foi possível salvar.')
-    : spaces.error
-      ? errorMessage(spaces.error)
-      : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -121,7 +116,12 @@ export function SpacesPage() {
         ) : null}
       </div>
 
-      {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {setStatus.error ? (
+        <Alert tone="error">{errorMessage(setStatus.error, 'Não foi possível salvar.')}</Alert>
+      ) : null}
+      {spaces.error ? (
+        <RetryAlert message={errorMessage(spaces.error)} onRetry={() => void spaces.refetch()} />
+      ) : null}
 
       <Card>
         {spaces.data && spaces.data.length > 0 ? (
@@ -137,9 +137,11 @@ export function SpacesPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {spaces.isPending ? 'Carregando...' : 'Nenhum espaço cadastrado ainda.'}
-          </EmptyState>
+          <ListStatus
+            pending={spaces.isPending}
+            failed={Boolean(spaces.error)}
+            empty="Nenhum espaço cadastrado ainda."
+          />
         )}
       </Card>
     </div>

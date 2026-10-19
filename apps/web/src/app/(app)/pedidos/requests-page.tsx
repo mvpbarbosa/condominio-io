@@ -3,7 +3,8 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { MaskedInput } from '@/components/ui/masked-input';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import {
   type ChangeRequest,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/api/people';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
+import { isValidPhone, maskPhone, onlyDigits } from '@/lib/masks';
 import { describeChange, formatPhone, REQUEST_STATUS } from '@/lib/people-labels';
 import { cn } from '@/lib/utils';
 
@@ -30,10 +32,14 @@ function OpenRequest() {
     setSent(false);
     const payload = {
       fullName: fullName.trim() || undefined,
-      phone: phone.trim() || undefined,
+      phone: phone ? onlyDigits(phone) : undefined,
     };
     if (!payload.fullName && !payload.phone) {
       setFailure('Informe o que deve mudar: o nome, o telefone ou os dois.');
+      return;
+    }
+    if (phone && !isValidPhone(phone)) {
+      setFailure('Informe o telefone com DDD, como (11) 91234-5678.');
       return;
     }
     try {
@@ -72,15 +78,18 @@ function OpenRequest() {
             />
           </Field>
           <Field label="Novo telefone" htmlFor="request-phone">
-            <Input
+            <MaskedInput
               id="request-phone"
+              type="tel"
               inputMode="tel"
+              placeholder="(00) 00000-0000"
+              mask={maskPhone}
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
+              onValueChange={setPhone}
             />
           </Field>
         </div>
-        <Button type="submit" className="self-start" disabled={open.isPending}>
+        <Button type="submit" className="self-start" loading={open.isPending}>
           {open.isPending ? 'Enviando...' : 'Enviar pedido'}
         </Button>
       </form>
@@ -130,7 +139,7 @@ function RequestRow({
               <Button
                 size="sm"
                 variant={confirming === 'approve' ? 'primary' : 'destructive'}
-                disabled={busy}
+                loading={busy}
                 onClick={() => {
                   onReview(confirming);
                   setConfirming(undefined);
@@ -178,7 +187,6 @@ export function RequestsPage() {
       ]
     : [];
 
-  const failure = review.error ?? requests.error;
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">Pedidos</h1>
@@ -211,7 +219,17 @@ export function RequestsPage() {
         </div>
       ) : null}
 
-      {failure ? <Alert tone="error">{errorMessage(failure)}</Alert> : null}
+      {review.error ? (
+        <Alert tone="error">
+          {errorMessage(review.error, 'Não foi possível analisar o pedido.')}
+        </Alert>
+      ) : null}
+      {requests.error ? (
+        <RetryAlert
+          message={errorMessage(requests.error)}
+          onRetry={() => void requests.refetch()}
+        />
+      ) : null}
 
       <Card>
         <CardTitle className="mb-2">
@@ -231,13 +249,13 @@ export function RequestsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {requests.isPending
-              ? 'Carregando...'
-              : tab === 'PENDING'
-                ? 'Nenhum pedido aguardando análise.'
-                : 'Nenhum pedido por aqui.'}
-          </EmptyState>
+          <ListStatus
+            pending={requests.isPending}
+            failed={Boolean(requests.error)}
+            empty={
+              tab === 'PENDING' ? 'Nenhum pedido aguardando análise.' : 'Nenhum pedido por aqui.'
+            }
+          />
         )}
       </Card>
     </div>

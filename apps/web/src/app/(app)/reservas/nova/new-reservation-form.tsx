@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Alert, Card, CardTitle } from '@/components/ui/surface';
-import { ApiError } from '@/lib/api/client';
+import { MaskedInput } from '@/components/ui/masked-input';
+import { Alert, Card, CardTitle, LoadingState, RetryAlert } from '@/components/ui/surface';
+import { ApiError, errorMessage } from '@/lib/api/client';
 import {
   policyMessage,
   useAvailability,
@@ -16,6 +17,8 @@ import {
 } from '@/lib/api/reservations';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatTime } from '@/lib/format';
+import { isValidPhone, isValidPlate, maskPhone, maskPlate, onlyDigits } from '@/lib/masks';
+import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 interface Guest {
@@ -66,6 +69,14 @@ export function NewReservationForm() {
       setFailure('Escolha o espaço, o horário e a unidade.');
       return;
     }
+    if (guests.some((guest) => guest.phone && !isValidPhone(guest.phone))) {
+      setFailure('Confira o telefone dos convidados: use DDD e número, como (11) 91234-5678.');
+      return;
+    }
+    if (vehicles.some((vehicle) => vehicle.plate && !isValidPlate(vehicle.plate))) {
+      setFailure('Confira as placas dos veículos: use o formato ABC1234 ou ABC1D23.');
+      return;
+    }
     try {
       await create.mutateAsync({
         spaceId: space.id,
@@ -74,25 +85,25 @@ export function NewReservationForm() {
         endAt: slot.endAt,
         guests: guests
           .filter((guest) => guest.name.trim())
-          .map((guest) => ({ name: guest.name.trim(), phone: guest.phone.trim() || undefined })),
+          .map((guest) => ({
+            name: guest.name.trim(),
+            phone: guest.phone ? onlyDigits(guest.phone) : undefined,
+          })),
         visitorVehicles: vehicles
-          .filter((vehicle) => vehicle.plate.trim())
+          .filter((vehicle) => vehicle.plate)
           .map((vehicle) => ({
-            plate: vehicle.plate.trim(),
+            plate: vehicle.plate,
             model: vehicle.model.trim() || undefined,
           })),
       });
+      showToast(space.approvalRequired ? 'Reserva enviada para aprovação.' : 'Reserva confirmada.');
       router.push('/reservas');
     } catch (error) {
-      if (error instanceof ApiError) {
-        setFailure(
-          error.code === 'RESERVATION_POLICY_VIOLATION'
-            ? policyMessage(error.details, error.message)
-            : error.message,
-        );
-        return;
-      }
-      setFailure('Não foi possível reservar agora.');
+      setFailure(
+        error instanceof ApiError && error.code === 'RESERVATION_POLICY_VIOLATION'
+          ? policyMessage(error.details, error.message)
+          : errorMessage(error, 'Não foi possível reservar agora.'),
+      );
     }
   };
 
@@ -100,6 +111,15 @@ export function NewReservationForm() {
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">Nova reserva</h1>
       {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {spaces.error || units.error ? (
+        <RetryAlert
+          message={errorMessage(spaces.error ?? units.error)}
+          onRetry={() => {
+            void spaces.refetch();
+            void units.refetch();
+          }}
+        />
+      ) : null}
 
       <Card className="flex flex-col gap-4">
         <CardTitle>Espaço e data</CardTitle>
@@ -148,7 +168,12 @@ export function NewReservationForm() {
         <Card className="flex flex-col gap-3">
           <CardTitle>Horário</CardTitle>
           {availability.isPending ? (
-            <p className="text-sm text-muted-foreground">Carregando horários...</p>
+            <LoadingState>Carregando horários...</LoadingState>
+          ) : availability.error ? (
+            <RetryAlert
+              message={errorMessage(availability.error)}
+              onRetry={() => void availability.refetch()}
+            />
           ) : slots.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum horário livre nesta data.</p>
           ) : (
@@ -210,16 +235,15 @@ export function NewReservationForm() {
                   )
                 }
               />
-              <Input
+              <MaskedInput
                 aria-label={`Telefone do convidado ${index + 1}`}
+                type="tel"
+                inputMode="tel"
                 placeholder="Telefone (opcional)"
+                mask={maskPhone}
                 value={guest.phone}
-                onChange={(event) =>
-                  setGuests(
-                    guests.map((item, i) =>
-                      i === index ? { ...item, phone: event.target.value } : item,
-                    ),
-                  )
+                onValueChange={(phone) =>
+                  setGuests(guests.map((item, i) => (i === index ? { ...item, phone } : item)))
                 }
               />
               <Button
@@ -248,16 +272,15 @@ export function NewReservationForm() {
           <legend className="mb-1 text-sm font-medium">Veículos de visitantes</legend>
           {vehicles.map((vehicle, index) => (
             <div key={index} className="flex gap-2">
-              <Input
+              <MaskedInput
                 aria-label={`Placa do veículo ${index + 1}`}
+                className="font-mono uppercase"
                 placeholder="Placa"
+                autoComplete="off"
+                mask={maskPlate}
                 value={vehicle.plate}
-                onChange={(event) =>
-                  setVehicles(
-                    vehicles.map((item, i) =>
-                      i === index ? { ...item, plate: event.target.value } : item,
-                    ),
-                  )
+                onValueChange={(plate) =>
+                  setVehicles(vehicles.map((item, i) => (i === index ? { ...item, plate } : item)))
                 }
               />
               <Input
@@ -295,7 +318,7 @@ export function NewReservationForm() {
       </Card>
 
       <div className="flex gap-3">
-        <Button type="submit" disabled={create.isPending || !slotStart || !chosenUnit}>
+        <Button type="submit" loading={create.isPending} disabled={!slotStart || !chosenUnit}>
           {create.isPending ? 'Reservando...' : 'Reservar'}
         </Button>
         <Button variant="secondary" onClick={() => router.push('/reservas')}>

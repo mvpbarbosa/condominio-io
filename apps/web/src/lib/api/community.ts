@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { Communication, Notification, Page } from './types';
-import { fetchAllUnits } from './units';
 
 export type AudienceScope = 'CONDOMINIUM' | 'BLOCK' | 'UNIT' | 'USERS';
 
@@ -73,6 +72,7 @@ export function useSaveCommunication(condominiumId: string | undefined) {
             body: input,
           }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['communications', condominiumId] }),
+    meta: { success: 'Comunicado salvo.' },
   });
 }
 
@@ -82,6 +82,7 @@ export function usePublishCommunication(condominiumId: string | undefined) {
     mutationFn: (id: string) =>
       api<CommunicationDetail>(`communications/${id}/publish`, { method: 'POST', condominiumId }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['communications', condominiumId] }),
+    meta: { success: 'Comunicado publicado. Quem está no público recebe a notificação.' },
   });
 }
 
@@ -93,16 +94,6 @@ export function useBlocks(condominiumId: string | undefined, enabled: boolean) {
       const blocks = await api<Named[] | Page<Named>>(`condominiums/${condominiumId}/blocks`);
       return Array.isArray(blocks) ? blocks : blocks.data;
     },
-  });
-}
-
-// Mesma chave e mesma busca das telas de estrutura; aqui só se lê o nome de cada unidade.
-export function useUnits(condominiumId: string | undefined, enabled: boolean) {
-  return useQuery({
-    queryKey: ['units', condominiumId],
-    enabled: Boolean(condominiumId) && enabled,
-    queryFn: () => fetchAllUnits(condominiumId as string),
-    select: (units) => units.map((unit): Named => ({ id: unit.id, name: unit.identifier })),
   });
 }
 
@@ -135,6 +126,7 @@ export function useMarkNotifications() {
     markAllRead: useMutation({
       mutationFn: () => api<{ updated: number }>('notifications/read-all', { method: 'POST' }),
       onSuccess: refresh,
+      meta: { success: 'Todas as notificações foram marcadas como lidas.' },
     }),
   };
 }
@@ -155,11 +147,13 @@ export function useVehicleActions(condominiumId: string | undefined, unitId: str
       mutationFn: (vehicle: { plate: string; model?: string; color?: string }) =>
         api<Vehicle>(`units/${unitId}/vehicles`, { method: 'POST', condominiumId, body: vehicle }),
       onSuccess: refresh,
+      meta: { success: 'Veículo cadastrado.' },
     }),
     remove: useMutation({
       mutationFn: (vehicleId: string) =>
         api<void>(`units/${unitId}/vehicles/${vehicleId}`, { method: 'DELETE', condominiumId }),
       onSuccess: refresh,
+      meta: { success: 'Veículo removido.' },
     }),
   };
 }

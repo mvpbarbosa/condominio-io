@@ -2,7 +2,8 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Badge, Card, EmptyState } from '@/components/ui/surface';
+import { Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
+import { errorMessage } from '@/lib/api/client';
 import { useCommunications } from '@/lib/api/community';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
@@ -28,6 +29,13 @@ export function CommunicationsPage() {
           </Link>
         ) : null}
       </div>
+
+      {communications.error ? (
+        <RetryAlert
+          message={errorMessage(communications.error)}
+          onRetry={() => void communications.refetch()}
+        />
+      ) : null}
 
       <Card>
         {communications.data && communications.data.length > 0 ? (
@@ -55,9 +63,11 @@ export function CommunicationsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {communications.isPending ? 'Carregando...' : 'Nenhum comunicado por aqui.'}
-          </EmptyState>
+          <ListStatus
+            pending={communications.isPending}
+            failed={Boolean(communications.error)}
+            empty="Nenhum comunicado por aqui."
+          />
         )}
       </Card>
     </div>

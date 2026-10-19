@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { PERMISSION_GROUPS, roleLabel } from '@/lib/admin-labels';
 import { type Role, useRoleActions, useRoles } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
@@ -101,7 +101,8 @@ function RoleCard({
             <div className="flex gap-2">
               <Button
                 size="sm"
-                disabled={busy || draft.length === 0}
+                loading={busy}
+                disabled={draft.length === 0}
                 onClick={() =>
                   void onSave(draft).then((saved) => {
                     if (saved) setEditing(false);
@@ -171,7 +172,9 @@ export function RolesPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
-      {roles.error ? <Alert tone="error">{errorMessage(roles.error)}</Alert> : null}
+      {roles.error ? (
+        <RetryAlert message={errorMessage(roles.error)} onRetry={() => void roles.refetch()} />
+      ) : null}
 
       {roles.data && roles.data.length > 0 ? (
         roles.data.map((role) => (
@@ -184,13 +187,11 @@ export function RolesPage() {
         ))
       ) : (
         <Card>
-          <EmptyState>
-            {roles.isPending
-              ? 'Carregando...'
-              : roles.error
-                ? 'Lista indisponível.'
-                : 'Nenhum papel.'}
-          </EmptyState>
+          <ListStatus
+            pending={roles.isPending}
+            failed={Boolean(roles.error)}
+            empty="Nenhum papel."
+          />
         </Card>
       )}
 
@@ -217,7 +218,8 @@ export function RolesPage() {
           <Button
             type="submit"
             className="self-start"
-            disabled={create.isPending || permissionKeys.length === 0}
+            loading={create.isPending}
+            disabled={permissionKeys.length === 0}
           >
             {create.isPending ? 'Criando...' : 'Criar papel'}
           </Button>

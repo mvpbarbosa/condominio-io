@@ -97,7 +97,7 @@ describe('toNewSpace', () => {
     ['capacity', { capacity: '10001' }],
     ['name', { name: 'S' }],
     ['reservationLimit', { reservationLimit: '0' }],
-    ['fee', { fee: '12.345' }],
+    ['fee', { fee: '12,345' }],
     ['minimumAdvanceHours', { minimumAdvanceHours: '-1' }],
   ] as const)('aponta %s fora do permitido', (field, overrides) => {
     const { space, errors } = toNewSpace(form(overrides));

@@ -5,13 +5,22 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import {
+  Alert,
+  Badge,
+  Card,
+  CardTitle,
+  EmptyState,
+  LoadingState,
+  RetryAlert,
+} from '@/components/ui/surface';
 import { type SpaceDetail as SpaceView, useSpace, useSpaceActions } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateOnly, formatDateTime } from '@/lib/format';
 import { localToIso } from '@/lib/local-time';
 import { valuesFromSpace } from '@/lib/space-form';
+import { showToast } from '@/lib/toast';
 import { SpaceForm } from '../space-form';
 
 type Actions = ReturnType<typeof useSpaceActions>;
@@ -98,7 +107,7 @@ function ExceptionsCard({ space, actions }: { space: SpaceView; actions: Actions
               />
             </>
           )}
-          <Button type="submit" disabled={actions.addException.isPending}>
+          <Button type="submit" loading={actions.addException.isPending}>
             Salvar exceção
           </Button>
         </div>
@@ -195,7 +204,7 @@ function BlocksCard({
             />
           </Field>
         </div>
-        <Button type="submit" className="self-start" disabled={actions.block.isPending}>
+        <Button type="submit" className="self-start" loading={actions.block.isPending}>
           Bloquear
         </Button>
       </form>
@@ -210,11 +219,10 @@ export function SpaceDetail({ id }: { id: string }) {
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const space = useSpace(condominiumId, id);
   const actions = useSpaceActions(condominiumId);
-  const [saved, setSaved] = useState(false);
 
-  if (space.isPending) return <p className="text-sm text-muted-foreground">Carregando...</p>;
+  if (space.isPending) return <LoadingState />;
   if (space.error || !space.data) {
-    return <Alert tone="error">{errorMessage(space.error)}</Alert>;
+    return <RetryAlert message={errorMessage(space.error)} onRetry={() => void space.refetch()} />;
   }
 
   const data = space.data;
@@ -231,7 +239,6 @@ export function SpaceDetail({ id }: { id: string }) {
         </Badge>
       </div>
 
-      {saved ? <Alert tone="success">Alterações salvas.</Alert> : null}
       {can('space.update') ? (
         <SpaceForm
           key={space.dataUpdatedAt}
@@ -241,12 +248,11 @@ export function SpaceDetail({ id }: { id: string }) {
           submitLabel="Salvar alterações"
           pendingLabel="Salvando..."
           onSubmit={async ({ schedule, ...rules }) => {
-            setSaved(false);
             await actions.update.mutateAsync({ spaceId: id, changes: rules });
             if (!scheduleLocked) {
               await actions.replaceSchedule.mutateAsync({ spaceId: id, entries: schedule });
             }
-            setSaved(true);
+            showToast('Alterações salvas.');
           }}
           onCancel={() => router.push('/espacos')}
         />

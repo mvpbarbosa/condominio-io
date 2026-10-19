@@ -3,11 +3,16 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Alert, Badge, Card } from '@/components/ui/surface';
-import { ApiError } from '@/lib/api/client';
+import { Alert, Badge, Card, LoadingState, RetryAlert } from '@/components/ui/surface';
+import { ApiError, errorMessage } from '@/lib/api/client';
 import { useCommunication, usePublishCommunication } from '@/lib/api/community';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
+
+// 404 e 403 dizem que o comunicado não é para esta pessoa; o resto é falha de carregamento.
+export function isMissing(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 403);
+}
 
 export function CommunicationDetailView({ id }: { id: string }) {
   const { membership, can } = useCondominium();
@@ -17,16 +22,23 @@ export function CommunicationDetailView({ id }: { id: string }) {
   const publish = usePublishCommunication(condominiumId);
   const [confirming, setConfirming] = useState(false);
 
-  if (communication.isPending) {
-    return <p className="text-sm text-muted-foreground">Carregando...</p>;
-  }
+  if (communication.isPending) return <LoadingState />;
   if (!communication.data) {
-    return <Alert tone="error">Este comunicado não existe ou não é para você.</Alert>;
+    return isMissing(communication.error) ? (
+      <Alert tone="error">Este comunicado não existe ou não é para você.</Alert>
+    ) : (
+      <RetryAlert
+        message={errorMessage(communication.error)}
+        onRetry={() => void communication.refetch()}
+      />
+    );
   }
 
   const item = communication.data;
   const draft = item.status === 'DRAFT';
-  const failure = publish.error instanceof ApiError ? publish.error.message : undefined;
+  const failure = publish.error
+    ? errorMessage(publish.error, 'Não foi possível publicar.')
+    : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -59,7 +71,7 @@ export function CommunicationDetailView({ id }: { id: string }) {
             confirming ? (
               <>
                 <span className="text-sm">Depois de publicado, o comunicado não muda mais.</span>
-                <Button disabled={publish.isPending} onClick={() => publish.mutate(item.id)}>
+                <Button loading={publish.isPending} onClick={() => publish.mutate(item.id)}>
                   Publicar agora
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirming(false)}>

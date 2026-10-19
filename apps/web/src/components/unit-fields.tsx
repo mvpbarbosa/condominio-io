@@ -87,7 +87,8 @@ export function UnitLinkForm({
       />
       <Button
         size="sm"
-        disabled={busy || !unitId}
+        loading={busy}
+        disabled={!unitId}
         onClick={() =>
           void onLink(unitId, relationType).then((linked) => {
             if (linked) onDone();

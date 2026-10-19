@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Select } from '@/components/ui/form';
-import { Alert, Card, EmptyState } from '@/components/ui/surface';
+import { Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { AUDIT_RESOURCES, auditActionLabel } from '@/lib/admin-labels';
 import { type AuditEntry, useAuditLogs } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
@@ -90,7 +90,9 @@ export function AuditPage() {
         </Select>
       </Field>
 
-      {logs.error ? <Alert tone="error">{errorMessage(logs.error)}</Alert> : null}
+      {logs.error ? (
+        <RetryAlert message={errorMessage(logs.error)} onRetry={() => void logs.refetch()} />
+      ) : null}
 
       <Card>
         {logs.data && logs.data.data.length > 0 ? (
@@ -100,13 +102,11 @@ export function AuditPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {logs.isPending
-              ? 'Carregando...'
-              : logs.error
-                ? 'Trilha indisponível.'
-                : 'Nenhuma ação registrada.'}
-          </EmptyState>
+          <ListStatus
+            pending={logs.isPending}
+            failed={Boolean(logs.error)}
+            empty="Nenhuma ação registrada."
+          />
         )}
       </Card>
 

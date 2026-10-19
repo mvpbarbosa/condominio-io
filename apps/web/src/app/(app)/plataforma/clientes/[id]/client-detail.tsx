@@ -5,7 +5,16 @@ import Link from 'next/link';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { MaskedInput } from '@/components/ui/masked-input';
+import {
+  Alert,
+  Badge,
+  Card,
+  CardTitle,
+  EmptyState,
+  LoadingState,
+  RetryAlert,
+} from '@/components/ui/surface';
 import { invitationLink } from '@/lib/admin-labels';
 import { errorMessage } from '@/lib/api/client';
 import {
@@ -17,6 +26,18 @@ import {
   useTenantActions,
 } from '@/lib/api/platform';
 import { formatDate } from '@/lib/format';
+import {
+  isValidCep,
+  isValidCnpj,
+  isValidPhone,
+  type Mask,
+  maskCep,
+  maskCnpj,
+  maskPhone,
+  maskUf,
+  onlyDigits,
+  UFS,
+} from '@/lib/masks';
 import {
   nextSubscriptionStatuses,
   nextTenantStatuses,
@@ -60,7 +81,7 @@ function StatusActions({ tenant, actions }: { tenant: TenantDetail; actions: Act
           <Button
             size="sm"
             variant={confirming === 'ACTIVE' ? 'primary' : 'destructive'}
-            disabled={actions.update.isPending}
+            loading={actions.update.isPending}
             onClick={() => void apply(confirming)}
           >
             Sim
@@ -159,7 +180,7 @@ function OpenSubscription({ actions }: { actions: Actions }) {
             onChange={(event) => setPeriodEnd(event.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={actions.subscribe.isPending}>
+        <Button type="submit" loading={actions.subscribe.isPending}>
           Abrir assinatura
         </Button>
       </div>
@@ -235,7 +256,7 @@ function CurrentSubscription({
                 onChange={(event) => setPeriodEnd(event.target.value)}
               />
             </Field>
-            <Button type="submit" disabled={actions.updateSubscription.isPending}>
+            <Button type="submit" loading={actions.updateSubscription.isPending}>
               Registrar
             </Button>
           </div>
@@ -329,7 +350,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
                 onChange={(event) => setEmail(event.target.value)}
               />
             </Field>
-            <Button type="submit" size="sm" disabled={actions.inviteManager.isPending}>
+            <Button type="submit" size="sm" loading={actions.inviteManager.isPending}>
               Enviar convite
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>
@@ -352,23 +373,43 @@ function TextField({
   value,
   onChange,
   hint,
-  className,
+  error,
+  mask,
+  placeholder,
+  inputMode,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   hint?: string;
-  className?: string;
+  error?: string;
+  mask?: Mask;
+  placeholder?: string;
+  inputMode?: 'numeric' | 'tel' | 'email';
 }) {
   return (
-    <Field label={label} htmlFor={id} hint={hint}>
-      <Input
-        id={id}
-        className={className}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+    <Field label={label} htmlFor={id} hint={hint} error={error}>
+      {mask ? (
+        <MaskedInput
+          id={id}
+          mask={mask}
+          inputMode={inputMode}
+          placeholder={placeholder}
+          value={value}
+          aria-invalid={Boolean(error)}
+          onValueChange={onChange}
+        />
+      ) : (
+        <Input
+          id={id}
+          inputMode={inputMode}
+          placeholder={placeholder}
+          value={value}
+          aria-invalid={Boolean(error)}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
     </Field>
   );
 }
@@ -389,8 +430,29 @@ const EMPTY_CONDOMINIUM = {
   timezone: 'America/Sao_Paulo',
 };
 
+type CondominiumErrors = Partial<
+  Record<'document' | 'state' | 'zipCode' | 'phone' | 'email', string>
+>;
+
+// Mesmas regras dos value objects da API (CNPJ com dígito verificador, UF, CEP de 8 dígitos e
+// telefone com DDD), para o erro aparecer no campo antes do envio.
+function condominiumErrors(values: typeof EMPTY_CONDOMINIUM): CondominiumErrors {
+  const email = values.email.trim();
+  return {
+    document:
+      values.document && !isValidCnpj(values.document)
+        ? 'CNPJ inválido. Confira os números.'
+        : undefined,
+    state: values.state && !UFS.includes(values.state) ? 'UF inválida.' : undefined,
+    zipCode: values.zipCode && !isValidCep(values.zipCode) ? 'O CEP tem 8 dígitos.' : undefined,
+    phone: values.phone && !isValidPhone(values.phone) ? 'Informe o telefone com DDD.' : undefined,
+    email: email && !EMAIL.test(email) ? 'Email inválido.' : undefined,
+  };
+}
+
 function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: Actions }) {
   const [values, setValues] = useState(EMPTY_CONDOMINIUM);
+  const [errors, setErrors] = useState<CondominiumErrors>({});
   const [failure, setFailure] = useState<string>();
   const set = (key: keyof typeof EMPTY_CONDOMINIUM) => (value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
@@ -409,31 +471,38 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
       'state',
       'zipCode',
     ] as const;
+    const next = condominiumErrors(values);
+    setErrors(next);
     if (required.some((key) => !values[key].trim())) {
       setFailure('Preencha nome, razão social, CNPJ e o endereço completo.');
+      return;
+    }
+    if (Object.values(next).some(Boolean)) {
+      setFailure('Confira os campos destacados.');
       return;
     }
     const condominium: NewCondominium = {
       tenantId,
       name: values.name.trim(),
       legalName: values.legalName.trim(),
-      document: values.document.trim(),
+      document: onlyDigits(values.document),
       address: {
         street: values.street.trim(),
         number: values.number.trim(),
         ...(values.complement.trim() ? { complement: values.complement.trim() } : {}),
         district: values.district.trim(),
         city: values.city.trim(),
-        state: values.state.trim().toUpperCase(),
-        zipCode: values.zipCode.trim(),
+        state: values.state,
+        zipCode: onlyDigits(values.zipCode),
       },
-      ...(values.phone.trim() ? { phone: values.phone.trim() } : {}),
+      ...(values.phone ? { phone: onlyDigits(values.phone) } : {}),
       ...(values.email.trim() ? { email: values.email.trim() } : {}),
       timezone: values.timezone,
     };
     try {
       await actions.createCondominium.mutateAsync(condominium);
       setValues(EMPTY_CONDOMINIUM);
+      setErrors({});
     } catch (error) {
       setFailure(errorMessage(error, 'Não foi possível criar o condomínio.'));
     }
@@ -454,6 +523,10 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
         <TextField
           id="condo-document"
           label="CNPJ"
+          inputMode="numeric"
+          placeholder="00.000.000/0000-00"
+          mask={maskCnpj}
+          error={errors.document}
           value={values.document}
           onChange={set('document')}
         />
@@ -491,12 +564,33 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
           onChange={set('district')}
         />
         <TextField id="condo-city" label="Cidade" value={values.city} onChange={set('city')} />
-        <TextField id="condo-state" label="UF" value={values.state} onChange={set('state')} />
-        <TextField id="condo-zip" label="CEP" value={values.zipCode} onChange={set('zipCode')} />
+        <TextField
+          id="condo-state"
+          label="UF"
+          placeholder="SP"
+          mask={maskUf}
+          error={errors.state}
+          value={values.state}
+          onChange={set('state')}
+        />
+        <TextField
+          id="condo-zip"
+          label="CEP"
+          inputMode="numeric"
+          placeholder="00000-000"
+          mask={maskCep}
+          error={errors.zipCode}
+          value={values.zipCode}
+          onChange={set('zipCode')}
+        />
         <TextField
           id="condo-phone"
           label="Telefone"
           hint="Opcional."
+          inputMode="tel"
+          placeholder="(00) 0000-0000"
+          mask={maskPhone}
+          error={errors.phone}
           value={values.phone}
           onChange={set('phone')}
         />
@@ -504,11 +598,13 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
           id="condo-email"
           label="Email do condomínio"
           hint="Opcional."
+          inputMode="email"
+          error={errors.email}
           value={values.email}
           onChange={set('email')}
         />
       </div>
-      <Button type="submit" className="self-start" disabled={actions.createCondominium.isPending}>
+      <Button type="submit" className="self-start" loading={actions.createCondominium.isPending}>
         {actions.createCondominium.isPending ? 'Criando...' : 'Criar condomínio'}
       </Button>
     </form>
@@ -528,11 +624,11 @@ export function ClientDetail({ id }: { id: string }) {
   const tenant = useTenant(id);
   const actions = useTenantActions(id);
 
-  if (tenant.isPending) {
-    return <p className="text-sm text-muted-foreground">Carregando...</p>;
-  }
+  if (tenant.isPending) return <LoadingState />;
   if (tenant.error || !tenant.data) {
-    return <Alert tone="error">{errorMessage(tenant.error)}</Alert>;
+    return (
+      <RetryAlert message={errorMessage(tenant.error)} onRetry={() => void tenant.refetch()} />
+    );
   }
 
   const data = tenant.data;

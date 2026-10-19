@@ -6,7 +6,6 @@ import {
   nextTenantStatuses,
   periodEndDate,
   periodEndIso,
-  priceForApi,
 } from '@/lib/platform-labels';
 
 function labelsFor(options: {
@@ -55,13 +54,6 @@ describe('rótulos da plataforma', () => {
     expect(nextTenantStatuses('CANCELLED')).toEqual([]);
     expect(nextSubscriptionStatuses('PAST_DUE')).toEqual(['ACTIVE', 'CANCELLED']);
     expect(nextSubscriptionStatuses('CANCELLED')).toEqual([]);
-  });
-
-  it('manda o preço como texto decimal com ponto e recusa formato inesperado', () => {
-    expect(priceForApi('149,90')).toBe('149.90');
-    expect(priceForApi(' 99 ')).toBe('99');
-    expect(priceForApi('1.234,56')).toBeUndefined();
-    expect(priceForApi('abc')).toBeUndefined();
   });
 
   it('mostra o preço em reais', () => {

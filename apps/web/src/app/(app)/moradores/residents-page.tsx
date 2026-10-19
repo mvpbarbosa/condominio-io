@@ -4,7 +4,8 @@ import { type FormEvent, useState } from 'react';
 import { type UnitOption, UnitLinkForm, UnitRelationFields } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input, Select } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { MaskedInput } from '@/components/ui/masked-input';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { errorMessage } from '@/lib/api/client';
 import { useBlocks } from '@/lib/api/community';
 import {
@@ -17,7 +18,9 @@ import {
 import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
 import { firstName, formatDateOnly } from '@/lib/format';
+import { isValidCpf, isValidPhone, maskCpf, maskPhone, onlyDigits } from '@/lib/masks';
 import { formatPhone, relationLabel } from '@/lib/people-labels';
+import { showToast } from '@/lib/toast';
 
 function ResidentRow({
   resident,
@@ -63,7 +66,7 @@ function ResidentRow({
               <Button
                 size="sm"
                 variant="destructive"
-                disabled={busy}
+                loading={busy}
                 onClick={() => {
                   onUnlink();
                   setConfirming(false);
@@ -123,20 +126,30 @@ function RegisterResident({
   const [cpf, setCpf] = useState('');
   const [phone, setPhone] = useState('');
   const [missing, setMissing] = useState<string>();
+  const [errors, setErrors] = useState<{ cpf?: string; phone?: string }>({});
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const next = {
+      cpf: cpf && !isValidCpf(cpf) ? 'CPF inválido. Confira os números.' : undefined,
+      phone:
+        phone && !isValidPhone(phone)
+          ? 'Informe o telefone com DDD, como (11) 91234-5678.'
+          : undefined,
+    };
+    setErrors(next);
     if (fullName.trim().length < 2 || !unitId) {
       setMissing('Informe o nome e a unidade.');
       return;
     }
     setMissing(undefined);
+    if (next.cpf || next.phone) return;
     const registered = await onRegister({
       fullName: fullName.trim(),
       unitId,
       relationType,
-      cpf: cpf.trim() || undefined,
-      phone: phone.trim() || undefined,
+      cpf: cpf ? onlyDigits(cpf) : undefined,
+      phone: phone ? onlyDigits(phone) : undefined,
     });
     if (registered) {
       setFullName('');
@@ -172,24 +185,31 @@ function RegisterResident({
             onUnit={setUnitId}
             onRelation={setRelationType}
           />
-          <Field label="CPF" htmlFor="resident-cpf" hint="Opcional.">
-            <Input
+          <Field label="CPF" htmlFor="resident-cpf" hint="Opcional." error={errors.cpf}>
+            <MaskedInput
               id="resident-cpf"
               inputMode="numeric"
+              placeholder="000.000.000-00"
+              mask={maskCpf}
               value={cpf}
-              onChange={(event) => setCpf(event.target.value)}
+              aria-invalid={Boolean(errors.cpf)}
+              onValueChange={setCpf}
             />
           </Field>
-          <Field label="Telefone" htmlFor="resident-phone" hint="Opcional.">
-            <Input
+          <Field label="Telefone" htmlFor="resident-phone" hint="Opcional." error={errors.phone}>
+            <MaskedInput
               id="resident-phone"
+              type="tel"
               inputMode="tel"
+              placeholder="(00) 00000-0000"
+              mask={maskPhone}
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
+              aria-invalid={Boolean(errors.phone)}
+              onValueChange={setPhone}
             />
           </Field>
         </div>
-        <Button type="submit" className="self-start" disabled={busy}>
+        <Button type="submit" className="self-start" loading={busy}>
           {busy ? 'Cadastrando...' : 'Cadastrar'}
         </Button>
       </form>
@@ -258,7 +278,12 @@ export function ResidentsPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
-      {residents.error ? <Alert tone="error">{errorMessage(residents.error)}</Alert> : null}
+      {residents.error ? (
+        <RetryAlert
+          message={errorMessage(residents.error)}
+          onRetry={() => void residents.refetch()}
+        />
+      ) : null}
 
       <Card>
         {page && page.data.length > 0 ? (
@@ -276,11 +301,14 @@ export function ResidentsPage() {
                       unlink.mutateAsync({ personId: resident.personId, unitId: resident.unitId }),
                     )
                   }
-                  onLink={(unitId, relationType) =>
-                    run(() =>
+                  onLink={async (unitId, relationType) => {
+                    const linked = await run(() =>
                       link.mutateAsync({ personId: resident.personId, unitId, relationType }),
-                    )
-                  }
+                    );
+                    if (linked)
+                      showToast(`${firstName(resident.fullName)} foi vinculado(a) à unidade.`);
+                    return linked;
+                  }}
                 />
               ))}
             </ul>
@@ -292,9 +320,11 @@ export function ResidentsPage() {
             ) : null}
           </>
         ) : (
-          <EmptyState>
-            {residents.isPending ? 'Carregando...' : 'Nenhum morador encontrado.'}
-          </EmptyState>
+          <ListStatus
+            pending={residents.isPending}
+            failed={Boolean(residents.error)}
+            empty="Nenhum morador encontrado."
+          />
         )}
       </Card>
 

@@ -5,7 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/form';
 import { Alert, Card, CardTitle } from '@/components/ui/surface';
-import { ApiError } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/client';
 import {
   type AudienceChoice,
   audiencesFrom,
@@ -14,8 +14,9 @@ import {
   type Named,
   useBlocks,
   useSaveCommunication,
-  useUnits,
 } from '@/lib/api/community';
+import { useUnitRows } from '@/lib/api/people';
+import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
 
 function TargetList({
@@ -59,8 +60,14 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
     existing ? choiceFrom(existing.audiences) : { kind: 'condominium' },
   );
   const [failure, setFailure] = useState<string>();
-  const blocks = useBlocks(condominiumId, choice.kind === 'blocks');
-  const units = useUnits(condominiumId, choice.kind === 'units');
+  // Unidade aparece com o bloco: o mesmo número pode existir em blocos diferentes.
+  const blocks = useBlocks(condominiumId, choice.kind !== 'condominium');
+  const units = useUnitRows(condominiumId, choice.kind === 'units');
+  const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
+  const unitOptions = (units.data ?? []).map((unit): Named => ({
+    id: unit.id,
+    name: unitLabel(unit, blockNames),
+  }));
   const save = useSaveCommunication(condominiumId);
 
   const toggle = (id: string) => {
@@ -92,7 +99,7 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
       });
       router.push(`/comunicados/${saved.id}`);
     } catch (error) {
-      setFailure(error instanceof ApiError ? error.message : 'Não foi possível salvar.');
+      setFailure(errorMessage(error, 'Não foi possível salvar.'));
     }
   };
 
@@ -153,7 +160,7 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
         {choice.kind === 'units' ? (
           <TargetList
             label="Unidades"
-            options={units.data ?? []}
+            options={unitOptions}
             selected={choice.ids}
             onToggle={toggle}
           />
@@ -161,7 +168,7 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
       </Card>
 
       <div className="flex gap-3">
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" loading={save.isPending}>
           {save.isPending ? 'Salvando...' : 'Salvar rascunho'}
         </Button>
         <Button variant="secondary" onClick={() => router.back()}>

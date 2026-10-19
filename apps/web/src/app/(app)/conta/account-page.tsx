@@ -114,7 +114,7 @@ function ChangePasswordForm({ email }: { email: string }) {
           />
         </Field>
       </div>
-      <Button type="submit" className="self-start" disabled={isSubmitting}>
+      <Button type="submit" className="self-start" loading={isSubmitting}>
         {isSubmitting ? 'Trocando...' : 'Trocar senha'}
       </Button>
     </form>
