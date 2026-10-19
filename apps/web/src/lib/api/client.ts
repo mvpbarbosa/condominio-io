@@ -58,9 +58,67 @@ const MESSAGES: Record<string, string> = {
   TENANT_INVALID_TRANSITION: 'O cliente não pode ir para essa situação a partir da atual.',
   CONDOMINIUM_DOCUMENT_TAKEN: 'Já existe um condomínio com este CNPJ.',
   CONDOMINIUM_NOT_FOUND: 'Este condomínio não existe mais. Atualize a página.',
+  CONDOMINIUM_CONTEXT_MISSING: 'Escolha um condomínio para continuar.',
+  CONDOMINIUM_CONTEXT_MISMATCH: 'Você não tem acesso a este condomínio.',
+  TENANT_MISMATCH: 'Você não tem acesso a este condomínio.',
+  USER_BLOCKED: 'Este acesso está bloqueado. Fale com a administração do condomínio.',
+  USER_NOT_ACTIVE: 'Este acesso não está ativo. Fale com a administração do condomínio.',
+  ROLE_PERMISSION_SCOPE: 'Uma das permissões escolhidas não vale para este tipo de papel.',
+  COMMUNICATION_NOT_FOUND: 'Este comunicado não existe mais. Atualize a página.',
+  COMMUNICATION_ALREADY_PUBLISHED: 'Este comunicado já foi publicado. Atualize a página.',
+  AUDIENCE_TARGET_NOT_FOUND: 'Um dos destinos escolhidos não existe mais. Atualize a página.',
+  NOTIFICATION_NOT_FOUND: 'Esta notificação não existe mais. Atualize a página.',
+  RESERVATION_NOT_FOUND: 'Esta reserva não existe mais. Atualize a página.',
+  VEHICLE_NOT_FOUND: 'Este veículo não está mais cadastrado. Atualize a página.',
+  UNAUTHORIZED: 'Sua sessão terminou. Entre de novo.',
+  NOT_FOUND: 'Não encontramos o que você procurou. Atualize a página.',
+  CONFLICT: 'Os dados mudaram enquanto você editava. Atualize a página.',
+  PAYLOAD_TOO_LARGE: 'O conteúdo enviado é grande demais.',
+  TOO_MANY_REQUESTS: 'Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.',
+  SERVICE_UNAVAILABLE: 'O serviço está indisponível agora. Tente de novo em instantes.',
+  API_UNAVAILABLE: 'Não foi possível falar com o servidor agora. Tente de novo em instantes.',
+  NETWORK_ERROR: 'Sem conexão com o servidor. Confira sua internet e tente de novo.',
+};
+
+// Campo citado em details de VALIDATION_ERROR (docs/04), para a mensagem dizer o que corrigir.
+const FIELD_LABELS: Record<string, string> = {
+  fullName: 'nome',
+  name: 'nome',
+  legalName: 'razão social',
+  email: 'email',
+  cpf: 'CPF',
+  phone: 'telefone',
+  document: 'CNPJ',
+  'address.street': 'rua',
+  'address.number': 'número',
+  'address.district': 'bairro',
+  'address.city': 'cidade',
+  'address.state': 'UF',
+  'address.zipCode': 'CEP',
+  plate: 'placa',
+  identifier: 'identificação',
+  price: 'preço',
+  fee: 'taxa',
+  title: 'título',
+  body: 'texto',
+  reason: 'motivo',
 };
 
 const FALLBACK_MESSAGE = 'Não foi possível concluir. Tente de novo em instantes.';
+
+function fieldOf(violation: unknown): string | undefined {
+  const field = (violation as { field?: unknown } | null)?.field;
+  return typeof field === 'string' ? field : undefined;
+}
+
+// Só aponta os campos quando conhece todos; um campo sem nome na tela deixaria a lista incompleta.
+function validationMessage(details: unknown): string | undefined {
+  if (!Array.isArray(details) || details.length === 0) return undefined;
+  const labels = [...new Set(details.map((item) => FIELD_LABELS[fieldOf(item) ?? '']))];
+  if (labels.some((label) => !label)) return undefined;
+  if (labels.length === 1) return `Confira o campo ${labels[0]}.`;
+  return `Confira os campos ${labels.slice(0, -1).join(', ')} e ${labels.at(-1)}.`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -68,9 +126,18 @@ export class ApiError extends Error {
     readonly code: string,
     readonly details?: unknown,
   ) {
-    super(MESSAGES[code] ?? FALLBACK_MESSAGE);
+    super(
+      (code === 'VALIDATION_ERROR' ? validationMessage(details) : undefined) ??
+        MESSAGES[code] ??
+        FALLBACK_MESSAGE,
+    );
     this.name = 'ApiError';
   }
+}
+
+// Falha que pode passar sozinha: sem resposta ou erro do servidor. 4xx é resposta definitiva.
+export function isTransient(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
 }
 
 export function messageFor(code: string): string {
@@ -99,6 +166,16 @@ export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined>;
 }
 
+// Sem resposta nenhuma (rede caiu, servidor do Next parado) o fetch rejeita sem status; vira
+// ApiError com status 0 para a tela tratar como as outras falhas.
+async function send(input: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, { ...init, credentials: 'same-origin' });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR');
+  }
+}
+
 // Toda chamada autenticada passa pelo proxy do próprio Next, que guarda os tokens (ADR-0023).
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const search = new URLSearchParams();
@@ -106,14 +183,13 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (value !== undefined) search.set(key, String(value));
   }
   const suffix = search.size > 0 ? `?${search.toString()}` : '';
-  const response = await fetch(`/api/proxy/${path.replace(/^\//, '')}${suffix}`, {
+  const response = await send(`/api/proxy/${path.replace(/^\//, '')}${suffix}`, {
     method: options.method ?? 'GET',
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(options.condominiumId ? { 'x-condominium-id': options.condominiumId } : {}),
     },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    credentials: 'same-origin',
   });
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
@@ -125,11 +201,10 @@ export async function sessionRequest(
   method: 'POST' | 'DELETE',
   body?: unknown,
 ): Promise<void> {
-  const response = await fetch(path, {
+  const response = await send(path, {
     method,
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: 'same-origin',
   });
   if (!response.ok) throw await toApiError(response);
 }

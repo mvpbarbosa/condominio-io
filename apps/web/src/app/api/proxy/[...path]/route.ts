@@ -4,6 +4,7 @@ import { clearSession, writeSession } from '@/lib/session/cookies';
 import { crossOriginRefused, isSameOrigin } from '@/lib/session/origin';
 import {
   type ApiResult,
+  apiUnavailableResponse,
   forwardedHeaders,
   refreshSession,
   type SessionTokens,
@@ -24,6 +25,14 @@ function unauthenticated(error?: unknown): NextResponse {
   );
   clearSession(response);
   return response;
+}
+
+// Renovação recusada encerra a sessão; API fora do ar não, para a pessoa continuar quando ela voltar.
+function renewalFailed(result: { status: number; error: unknown }): NextResponse {
+  if (result.status >= 500) {
+    return NextResponse.json(result.error ?? {}, { status: result.status });
+  }
+  return unauthenticated(result.error);
 }
 
 // Proxy para a API: põe o access token do cookie no Authorization e renova a sessão uma vez quando
@@ -47,13 +56,13 @@ async function handle(request: NextRequest, context: RouteContext): Promise<Next
       headers: accessToken ? { ...headers, authorization: `Bearer ${accessToken}` } : headers,
       body,
       cache: 'no-store',
-    });
+    }).catch(apiUnavailableResponse);
 
   let renewed: ApiResult<SessionTokens> | undefined;
   let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   if (!accessToken && refreshToken) {
     renewed = await refreshSession(refreshToken, forwardedHeaders(request.headers));
-    if (!renewed.ok) return unauthenticated(renewed.error);
+    if (!renewed.ok) return renewalFailed(renewed);
     accessToken = renewed.data.accessToken;
   }
   if (!accessToken) return unauthenticated();
@@ -61,7 +70,7 @@ async function handle(request: NextRequest, context: RouteContext): Promise<Next
   let upstream = await call(accessToken);
   if (upstream.status === 401 && refreshToken && !renewed) {
     renewed = await refreshSession(refreshToken, forwardedHeaders(request.headers));
-    if (!renewed.ok) return unauthenticated(renewed.error);
+    if (!renewed.ok) return renewalFailed(renewed);
     upstream = await call(renewed.data.accessToken);
   }
 
