@@ -72,7 +72,6 @@ export function SpaceForm({
   initial,
   submitLabel,
   pendingLabel,
-  editing = false,
   scheduleLocked = false,
   onSubmit,
   onCancel,
@@ -80,8 +79,6 @@ export function SpaceForm({
   initial: SpaceFormValues;
   submitLabel: string;
   pendingLabel: string;
-  // Editando, limite e taxa em branco mantêm o valor atual: a API não remove regra opcional.
-  editing?: boolean;
   // Grade com mais de um horário no mesmo dia não cabe no formulário e fica como está.
   scheduleLocked?: boolean;
   onSubmit: (space: NewSpace) => Promise<unknown>;
@@ -213,7 +210,7 @@ export function SpaceForm({
             'reservationLimit',
             'space-limit',
             'Reservas por unidade no mês',
-            editing ? 'Em branco, mantém o limite atual.' : 'Em branco, sem limite.',
+            'Em branco, sem limite.',
             COUNT_MASK,
           )}
           {number('minimumAdvanceHours', 'space-min-advance', 'Antecedência mínima (horas)')}
@@ -222,11 +219,7 @@ export function SpaceForm({
             label="Taxa (R$)"
             htmlFor="space-fee"
             error={errors.fee}
-            hint={
-              editing
-                ? 'Em branco, mantém a taxa atual. Só referência: a cobrança é fora do sistema.'
-                : 'Só referência: a cobrança acontece fora do sistema.'
-            }
+            hint="Em branco, sem taxa. Só referência: a cobrança acontece fora do sistema."
           >
             <MaskedInput
               id="space-fee"
