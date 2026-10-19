@@ -25,6 +25,7 @@ import {
   useTenant,
   useTenantActions,
 } from '@/lib/api/platform';
+import { focusFirstError } from '@/lib/focus-error';
 import { formatDate } from '@/lib/format';
 import {
   isValidCep,
@@ -459,6 +460,11 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const fail = (message: string) => {
+      setFailure(message);
+      focusFirstError(form);
+    };
     setFailure(undefined);
     const required = [
       'name',
@@ -474,11 +480,11 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
     const next = condominiumErrors(values);
     setErrors(next);
     if (required.some((key) => !values[key].trim())) {
-      setFailure('Preencha nome, razão social, CNPJ e o endereço completo.');
+      fail('Preencha nome, razão social, CNPJ e o endereço completo.');
       return;
     }
     if (Object.values(next).some(Boolean)) {
-      setFailure('Confira os campos destacados.');
+      fail('Confira os campos destacados.');
       return;
     }
     const condominium: NewCondominium = {
@@ -504,7 +510,7 @@ function NewCondominiumForm({ tenantId, actions }: { tenantId: string; actions: 
       setValues(EMPTY_CONDOMINIUM);
       setErrors({});
     } catch (error) {
-      setFailure(errorMessage(error, 'Não foi possível criar o condomínio.'));
+      fail(errorMessage(error, 'Não foi possível criar o condomínio.'));
     }
   };
 

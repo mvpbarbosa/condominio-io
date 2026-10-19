@@ -16,6 +16,7 @@ import {
   useUnitOptions,
 } from '@/lib/api/reservations';
 import { useCondominium } from '@/lib/condominium-context';
+import { focusFirstError } from '@/lib/focus-error';
 import { formatTime } from '@/lib/format';
 import { isValidPhone, isValidPlate, maskPhone, maskPlate, onlyDigits } from '@/lib/masks';
 import { showToast } from '@/lib/toast';
@@ -63,18 +64,23 @@ export function NewReservationForm() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const fail = (message: string) => {
+      setFailure(message);
+      focusFirstError(form);
+    };
     setFailure(undefined);
     const slot = slots.find((item) => item.startAt === slotStart);
     if (!space || !slot || !chosenUnit) {
-      setFailure('Escolha o espaço, o horário e a unidade.');
+      fail('Escolha o espaço, o horário e a unidade.');
       return;
     }
     if (guests.some((guest) => guest.phone && !isValidPhone(guest.phone))) {
-      setFailure('Confira o telefone dos convidados: use DDD e número, como (11) 91234-5678.');
+      fail('Confira o telefone dos convidados: use DDD e número, como (11) 91234-5678.');
       return;
     }
     if (vehicles.some((vehicle) => vehicle.plate && !isValidPlate(vehicle.plate))) {
-      setFailure('Confira as placas dos veículos: use o formato ABC1234 ou ABC1D23.');
+      fail('Confira as placas dos veículos: use o formato ABC1234 ou ABC1D23.');
       return;
     }
     try {
@@ -99,7 +105,7 @@ export function NewReservationForm() {
       showToast(space.approvalRequired ? 'Reserva enviada para aprovação.' : 'Reserva confirmada.');
       router.push('/reservas');
     } catch (error) {
-      setFailure(
+      fail(
         error instanceof ApiError && error.code === 'RESERVATION_POLICY_VIOLATION'
           ? policyMessage(error.details, error.message)
           : errorMessage(error, 'Não foi possível reservar agora.'),
