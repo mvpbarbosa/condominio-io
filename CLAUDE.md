@@ -142,6 +142,10 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   vai para o JavaScript da página. Chamada escopada passa `condominiumId` para `api()`, que manda o
   `X-Condominium-Id`. Mensagem de erro sai do `code` da API em `lib/api/client.ts`, em português.
   Hora aparece no fuso do condomínio (`membership.timezone`). Ver ADR-0023.
+- Frontend: campo com formato (CPF, CNPJ, CEP, telefone, placa, valor) usa `MaskedInput` com a
+  máscara de `lib/masks.ts` e manda só os dígitos; mutation que grava declara `meta.success` para o
+  aviso de sucesso; lista usa `ListStatus` e `RetryAlert`, para falha não parecer vazia. Ver
+  ADR-0026.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
