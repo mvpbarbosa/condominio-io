@@ -21,6 +21,8 @@ interface SpaceBody {
   status: string;
   capacity: number;
   approvalRequired: boolean;
+  reservationLimit?: number;
+  fee?: string;
   schedule: { weekday: number; startTime: string; endTime: string }[];
   exceptions: { date: string; isClosed: boolean }[];
   blocks: { id: string }[];
@@ -251,6 +253,36 @@ test.describe('Espaços, horários e disponibilidade', () => {
       params: { date: SATURDAY },
     });
     expect(((await availability.json()) as AvailabilityBody).slots).toEqual([]);
+  });
+
+  test('limite e taxa ficam quando ausentes e saem com null', async ({ request }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico, condominiumId);
+    const space = await createSpace(request, sindico, condominiumId, `Lounge ${Date.now()}`);
+
+    const withRules = await request.patch(`/api/v1/spaces/${space.id}`, {
+      headers,
+      data: { reservationLimit: 2, fee: '150.00' },
+    });
+    expect(withRules.status()).toBe(200);
+
+    const kept = await request.patch(`/api/v1/spaces/${space.id}`, {
+      headers,
+      data: { approvalRequired: true },
+    });
+    expect((await kept.json()) as SpaceBody).toMatchObject({ reservationLimit: 2, fee: '150.00' });
+
+    const cleared = await request.patch(`/api/v1/spaces/${space.id}`, {
+      headers,
+      data: { reservationLimit: null, fee: null },
+    });
+    expect(cleared.status()).toBe(200);
+    const detail = (await (
+      await request.get(`/api/v1/spaces/${space.id}`, { headers })
+    ).json()) as SpaceBody;
+    expect(detail.reservationLimit).toBeUndefined();
+    expect(detail.fee).toBeUndefined();
+    expect(detail.approvalRequired).toBe(true);
   });
 
   test('data inválida e espaço de outro tenant são recusados', async ({ request }) => {

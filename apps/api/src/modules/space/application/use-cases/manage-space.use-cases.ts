@@ -14,7 +14,7 @@ import {
   SpaceNameTakenError,
   SpaceNotFoundError,
 } from '../../domain/errors';
-import type { SpaceRules } from '../../domain/value-objects/space-rules';
+import type { SpaceRules, SpaceRulesChanges } from '../../domain/value-objects/space-rules';
 import { DateRange } from '../../../../shared/domain/value-objects/date-range';
 import { RESERVATION_OCCUPANCY, type ReservationOccupancy } from '../ports/reservation-occupancy';
 import {
@@ -75,7 +75,7 @@ export interface UpdateSpaceCommand {
   spaceId: string;
   name?: string;
   type?: string;
-  rules?: Partial<SpaceRules>;
+  rules?: SpaceRulesChanges;
   status?: SpaceStatus;
 }
 
