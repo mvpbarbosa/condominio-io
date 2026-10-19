@@ -18,6 +18,7 @@ import {
 import { useUnitRows } from '@/lib/api/people';
 import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
+import { focusFirstError } from '@/lib/focus-error';
 
 function TargetList({
   label,
@@ -80,14 +81,19 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const fail = (message: string) => {
+      setFailure(message);
+      focusFirstError(form);
+    };
     setFailure(undefined);
     if (!title.trim() || !body.trim()) {
-      setFailure('Informe o título e o texto do comunicado.');
+      fail('Informe o título e o texto do comunicado.');
       return;
     }
     const audiences = audiencesFrom(choice);
     if (audiences.length === 0) {
-      setFailure('Escolha ao menos um destino.');
+      fail('Escolha ao menos um destino.');
       return;
     }
     try {
@@ -99,7 +105,7 @@ export function CommunicationForm({ existing }: { existing?: CommunicationDetail
       });
       router.push(`/comunicados/${saved.id}`);
     } catch (error) {
-      setFailure(errorMessage(error, 'Não foi possível salvar.'));
+      fail(errorMessage(error, 'Não foi possível salvar.'));
     }
   };
 

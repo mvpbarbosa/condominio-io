@@ -6,6 +6,7 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Card, CardTitle } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
+import { focusFirstError } from '@/lib/focus-error';
 import { maskInteger, maskMoney } from '@/lib/masks';
 import {
   DURATIONS,
@@ -45,17 +46,6 @@ const COUNT_MASK = maskInteger(5);
 
 function periodMask(value: string): string {
   return value.replace(/[^\d.,]/g, '').slice(0, 7);
-}
-
-// Formulário longo: o erro de validação pode estar fora da tela quando a pessoa clica em salvar.
-function focusFirstError(form: Element): void {
-  requestAnimationFrame(() => {
-    const target =
-      form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-      form.querySelector<HTMLElement>('[role="alert"]');
-    target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    if (target instanceof HTMLInputElement) target.focus({ preventScroll: true });
-  });
 }
 
 function apiErrors(error: unknown): SpaceFormErrors {
