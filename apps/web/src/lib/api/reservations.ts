@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { Page, Reservation, ReservationStatus } from './types';
+import { fetchAllUnits, unitLabel } from './units';
 
 export interface Space {
   id: string;
@@ -29,11 +30,6 @@ export interface Availability {
 export interface UnitOption {
   id: string;
   label: string;
-}
-
-interface UnitRow {
-  id: string;
-  identifier: string;
 }
 
 interface ResidentRow {
@@ -72,8 +68,9 @@ export function useAvailability(
   });
 }
 
-// Quem administra reservas escolhe qualquer unidade; morador, só as unidades em que tem vínculo
-// aberto, que a API devolve em GET /residents com o escopo dele (RN-037).
+// Quem administra reservas escolhe qualquer unidade, todas as páginas delas; morador, só as
+// unidades em que tem vínculo aberto, que a API devolve em GET /residents com o escopo dele
+// (RN-037). O nome leva o bloco: o mesmo número pode existir em blocos diferentes.
 export function useUnitOptions(
   condominiumId: string | undefined,
   personId: string,
@@ -84,10 +81,16 @@ export function useUnitOptions(
     enabled: Boolean(condominiumId),
     queryFn: async (): Promise<UnitOption[]> => {
       if (managesReservations) {
-        const units = await api<Page<UnitRow>>(`condominiums/${condominiumId}/units`, {
-          query: { limit: 100 },
-        });
-        return units.data.map((unit) => ({ id: unit.id, label: unit.identifier }));
+        const [units, blocks] = await Promise.all([
+          fetchAllUnits(condominiumId as string),
+          api<{ id: string; name: string }[] | Page<{ id: string; name: string }>>(
+            `condominiums/${condominiumId}/blocks`,
+          ),
+        ]);
+        const blockNames = new Map(
+          (Array.isArray(blocks) ? blocks : blocks.data).map((block) => [block.id, block.name]),
+        );
+        return units.map((unit) => ({ id: unit.id, label: unitLabel(unit, blockNames) }));
       }
       const residents = await api<Page<ResidentRow>>('residents', {
         condominiumId,
@@ -98,7 +101,7 @@ export function useUnitOptions(
         if (row.personId !== personId) continue;
         own.set(
           row.unitId,
-          row.blockName ? `${row.blockName} ${row.unitIdentifier}` : row.unitIdentifier,
+          row.blockName ? `${row.blockName} · ${row.unitIdentifier}` : row.unitIdentifier,
         );
       }
       return [...own].map(([id, label]) => ({ id, label }));
@@ -120,12 +123,21 @@ export function useReservations(condominiumId: string | undefined, filter: Reser
 
 export type ReservationAction = 'approve' | 'reject' | 'cancel';
 
+const ACTION_DONE: Record<ReservationAction, string> = {
+  approve: 'Reserva aprovada.',
+  reject: 'Reserva recusada.',
+  cancel: 'Reserva cancelada.',
+};
+
 export function useReservationAction(condominiumId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: ReservationAction }) =>
       api<Reservation>(`reservations/${id}/${action}`, { method: 'POST', condominiumId }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['reservations', condominiumId] }),
+    meta: {
+      success: ({ action }: { action: ReservationAction }) => ACTION_DONE[action],
+    },
   });
 }
 

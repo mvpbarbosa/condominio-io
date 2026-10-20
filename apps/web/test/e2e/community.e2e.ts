@@ -113,6 +113,7 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
 
     await expect(page.getByText('ABC1D23')).toBeVisible();
     await page.getByRole('button', { name: 'Remover ABC1D23' }).click();
+    await page.getByRole('button', { name: 'Sim' }).click();
     await expect(page.getByText('Nenhum veículo nesta unidade.')).toBeVisible();
   });
 });

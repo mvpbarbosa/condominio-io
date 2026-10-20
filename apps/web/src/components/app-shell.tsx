@@ -22,11 +22,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ComponentType, Fragment, type ReactNode } from 'react';
+import { type ComponentType, Fragment, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
-import { Alert } from '@/components/ui/surface';
-import { sessionRequest } from '@/lib/api/client';
+import { LoadingState, RetryAlert } from '@/components/ui/surface';
+import { errorMessage, sessionRequest } from '@/lib/api/client';
 import { useUnreadCount } from '@/lib/api/community';
 import { CondominiumProvider, useCondominium, useMe } from '@/lib/condominium-context';
 import { firstName } from '@/lib/format';
@@ -228,7 +228,10 @@ function TopBar() {
   const router = useRouter();
   const { me, memberships, membership, selectCondominium } = useCondominium();
 
+  const [leaving, setLeaving] = useState(false);
+
   const logout = async () => {
+    setLeaving(true);
     await sessionRequest('/api/session', 'DELETE').catch(() => undefined);
     router.replace('/login');
     router.refresh();
@@ -266,8 +269,8 @@ function TopBar() {
           >
             {firstName(me.person.fullName)}
           </Link>
-          <Button variant="ghost" size="sm" onClick={() => void logout()}>
-            <LogOut aria-hidden className="h-4 w-4" />
+          <Button variant="ghost" size="sm" loading={leaving} onClick={() => void logout()}>
+            {leaving ? null : <LogOut aria-hidden className="h-4 w-4" />}
             Sair
           </Button>
         </div>
@@ -277,15 +280,22 @@ function TopBar() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data: me, isPending, error } = useMe();
+  const { data: me, isPending, error, refetch } = useMe();
 
   if (isPending) {
-    return <p className="p-8 text-center text-sm text-muted-foreground">Carregando...</p>;
+    return (
+      <div className="p-8">
+        <LoadingState />
+      </div>
+    );
   }
   if (error || !me) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <Alert tone="error">Não foi possível carregar seus dados. Atualize a página.</Alert>
+        <RetryAlert
+          message={errorMessage(error, 'Não foi possível carregar seus dados.')}
+          onRetry={() => void refetch()}
+        />
       </div>
     );
   }

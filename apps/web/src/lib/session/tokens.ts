@@ -21,17 +21,33 @@ export function forwardedHeaders(incoming: Headers): Record<string, string> {
   return headers;
 }
 
+// Resposta de quando a API não atende: o navegador recebe um code próprio em vez de um 500 sem
+// corpo, e a tela explica que é o servidor que não respondeu.
+export const API_UNAVAILABLE = { code: 'API_UNAVAILABLE', message: 'API unavailable' };
+
+export function apiUnavailableResponse(): Response {
+  return new Response(JSON.stringify(API_UNAVAILABLE), {
+    status: 503,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
 export async function postJson<T>(
   path: string,
   body: unknown,
   headers: Record<string, string> = {},
 ): Promise<ApiResult<T>> {
-  const response = await fetch(`${apiBaseUrl()}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch {
+    return { ok: false, status: 503, error: API_UNAVAILABLE };
+  }
   const payload: unknown =
     response.status === 204 ? undefined : await response.json().catch(() => undefined);
   return response.ok

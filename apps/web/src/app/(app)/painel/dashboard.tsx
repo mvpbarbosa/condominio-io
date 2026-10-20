@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, CalendarDays, ClipboardCheck, Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, ReactNode } from 'react';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, CardTitle, ListStatus } from '@/components/ui/surface';
 import { api } from '@/lib/api/client';
 import type { Communication, Notification, Page, Reservation } from '@/lib/api/types';
 import { useCondominium } from '@/lib/condominium-context';
@@ -100,9 +100,10 @@ export function Dashboard() {
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const spaces = useSpaceNames(condominiumId);
 
+  const readsReservations = can('reservation.read');
   const upcoming = useQuery({
     queryKey: ['reservations', condominiumId, 'upcoming'],
-    enabled: Boolean(condominiumId),
+    enabled: Boolean(condominiumId) && readsReservations,
     queryFn: () =>
       api<Page<Reservation>>('reservations', {
         condominiumId,
@@ -173,19 +174,23 @@ export function Dashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Próximas reservas" icon={CalendarDays} href="/reservas">
-          {upcoming.data && upcoming.data.data.length > 0 ? (
-            <ReservationList
-              reservations={upcoming.data.data}
-              timeZone={timeZone}
-              spaces={spaces.data}
-            />
-          ) : (
-            <EmptyState>
-              {upcoming.isPending ? 'Carregando...' : 'Nenhuma reserva por vir.'}
-            </EmptyState>
-          )}
-        </Section>
+        {readsReservations ? (
+          <Section title="Próximas reservas" icon={CalendarDays} href="/reservas">
+            {upcoming.data && upcoming.data.data.length > 0 ? (
+              <ReservationList
+                reservations={upcoming.data.data}
+                timeZone={timeZone}
+                spaces={spaces.data}
+              />
+            ) : (
+              <ListStatus
+                pending={upcoming.isPending}
+                failed={Boolean(upcoming.error)}
+                empty="Nenhuma reserva por vir."
+              />
+            )}
+          </Section>
+        ) : null}
 
         {can('reservation.approve') ? (
           <Section title="Aguardando aprovação" icon={ClipboardCheck} href="/reservas">
@@ -196,12 +201,16 @@ export function Dashboard() {
                 spaces={spaces.data}
               />
             ) : (
-              <EmptyState>{pending.isPending ? 'Carregando...' : 'Nada para aprovar.'}</EmptyState>
+              <ListStatus
+                pending={pending.isPending}
+                failed={Boolean(pending.error)}
+                empty="Nada para aprovar."
+              />
             )}
           </Section>
         ) : null}
 
-        <Section title="Notificações não lidas" icon={Bell}>
+        <Section title="Notificações não lidas" icon={Bell} href="/notificacoes">
           {notifications.data && notifications.data.data.length > 0 ? (
             <ul className="divide-y divide-border">
               {notifications.data.data.map((notification) => (
@@ -217,24 +226,35 @@ export function Dashboard() {
               ))}
             </ul>
           ) : (
-            <EmptyState>{notifications.isPending ? 'Carregando...' : 'Tudo em dia.'}</EmptyState>
+            <ListStatus
+              pending={notifications.isPending}
+              failed={Boolean(notifications.error)}
+              empty="Tudo em dia."
+            />
           )}
         </Section>
 
-        <Section title="Comunicados recentes" icon={Megaphone}>
+        <Section title="Comunicados recentes" icon={Megaphone} href="/comunicados">
           {communications.data && communications.data.data.length > 0 ? (
             <ul className="divide-y divide-border">
               {communications.data.data.map((communication) => (
                 <li key={communication.id} className="py-2.5">
-                  <p className="text-sm font-medium">{communication.title}</p>
+                  <Link
+                    href={`/comunicados/${communication.id}`}
+                    className="text-sm font-medium hover:text-primary hover:underline"
+                  >
+                    {communication.title}
+                  </Link>
                   <p className="line-clamp-2 text-sm text-muted-foreground">{communication.body}</p>
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState>
-              {communications.isPending ? 'Carregando...' : 'Nenhum comunicado ainda.'}
-            </EmptyState>
+            <ListStatus
+              pending={communications.isPending}
+              failed={Boolean(communications.error)}
+              empty="Nenhum comunicado ainda."
+            />
           )}
         </Section>
       </div>

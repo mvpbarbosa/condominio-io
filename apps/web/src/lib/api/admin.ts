@@ -66,6 +66,7 @@ export function useRoleActions(condominiumId: string | undefined) {
       mutationFn: (role: { name: string; permissionKeys: string[] }) =>
         api<Role>('roles', { method: 'POST', condominiumId, body: role }),
       onSuccess: refresh,
+      meta: { success: 'Papel criado.' },
     }),
     replacePermissions: useMutation({
       mutationFn: ({ roleId, permissionKeys }: { roleId: string; permissionKeys: string[] }) =>
@@ -75,6 +76,7 @@ export function useRoleActions(condominiumId: string | undefined) {
           body: { permissionKeys },
         }),
       onSuccess: refresh,
+      meta: { success: 'Permissões do papel salvas.' },
     }),
   };
 }
@@ -116,6 +118,7 @@ export function useMemberActions(condominiumId: string | undefined) {
           body: { roleIds },
         }),
       onSuccess: refresh,
+      meta: { success: 'Papéis do membro salvos.' },
     }),
     setStatus: useMutation({
       mutationFn: ({
@@ -126,6 +129,10 @@ export function useMemberActions(condominiumId: string | undefined) {
         action: 'suspend' | 'reactivate';
       }) => api<Member>(`members/${membershipId}/${action}`, { method: 'POST', condominiumId }),
       onSuccess: refresh,
+      meta: {
+        success: ({ action }: { action: 'suspend' | 'reactivate' }) =>
+          action === 'suspend' ? 'Membro suspenso.' : 'Membro reativado.',
+      },
     }),
   };
 }
@@ -162,6 +169,7 @@ export function useSpaceActions(condominiumId: string | undefined) {
       mutationFn: (space: NewSpace) =>
         api<{ id: string }>('spaces', { method: 'POST', condominiumId, body: space }),
       onSuccess: refresh,
+      meta: { success: 'Espaço criado.' },
     }),
     setStatus: useMutation({
       mutationFn: ({ spaceId, status }: { spaceId: string; status: 'ACTIVE' | 'INACTIVE' }) =>
@@ -171,6 +179,10 @@ export function useSpaceActions(condominiumId: string | undefined) {
           body: { status },
         }),
       onSuccess: refresh,
+      meta: {
+        success: ({ status }: { status: 'ACTIVE' | 'INACTIVE' }) =>
+          status === 'ACTIVE' ? 'Espaço reativado.' : 'Espaço desativado.',
+      },
     }),
     update: useMutation({
       mutationFn: ({
@@ -200,6 +212,7 @@ export function useSpaceActions(condominiumId: string | undefined) {
           body: exception,
         }),
       onSuccess: refresh,
+      meta: { success: 'Exceção salva.' },
     }),
     block: useMutation({
       mutationFn: ({
@@ -215,6 +228,7 @@ export function useSpaceActions(condominiumId: string | undefined) {
           body: block,
         }),
       onSuccess: refresh,
+      meta: { success: 'Período bloqueado.' },
     }),
   };
 }

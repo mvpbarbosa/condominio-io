@@ -3,10 +3,12 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
-import { Alert, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { MaskedInput } from '@/components/ui/masked-input';
+import { Alert, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { errorMessage } from '@/lib/api/client';
 import { type Plan, usePlanActions, usePlans } from '@/lib/api/platform';
-import { formatPrice, priceForApi } from '@/lib/platform-labels';
+import { maskMoney, moneyFromApi, moneyToApi } from '@/lib/masks';
+import { formatPrice } from '@/lib/platform-labels';
 
 function PlanForm({
   idPrefix,
@@ -24,13 +26,13 @@ function PlanForm({
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [price, setPrice] = useState(initial?.price.replace('.', ',') ?? '');
+  const [price, setPrice] = useState(moneyFromApi(initial?.price));
   const [failure, setFailure] = useState<string>();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(undefined);
-    const apiPrice = priceForApi(price);
+    const apiPrice = moneyToApi(price);
     if (!name.trim() || name.trim().length > 60) {
       setFailure('Use de 1 a 60 caracteres no nome.');
       return;
@@ -59,15 +61,17 @@ function PlanForm({
           />
         </Field>
         <Field label="Preço mensal (R$)" htmlFor={`${idPrefix}-price`}>
-          <Input
+          <MaskedInput
             id={`${idPrefix}-price`}
-            inputMode="decimal"
+            inputMode="numeric"
             className="w-36"
+            placeholder="0,00"
+            mask={maskMoney}
             value={price}
-            onChange={(event) => setPrice(event.target.value)}
+            onValueChange={setPrice}
           />
         </Field>
-        <Button type="submit" size="sm" disabled={busy}>
+        <Button type="submit" size="sm" loading={busy}>
           {submitLabel}
         </Button>
         {onCancel ? (
@@ -150,7 +154,9 @@ export function PlansPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
-      {plans.error ? <Alert tone="error">{errorMessage(plans.error)}</Alert> : null}
+      {plans.error ? (
+        <RetryAlert message={errorMessage(plans.error)} onRetry={() => void plans.refetch()} />
+      ) : null}
 
       <Card>
         {plans.data && plans.data.length > 0 ? (
@@ -165,7 +171,11 @@ export function PlansPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>{plans.isPending ? 'Carregando...' : 'Nenhum plano no catálogo.'}</EmptyState>
+          <ListStatus
+            pending={plans.isPending}
+            failed={Boolean(plans.error)}
+            empty="Nenhum plano no catálogo."
+          />
         )}
       </Card>
 

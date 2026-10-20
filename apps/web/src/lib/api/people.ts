@@ -65,6 +65,7 @@ export function useStructureActions(condominiumId: string | undefined) {
           body: { name },
         }),
       onSuccess: () => client.invalidateQueries({ queryKey: ['blocks', condominiumId] }),
+      meta: { success: 'Bloco criado.' },
     }),
     createUnit: useMutation({
       mutationFn: (unit: { identifier: string; blockId?: string }) =>
@@ -73,6 +74,7 @@ export function useStructureActions(condominiumId: string | undefined) {
         await client.invalidateQueries({ queryKey: ['units', condominiumId] });
         await client.invalidateQueries({ queryKey: ['unit-options', condominiumId] });
       },
+      meta: { success: 'Unidade criada.' },
     }),
   };
 }
@@ -101,6 +103,7 @@ export function useParkingActions(condominiumId: string | undefined) {
           body: space,
         }),
       onSuccess: refresh,
+      meta: { success: 'Vaga criada.' },
     }),
     assign: useMutation({
       mutationFn: ({ spaceId, unitId }: { spaceId: string; unitId: string | null }) =>
@@ -109,6 +112,10 @@ export function useParkingActions(condominiumId: string | undefined) {
           body: { unitId },
         }),
       onSuccess: refresh,
+      meta: {
+        success: ({ unitId }: { unitId: string | null }) =>
+          unitId ? 'Vaga ligada à unidade.' : 'Vaga devolvida ao condomínio.',
+      },
     }),
   };
 }
@@ -144,6 +151,7 @@ export function useResidentActions(condominiumId: string | undefined) {
       mutationFn: (resident: NewResident) =>
         api<{ id: string }>('residents', { method: 'POST', condominiumId, body: resident }),
       onSuccess: refresh,
+      meta: { success: 'Morador cadastrado.' },
     }),
     link: useMutation({
       mutationFn: ({
@@ -170,6 +178,7 @@ export function useResidentActions(condominiumId: string | undefined) {
           body: { unitId },
         }),
       onSuccess: refresh,
+      meta: { success: 'Vínculo encerrado. Ele continua no histórico.' },
     }),
   };
 }
@@ -205,6 +214,10 @@ export function useRequestActions(condominiumId: string | undefined) {
         await client.invalidateQueries({ queryKey: ['requests', condominiumId] });
         await client.invalidateQueries({ queryKey: ['residents', condominiumId] });
         await client.invalidateQueries({ queryKey: ['members', condominiumId] });
+      },
+      meta: {
+        success: ({ decision }: { decision: 'approve' | 'reject' }) =>
+          decision === 'approve' ? 'Pedido aprovado e aplicado ao cadastro.' : 'Pedido recusado.',
       },
     }),
   };

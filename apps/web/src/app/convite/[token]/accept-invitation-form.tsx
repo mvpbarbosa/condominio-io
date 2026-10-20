@@ -72,7 +72,7 @@ export function AcceptInvitationForm({ token }: { token: string }) {
           {...register('confirmation')}
         />
       </Field>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" loading={isSubmitting}>
         {isSubmitting ? 'Ativando...' : 'Ativar acesso'}
       </Button>
     </form>
