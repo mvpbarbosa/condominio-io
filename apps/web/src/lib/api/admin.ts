@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NewSpace, SpaceView } from '@/lib/space-form';
+import type { NewSpace, SpaceChanges, SpaceView } from '@/lib/space-form';
 import { api } from './client';
 import type { Space } from './reservations';
 import type { Page } from './types';
@@ -185,13 +185,7 @@ export function useSpaceActions(condominiumId: string | undefined) {
       },
     }),
     update: useMutation({
-      mutationFn: ({
-        spaceId,
-        changes,
-      }: {
-        spaceId: string;
-        changes: Omit<NewSpace, 'schedule'>;
-      }) =>
+      mutationFn: ({ spaceId, changes }: { spaceId: string; changes: SpaceChanges }) =>
         api<SpaceDetail>(`spaces/${spaceId}`, { method: 'PATCH', condominiumId, body: changes }),
       onSuccess: refresh,
     }),

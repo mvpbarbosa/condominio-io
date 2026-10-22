@@ -270,7 +270,8 @@ header `X-Condominium-Id`.
   convidados acima da capacidade, responde 400 `VALIDATION_ERROR`; nome repetido no condomínio, sem
   diferenciar maiúsculas, responde 409 `SPACE_NAME_TAKEN`.
 - `PATCH /spaces/:id` aceita qualquer subconjunto dos campos acima e `status` (`ACTIVE`,
-  `INACTIVE`). Espaço inativo não oferece horário.
+  `INACTIVE`). Espaço inativo não oferece horário. Campo ausente fica como está; `null` em
+  `reservationLimit` ou `fee` tira a regra, como no espaço criado sem ela.
 - `POST /spaces/:id/schedule` recebe `{ entries: [{ weekday, startTime, endTime }] }` e substitui a
   grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`; faixas
   do mesmo dia não se sobrepõem.

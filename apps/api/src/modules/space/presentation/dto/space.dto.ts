@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -107,7 +107,29 @@ export class CreateSpaceDto extends SpaceRulesDto {
   schedule?: ScheduleEntryDto[];
 }
 
-export class UpdateSpaceDto extends PartialType(SpaceRulesDto) {
+// Limite e taxa são as regras opcionais: ausentes ficam como estão, e null tira a regra.
+export class UpdateSpaceDto extends PartialType(
+  OmitType(SpaceRulesDto, ['reservationLimit', 'fee'] as const),
+) {
+  @ApiPropertyOptional({
+    example: 2,
+    nullable: true,
+    description: 'Máximo de reservas por unidade no período; null tira o limite',
+  })
+  @IsOptional()
+  @IsInt()
+  reservationLimit?: number | null;
+
+  @ApiPropertyOptional({
+    example: '150.00',
+    nullable: true,
+    description: 'Taxa de referência; null tira a taxa',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(12)
+  fee?: string | null;
+
   @ApiPropertyOptional({ example: 'Salão de Festas Principal' })
   @IsOptional()
   @IsString()

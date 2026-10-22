@@ -80,6 +80,17 @@ export interface NewSpace {
   schedule: { weekday: number; startTime: string; endTime: string }[];
 }
 
+// Na edição, limite e taxa em branco tiram a regra: a API recebe null, porque campo ausente no
+// PATCH mantém o valor atual.
+export type SpaceChanges = Omit<NewSpace, 'schedule' | 'reservationLimit' | 'fee'> & {
+  reservationLimit: number | null;
+  fee: string | null;
+};
+
+export function changesFromRules(rules: Omit<NewSpace, 'schedule'>): SpaceChanges {
+  return { ...rules, reservationLimit: rules.reservationLimit ?? null, fee: rules.fee ?? null };
+}
+
 export type SpaceFormField = Exclude<
   keyof SpaceFormValues,
   'approvalRequired' | 'allowCancellation'
