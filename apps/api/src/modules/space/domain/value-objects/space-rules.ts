@@ -27,6 +27,24 @@ export interface SpaceRules {
   fee?: string;
 }
 
+// Mudança parcial das regras: campo ausente fica como está, e null tira a regra opcional (limite
+// de reservas ou taxa), como no espaço criado sem ela.
+export type SpaceRulesChanges = Partial<Omit<SpaceRules, 'reservationLimit' | 'fee'>> & {
+  reservationLimit?: number | null;
+  fee?: string | null;
+};
+
+export function applyRulesChanges(current: SpaceRules, changes: SpaceRulesChanges): SpaceRules {
+  const { reservationLimit, fee, ...rest } = changes;
+  return assertSpaceRules({
+    ...current,
+    ...rest,
+    reservationLimit:
+      reservationLimit === null ? undefined : (reservationLimit ?? current.reservationLimit),
+    fee: fee === null ? undefined : (fee ?? current.fee),
+  });
+}
+
 function integer(field: string, value: number, min: number, max: number): number {
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new InvalidValueError(field, `precisa ser inteiro entre ${min} e ${max}`);

@@ -19,7 +19,7 @@ import { errorMessage } from '@/lib/api/client';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateOnly, formatDateTime } from '@/lib/format';
 import { localToIso } from '@/lib/local-time';
-import { valuesFromSpace } from '@/lib/space-form';
+import { changesFromRules, valuesFromSpace } from '@/lib/space-form';
 import { showToast } from '@/lib/toast';
 import { SpaceForm } from '../space-form';
 
@@ -243,12 +243,11 @@ export function SpaceDetail({ id }: { id: string }) {
         <SpaceForm
           key={space.dataUpdatedAt}
           initial={values}
-          editing
           scheduleLocked={scheduleLocked}
           submitLabel="Salvar alterações"
           pendingLabel="Salvando..."
           onSubmit={async ({ schedule, ...rules }) => {
-            await actions.update.mutateAsync({ spaceId: id, changes: rules });
+            await actions.update.mutateAsync({ spaceId: id, changes: changesFromRules(rules) });
             if (!scheduleLocked) {
               await actions.replaceSchedule.mutateAsync({ spaceId: id, entries: schedule });
             }

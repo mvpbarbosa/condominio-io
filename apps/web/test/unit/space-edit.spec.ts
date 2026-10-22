@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type SpaceView, toNewSpace, valuesFromSpace } from '@/lib/space-form';
+import {
+  changesFromRules,
+  type NewSpace,
+  type SpaceView,
+  toNewSpace,
+  valuesFromSpace,
+} from '@/lib/space-form';
 
 const SPACE: SpaceView = {
   name: 'Salão de festas',
@@ -55,5 +61,18 @@ describe('valuesFromSpace', () => {
 
     expect(values.reservationLimit).toBe('');
     expect(values.fee).toBe('');
+  });
+});
+
+describe('changesFromRules', () => {
+  it('limite e taxa em branco vão como null, para a API tirar a regra', () => {
+    const { values } = valuesFromSpace(SPACE);
+    const rules = toNewSpace({ ...values, reservationLimit: '', fee: '' }).space as NewSpace;
+
+    expect(changesFromRules(rules)).toMatchObject({ reservationLimit: null, fee: null });
+    expect(changesFromRules({ ...rules, reservationLimit: 3, fee: '90.00' })).toMatchObject({
+      reservationLimit: 3,
+      fee: '90.00',
+    });
   });
 });

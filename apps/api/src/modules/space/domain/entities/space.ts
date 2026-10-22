@@ -10,7 +10,12 @@ import {
 import { DateRange } from '../../../../shared/domain/value-objects/date-range';
 import { TimeRange } from '../../../../shared/domain/value-objects/time-range';
 import { SpaceInactiveError } from '../errors';
-import { assertSpaceRules, type SpaceRules } from '../value-objects/space-rules';
+import {
+  applyRulesChanges,
+  assertSpaceRules,
+  type SpaceRules,
+  type SpaceRulesChanges,
+} from '../value-objects/space-rules';
 
 export enum SpaceStatus {
   Active = 'ACTIVE',
@@ -112,7 +117,7 @@ export class Space extends AggregateRoot {
     return new Space(id, props);
   }
 
-  update(changes: { name?: string; type?: string; rules?: Partial<SpaceRules> }): void {
+  update(changes: { name?: string; type?: string; rules?: SpaceRulesChanges }): void {
     this.props = {
       ...this.props,
       name: changes.name === undefined ? this.props.name : text('name', changes.name, 2, 80),
@@ -120,9 +125,7 @@ export class Space extends AggregateRoot {
         changes.type === undefined
           ? this.props.type
           : text('type', changes.type, 2, 40).toLowerCase(),
-      rules: changes.rules
-        ? assertSpaceRules({ ...this.props.rules, ...changes.rules })
-        : this.props.rules,
+      rules: changes.rules ? applyRulesChanges(this.props.rules, changes.rules) : this.props.rules,
     };
   }
 
