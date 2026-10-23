@@ -24,8 +24,28 @@ export function formatDateOnly(date: string): string {
   return `${day}/${month}/${year}`;
 }
 
+function localDay(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
+// Horário de reserva no fuso do condomínio. A faixa que passa da meia-noite diz que termina no dia
+// seguinte, e a que fecha às 00:00 termina no próprio dia (ADR-0033).
+export function formatSlot(startAt: string, endAt: string, timeZone: string): string {
+  const start = formatTime(startAt, timeZone);
+  const end = formatTime(endAt, timeZone);
+  const lastMinute = new Date(new Date(endAt).getTime() - 60_000).toISOString();
+  const sameDay = localDay(startAt, timeZone) === localDay(lastMinute, timeZone);
+  if (sameDay && start === '00:00' && end === '00:00') return 'Dia inteiro';
+  return sameDay ? `${start} às ${end}` : `${start} às ${end} do dia seguinte`;
+}
+
 export function formatPeriod(startAt: string, endAt: string, timeZone: string): string {
-  return `${formatDate(startAt, timeZone)}, ${formatTime(startAt, timeZone)} às ${formatTime(endAt, timeZone)}`;
+  return `${formatDate(startAt, timeZone)}, ${formatSlot(startAt, endAt, timeZone)}`;
 }
 
 export const RESERVATION_STATUS: Record<ReservationStatus, { label: string; tone: BadgeTone }> = {

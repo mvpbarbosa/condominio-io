@@ -9,7 +9,7 @@ import { useSpaceActions } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
 import { type Space, useSpaces } from '@/lib/api/reservations';
 import { useCondominium } from '@/lib/condominium-context';
-import { durationLabel, spaceTypeLabel, WEEKDAYS } from '@/lib/space-form';
+import { crossesMidnight, reservationLength, spaceTypeLabel, WEEKDAYS } from '@/lib/space-form';
 
 function scheduleSummary(space: Space): string {
   if (space.schedule.length === 0) return 'Sem horário de funcionamento';
@@ -18,9 +18,12 @@ function scheduleSummary(space: Space): string {
       (left, right) =>
         left.weekday - right.weekday || left.startTime.localeCompare(right.startTime),
     )
-    .map(
-      (entry) => `${WEEKDAYS[entry.weekday]?.slice(0, 3)} ${entry.startTime} às ${entry.endTime}`,
-    )
+    .map((entry) => {
+      const day = WEEKDAYS[entry.weekday]?.slice(0, 3);
+      if (entry.startTime === '00:00' && entry.endTime === '24:00') return `${day} o dia todo`;
+      const next = crossesMidnight(entry.startTime, entry.endTime) ? ' do dia seguinte' : '';
+      return `${day} ${entry.startTime} às ${entry.endTime}${next}`;
+    })
     .join(' · ');
 }
 
@@ -49,8 +52,11 @@ function SpaceRow({
         </Link>
         <p className="text-sm text-muted-foreground">
           {spaceTypeLabel(space.type)} · até {space.capacity} pessoas · {space.guestLimit}{' '}
-          convidado(s) · reservas de {durationLabel(space.reservationDuration).toLowerCase()} ·{' '}
-          {space.approvalRequired ? 'com aprovação' : 'confirma na hora'}
+          convidado(s) ·{' '}
+          {space.reservationMode === 'FULL_PERIOD'
+            ? 'reserva do dia inteiro'
+            : `reservas de ${reservationLength(space).toLowerCase()}`}{' '}
+          · {space.approvalRequired ? 'com aprovação' : 'confirma na hora'}
         </p>
         <p className="text-sm text-muted-foreground">{scheduleSummary(space)}</p>
       </div>

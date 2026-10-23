@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
+  crossesMidnight,
   emptySpaceForm,
+  fitScheduleToDuration,
   formFieldOf,
+  FULL_PERIOD,
+  type ScheduleDay,
   slotsInDay,
+  slotTimes,
   type SpaceFormValues,
   toNewSpace,
+  valuesFromSpace,
 } from '@/lib/space-form';
+
+function day(startTime: string, endTime: string, open = true, allDay = false): ScheduleDay {
+  return { open, allDay, startTime, endTime };
+}
 
 function form(overrides: Partial<SpaceFormValues> = {}): SpaceFormValues {
   const base = emptySpaceForm();
-  const schedule = base.schedule.map((day, weekday) =>
-    weekday === 6 ? { open: true, startTime: '10:00', endTime: '22:00' } : day,
+  const schedule = base.schedule.map((item, weekday) =>
+    weekday === 6 ? day('10:00', '22:00') : item,
   );
   return {
     ...base,
@@ -35,6 +45,7 @@ describe('toNewSpace', () => {
       capacity: 40,
       guestLimit: 30,
       approvalRequired: false,
+      reservationMode: 'FIXED',
       reservationDuration: 240,
       minimumAdvance: 24 * 60,
       maximumAdvance: 60 * 24 * 60,
@@ -43,6 +54,37 @@ describe('toNewSpace', () => {
       fee: '150.50',
       schedule: [{ weekday: 6, startTime: '10:00', endTime: '22:00' }],
     });
+  });
+
+  it('no dia inteiro não envia duração, e sem horário próprio o dia vai de 00:00 a 24:00', () => {
+    const schedule = emptySpaceForm().schedule.map((item, weekday) =>
+      weekday === 6
+        ? day('12:00', '02:00')
+        : weekday === 0
+          ? day('10:00', '22:00', true, true)
+          : item,
+    );
+    const { space } = toNewSpace(form({ duration: FULL_PERIOD, schedule }));
+
+    expect(space?.reservationMode).toBe('FULL_PERIOD');
+    expect(space).not.toHaveProperty('reservationDuration');
+    expect(space?.schedule).toEqual([
+      { weekday: 0, startTime: '00:00', endTime: '24:00' },
+      { weekday: 6, startTime: '12:00', endTime: '02:00' },
+    ]);
+  });
+
+  it('fechamento à meia-noite vai como 24:00, e antes da abertura é do dia seguinte', () => {
+    const schedule = emptySpaceForm().schedule.map((item, weekday) =>
+      weekday === 5 ? day('18:00', '00:00') : weekday === 6 ? day('20:00', '02:00') : item,
+    );
+    const { space, errors } = toNewSpace(form({ duration: '120', schedule }));
+
+    expect(errors).toEqual({});
+    expect(space?.schedule).toEqual([
+      { weekday: 5, startTime: '18:00', endTime: '24:00' },
+      { weekday: 6, startTime: '20:00', endTime: '02:00' },
+    ]);
   });
 
   it('deixa limite e taxa de fora quando ficam em branco', () => {
@@ -61,9 +103,11 @@ describe('toNewSpace', () => {
     });
   });
 
-  it('aceita convidados até a capacidade e recusa acima dela', () => {
+  it('aceita convidados até a capacidade e recusa acima dela, dizendo o limite', () => {
     expect(toNewSpace(form({ guestLimit: '40' })).errors.guestLimit).toBeUndefined();
-    expect(toNewSpace(form({ guestLimit: '41' })).errors.guestLimit).toBeDefined();
+    expect(toNewSpace(form({ guestLimit: '41' })).errors.guestLimit).toBe(
+      'Informe de 0 a 40: o limite não passa da capacidade.',
+    );
   });
 
   it('aceita antecedência máxima igual à mínima e recusa menor', () => {
@@ -83,8 +127,8 @@ describe('toNewSpace', () => {
   });
 
   it('recusa o dia que não comporta nenhuma reserva da duração escolhida', () => {
-    const schedule = emptySpaceForm().schedule.map((day, weekday) =>
-      weekday === 0 ? { open: true, startTime: '10:00', endTime: '13:00' } : day,
+    const schedule = emptySpaceForm().schedule.map((item, weekday) =>
+      weekday === 0 ? day('10:00', '13:00') : item,
     );
 
     expect(toNewSpace(form({ schedule })).errors.schedule).toBe(
@@ -107,16 +151,77 @@ describe('toNewSpace', () => {
   });
 });
 
-describe('slotsInDay', () => {
-  it('conta os blocos da duração a partir da abertura', () => {
-    expect(slotsInDay({ open: true, startTime: '10:00', endTime: '22:00' }, 240)).toBe(3);
-    expect(slotsInDay({ open: true, startTime: '10:00', endTime: '21:00' }, 240)).toBe(2);
-    expect(slotsInDay({ open: true, startTime: '00:00', endTime: '24:00' }, 1440)).toBe(1);
+describe('horários do dia', () => {
+  it('conta os blocos da duração a partir da abertura, inclusive depois da meia-noite', () => {
+    expect(slotsInDay(day('10:00', '22:00'), '240')).toBe(3);
+    expect(slotsInDay(day('10:00', '21:00'), '240')).toBe(2);
+    expect(slotsInDay(day('20:00', '02:00'), '120')).toBe(3);
+    expect(slotsInDay(day('00:00', '00:00'), '720')).toBe(2);
+    expect(slotTimes(day('20:00', '02:00'), '120')).toEqual([
+      '20:00 às 22:00',
+      '22:00 às 24:00',
+      '00:00 às 02:00',
+    ]);
   });
 
-  it('dia fechado ou invertido não oferece horário', () => {
-    expect(slotsInDay({ open: false, startTime: '10:00', endTime: '22:00' }, 60)).toBe(0);
-    expect(slotsInDay({ open: true, startTime: '22:00', endTime: '10:00' }, 60)).toBe(0);
+  it('no dia inteiro, cada dia aberto é uma reserva só', () => {
+    expect(slotsInDay(day('12:00', '02:00'), FULL_PERIOD)).toBe(1);
+    expect(slotTimes(day('10:00', '22:00', true, true), FULL_PERIOD)).toEqual(['00:00 às 24:00']);
+    expect(slotTimes(day('12:00', '02:00'), FULL_PERIOD)).toEqual(['12:00 às 02:00']);
+  });
+
+  it('dia fechado ou com início igual ao fim não oferece horário', () => {
+    expect(slotsInDay(day('10:00', '22:00', false), '60')).toBe(0);
+    expect(slotsInDay(day('10:00', '10:00'), '60')).toBe(0);
+  });
+
+  it('diz quando o fechamento é no dia seguinte, e meia-noite não é', () => {
+    expect(crossesMidnight('12:00', '02:00')).toBe(true);
+    expect(crossesMidnight('18:00', '00:00')).toBe(false);
+    expect(crossesMidnight('10:00', '22:00')).toBe(false);
+  });
+});
+
+describe('fitScheduleToDuration', () => {
+  it('ajusta o fechamento a um número inteiro de horários, sem mexer no dia fechado', () => {
+    const schedule = [
+      day('10:00', '22:00'),
+      day('10:00', '21:00'),
+      day('10:00', '12:00'),
+      day('10:00', '21:00', false),
+    ];
+
+    expect(fitScheduleToDuration(schedule, '240').map((item) => item.endTime)).toEqual([
+      '22:00',
+      '18:00',
+      '14:00',
+      '21:00',
+    ]);
+    expect(fitScheduleToDuration(schedule, FULL_PERIOD)).toBe(schedule);
+  });
+});
+
+describe('valuesFromSpace', () => {
+  it('traz o dia inteiro e mostra 24:00 como 00:00 no campo de hora', () => {
+    const { values } = valuesFromSpace({
+      name: 'Salão',
+      type: 'party_hall',
+      capacity: 40,
+      guestLimit: 10,
+      approvalRequired: false,
+      reservationMode: 'FULL_PERIOD',
+      minimumAdvance: 60,
+      maximumAdvance: 1440,
+      cancellationPolicy: { allowCancellation: true, minimumCancellationAdvance: 60 },
+      schedule: [
+        { weekday: 0, startTime: '00:00', endTime: '24:00' },
+        { weekday: 6, startTime: '18:00', endTime: '24:00' },
+      ],
+    });
+
+    expect(values.duration).toBe(FULL_PERIOD);
+    expect(values.schedule[0]).toMatchObject({ open: true, allDay: true });
+    expect(values.schedule[6]).toMatchObject({ allDay: false, endTime: '00:00' });
   });
 });
 
@@ -125,6 +230,7 @@ describe('formFieldOf', () => {
     expect(formFieldOf('maximumAdvance')).toBe('maximumAdvanceDays');
     expect(formFieldOf('cancellationPolicy.minimumCancellationAdvance')).toBe('cancellationHours');
     expect(formFieldOf('weekday')).toBe('schedule');
+    expect(formFieldOf('reservationMode')).toBe('duration');
     expect(formFieldOf('desconhecido')).toBeUndefined();
   });
 });

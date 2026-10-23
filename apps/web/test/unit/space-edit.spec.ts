@@ -13,6 +13,7 @@ const SPACE: SpaceView = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: true,
+  reservationMode: 'FIXED',
   reservationDuration: 240,
   minimumAdvance: 24 * 60,
   maximumAdvance: 60 * 24 * 60,
