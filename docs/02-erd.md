@@ -55,13 +55,17 @@ erDiagram
     RESERVATION ||--o{ RESERVATION_VISITOR_VEHICLE : has
 
     COMMUNICATION ||--o{ COMMUNICATION_AUDIENCE : targets
+    COMMUNICATION ||--o{ COMMUNICATION_IMAGE : shows
     NOTIFICATION ||--o{ NOTIFICATION_DELIVERY : has
 ```
 
 ## Notas de leitura
 
 - **Tenant → Condominium**: 1:N (um tenant pode ter mais de um condomínio no futuro, ex. administradoras — RN-071/futuro).
-- **Condominium → Block**: 1:N, **opcional** (RN-003). `Unit.blockId` é nullable.
+- **Condominium → Block**: 1:N, **opcional** (RN-003). `Unit.blockId` é nullable, mas só fica vazio
+  enquanto o condomínio não tem bloco: o primeiro bloco recebe as unidades sem bloco (ADR-0029).
+- **Communication → CommunicationImage**: 1:N, até 5, com o arquivo em base64 em `data` e CHECK de
+  tipo e tamanho; só muda enquanto o comunicado é rascunho (ADR-0032).
 - **Person ↔ User**: 1:0..1 — pessoa pode existir sem conta (dependente sem login, RN-011).
 - **User → CondominiumMembership → Role**: caminho de autorização. Um `User` tem N `CondominiumMembership` (uma por condomínio em que participa), cada membership tem N `Role` via `MembershipRole`.
 - **PersonUnit**: tabela de histórico (não é apagada); `endDate` nulo = vínculo ativo.

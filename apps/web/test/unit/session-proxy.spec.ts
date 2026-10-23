@@ -136,7 +136,7 @@ describe('limites do proxy', () => {
       new NextRequest(`${ORIGIN}/api/proxy/communications`, {
         method: 'POST',
         headers,
-        body: 'x'.repeat(1024 * 1024 + 1),
+        body: 'x'.repeat(3 * 1024 * 1024 + 1),
       }),
       context(['communications']),
     );

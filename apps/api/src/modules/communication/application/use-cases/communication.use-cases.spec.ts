@@ -1,77 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import type { Page, PageRequest } from '../../../../core/pagination/page';
-import { toPage } from '../../../../core/pagination/page';
 import { FixedClock } from '../../../identity/application/use-cases/identity.fixtures';
-import { RecordingEventPublisher } from '../../../identity/application/use-cases/invitation.fixtures';
-import { type Audience, AudienceScope, Communication } from '../../domain/entities/communication';
+import {
+  ImmediateTransactionRunner,
+  RecordingEventPublisher,
+} from '../../../identity/application/use-cases/invitation.fixtures';
+import { AudienceScope } from '../../domain/entities/communication';
 import { AudienceTargetNotFoundError, CommunicationNotFoundError } from '../../domain/errors';
-import type { AudienceDirectory } from '../ports/audience-directory';
-import type {
-  AudienceReach,
-  CommunicationFilter,
-  CommunicationRepository,
-} from '../ports/communication.repository';
+import {
+  communication,
+  FakeAudienceDirectory,
+  InMemoryCommunicationImageRepository,
+  InMemoryCommunicationRepository,
+  NOW,
+} from './communication.fixtures';
 import {
   CreateCommunicationUseCase,
   GetCommunicationUseCase,
   ListCommunicationsUseCase,
   PublishCommunicationUseCase,
 } from './communication.use-cases';
-
-const NOW = new Date('2026-09-29T12:00:00Z');
-
-class InMemoryCommunicationRepository implements CommunicationRepository {
-  lastFilter?: CommunicationFilter;
-
-  constructor(readonly items: Communication[] = []) {}
-
-  findByIdForCondominium(id: string, condominiumId: string): Promise<Communication | null> {
-    return Promise.resolve(
-      this.items.find((item) => item.id === id && item.condominiumId === condominiumId) ?? null,
-    );
-  }
-
-  findPage(filter: CommunicationFilter, page: PageRequest): Promise<Page<Communication>> {
-    this.lastFilter = filter;
-    return Promise.resolve(toPage(this.items, this.items.length, page));
-  }
-
-  save(communication: Communication): Promise<void> {
-    if (!this.items.includes(communication)) this.items.push(communication);
-    return Promise.resolve();
-  }
-}
-
-class FakeAudienceDirectory implements AudienceDirectory {
-  constructor(
-    private readonly exists = true,
-    private readonly reach: AudienceReach = { userId: 'user-9', unitIds: ['unit-1'], blockIds: [] },
-  ) {}
-
-  targetsExist(): Promise<boolean> {
-    return Promise.resolve(this.exists);
-  }
-
-  reachOf(): Promise<AudienceReach> {
-    return Promise.resolve(this.reach);
-  }
-}
-
-function communication(audiences: Audience[], published: boolean): Communication {
-  const item = Communication.draft({
-    condominiumId: 'cond-1',
-    title: 'Aviso',
-    body: 'Texto',
-    audiences,
-    createdBy: 'user-1',
-    now: NOW,
-  });
-  if (published) {
-    item.publish(NOW);
-    item.pullDomainEvents();
-  }
-  return item;
-}
 
 describe('CreateCommunicationUseCase', () => {
   it('recusa destino que não é do condomínio', async () => {
@@ -94,11 +41,15 @@ describe('CreateCommunicationUseCase', () => {
 });
 
 describe('PublishCommunicationUseCase', () => {
-  it('publica e emite o evento depois de gravar', async () => {
+  it('publica sob a trava das imagens e emite o evento depois de gravar', async () => {
     const draft = communication([{ scope: AudienceScope.Condominium }], false);
     const events = new RecordingEventPublisher();
+    const images = new InMemoryCommunicationImageRepository();
+    const transaction = new ImmediateTransactionRunner();
     const useCase = new PublishCommunicationUseCase(
       new InMemoryCommunicationRepository([draft]),
+      images,
+      transaction,
       events,
       new FixedClock(NOW),
     );
@@ -106,6 +57,8 @@ describe('PublishCommunicationUseCase', () => {
     await useCase.execute({ condominiumId: 'cond-1', communicationId: draft.id });
 
     expect(draft.isPublished).toBe(true);
+    expect(images.locks).toEqual([draft.id]);
+    expect(transaction.calls).toBe(1);
     expect(events.published.map((event) => event.name)).toEqual(['communication.published']);
   });
 });

@@ -17,6 +17,31 @@ export class CommunicationAlreadyPublishedError extends DomainError {
   }
 }
 
+export class CommunicationImageInvalidError extends DomainError {
+  readonly code = 'COMMUNICATION_IMAGE_INVALID';
+  override readonly field = 'image';
+
+  constructor(reason: string) {
+    super(`Image is invalid: ${reason}`);
+  }
+}
+
+export class CommunicationImageLimitError extends DomainError {
+  readonly code = 'COMMUNICATION_IMAGE_LIMIT';
+
+  constructor() {
+    super('Communication already has the maximum number of images');
+  }
+}
+
+export class CommunicationImageNotFoundError extends DomainError {
+  readonly code = 'COMMUNICATION_IMAGE_NOT_FOUND';
+
+  constructor() {
+    super('Image not found in this communication');
+  }
+}
+
 export class AudienceTargetNotFoundError extends DomainError {
   readonly code = 'AUDIENCE_TARGET_NOT_FOUND';
   override readonly field = 'audiences';

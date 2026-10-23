@@ -99,6 +99,25 @@ export class CommunicationResponseDto {
   createdAt!: Date;
 }
 
+export class CommunicationImageResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'image/jpeg' })
+  contentType!: string;
+
+  @ApiProperty({ example: 182044 })
+  sizeBytes!: number;
+
+  @ApiPropertyOptional({
+    description: 'data:<tipo>;base64,<arquivo>; vem só na listagem das imagens',
+  })
+  dataUrl?: string;
+
+  @ApiProperty()
+  createdAt!: Date;
+}
+
 export class PaginatedCommunicationsResponseDto {
   @ApiProperty({ type: () => [CommunicationResponseDto] })
   data!: CommunicationResponseDto[];
