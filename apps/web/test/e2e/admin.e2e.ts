@@ -138,7 +138,7 @@ test.describe('Administração no navegador', () => {
     await page.getByLabel('Abertura de Sábado').fill('12:00');
     await page.getByLabel('Fechamento de Sábado').fill('02:00');
     await expect(page.getByText('termina no dia seguinte', { exact: true })).toBeVisible();
-    await expect(page.getByText('Uma reserva: 12:00 às 02:00')).toBeVisible();
+    await expect(page.getByText('Uma reserva: 12:00 às 02:00 do dia seguinte')).toBeVisible();
     await page.getByRole('button', { name: 'Criar espaço' }).click();
 
     await expect(page).toHaveURL(/\/espacos$/);

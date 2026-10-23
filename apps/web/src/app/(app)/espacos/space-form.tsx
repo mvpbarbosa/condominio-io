@@ -291,7 +291,7 @@ export function SpaceForm({
                       onChange={(event) => setDay(weekday, { open: event.target.checked })}
                     />
                     {day.open ? (
-                      <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
+                      <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-0">
                         {fullPeriod ? (
                           <Checkbox
                             label="Horário próprio"
@@ -329,7 +329,7 @@ export function SpaceForm({
                           {slots.length === 0
                             ? 'Nenhum horário'
                             : fullPeriod
-                              ? `Uma reserva: ${slots[0]}`
+                              ? `Uma reserva: ${slots[0]}${showTimes && crossesMidnight(day.startTime, day.endTime) ? ' do dia seguinte' : ''}`
                               : slots.length <= 4
                                 ? `Horários: ${slots.join(', ')}`
                                 : `${slots.length} horários de ${durationLabel(Number(values.duration)).toLowerCase()}, de ${slots[0]} a ${slots[slots.length - 1]}`}
