@@ -51,33 +51,53 @@ npm run prisma:studio --workspace @condominio/api          # inspeção visual d
 Validadas na inicialização por `apps/api/src/core/config/env.validation.ts`; a API não sobe com
 configuração inválida.
 
-| Variável                              | Obrigatória | Padrão                                | Uso                                                      |
-| ------------------------------------- | ----------- | ------------------------------------- | -------------------------------------------------------- |
-| `NODE_ENV`                            | não         | `development`                         | `development`, `test` ou `production`                    |
-| `PORT`                                | não         | `3000`                                | Porta HTTP                                               |
-| `LOG_LEVEL`                           | não         | `info`                                | `fatal` a `trace`, ou `silent`                           |
-| `DATABASE_URL`                        | sim         |                                       | Postgres da aplicação                                    |
-| `REDIS_URL`                           | sim         |                                       | Redis                                                    |
-| `CORS_ORIGINS`                        | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção     |
-| `TRUST_PROXY`                         | não         | vazio (nenhum proxy)                  | Proxies confiáveis para `X-Forwarded-For` (ADR-0023)     |
-| `RATE_LIMIT_TTL_MS`                   | não         | `60000`                               | Janela do rate limit                                     |
-| `RATE_LIMIT_MAX`                      | não         | `100`                                 | Requisições por janela e por IP                          |
-| `AUTH_RATE_LIMIT_TTL_MS`              | não         | `60000`                               | Janela do rate limit das rotas de `/auth`                |
-| `AUTH_RATE_LIMIT_MAX`                 | não         | `10`                                  | Requisições por janela e por IP em `/auth`               |
-| `SWAGGER_ENABLED`                     | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                      |
-| `OTEL_ENABLED`                        | não         | `false`                               | Liga o OpenTelemetry; exige endpoint OTLP                |
-| `OTEL_SERVICE_NAME`                   | não         | `condominio-api`                      | Nome do serviço nos traces                               |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`         | não         |                                       | Coletor OTLP HTTP, ex. `http://localhost:4318`           |
-| `OTEL_METRICS_INTERVAL_MS`            | não         | `60000`                               | Intervalo de exportação de métricas                      |
-| `JWT_ACCESS_SECRET`                   | não         | valor de desenvolvimento              | Segredo do access token; produção recusa o valor padrão  |
-| `ACCESS_TOKEN_TTL_SECONDS`            | não         | `900`                                 | Validade do access token                                 |
-| `REFRESH_TOKEN_TTL_DAYS`              | não         | `30`                                  | Validade do refresh token                                |
-| `INVITATION_TTL_HOURS`                | não         | `72`                                  | Validade do convite de primeiro acesso                   |
-| `RESERVATION_PENDING_TTL_MINUTES`     | não         | `1440`                                | Prazo da reserva pendente antes de expirar               |
-| `JOBS_ENABLED`                        | não         | `true`                                | Liga o worker e o agendamento das filas nesta instância  |
-| `RESERVATION_MAINTENANCE_INTERVAL_MS` | não         | `60000`                               | Intervalo do job que expira pendentes e conclui reservas |
-| `CPF_HASH_SECRET`                     | não         | valor de desenvolvimento              | Segredo do HMAC de CPF; produção recusa o valor padrão   |
-| `DATABASE_URL_TEST`                   | não         | `.../condominio_test`                 | Banco dos testes de integração                           |
+| Variável                              | Obrigatória | Padrão                                | Uso                                                          |
+| ------------------------------------- | ----------- | ------------------------------------- | ------------------------------------------------------------ |
+| `NODE_ENV`                            | não         | `development`                         | `development`, `test` ou `production`                        |
+| `PORT`                                | não         | `3000`                                | Porta HTTP                                                   |
+| `LOG_LEVEL`                           | não         | `info`                                | `fatal` a `trace`, ou `silent`                               |
+| `DATABASE_URL`                        | sim         |                                       | Postgres da aplicação                                        |
+| `REDIS_URL`                           | sim         |                                       | Redis                                                        |
+| `CORS_ORIGINS`                        | não         | vazio (nenhuma origem)                | Lista separada por vírgula; `*` proibido em produção         |
+| `TRUST_PROXY`                         | não         | vazio (nenhum proxy)                  | Proxies confiáveis para `X-Forwarded-For` (ADR-0023)         |
+| `RATE_LIMIT_TTL_MS`                   | não         | `60000`                               | Janela do rate limit                                         |
+| `RATE_LIMIT_MAX`                      | não         | `100`                                 | Requisições por janela e por IP                              |
+| `AUTH_RATE_LIMIT_TTL_MS`              | não         | `60000`                               | Janela do rate limit das rotas de `/auth`                    |
+| `AUTH_RATE_LIMIT_MAX`                 | não         | `10`                                  | Requisições por janela e por IP em `/auth`                   |
+| `SWAGGER_ENABLED`                     | não         | `true` fora de produção, `false` nela | Publica `/api/docs`                                          |
+| `OTEL_ENABLED`                        | não         | `false`                               | Liga o OpenTelemetry; exige endpoint OTLP                    |
+| `OTEL_SERVICE_NAME`                   | não         | `condominio-api`                      | Nome do serviço nos traces                                   |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`         | não         |                                       | Coletor OTLP HTTP, ex. `http://localhost:4318`               |
+| `OTEL_METRICS_INTERVAL_MS`            | não         | `60000`                               | Intervalo de exportação de métricas                          |
+| `JWT_ACCESS_SECRET`                   | não         | valor de desenvolvimento              | Segredo do access token; produção recusa o valor padrão      |
+| `ACCESS_TOKEN_TTL_SECONDS`            | não         | `900`                                 | Validade do access token                                     |
+| `REFRESH_TOKEN_TTL_DAYS`              | não         | `30`                                  | Validade do refresh token                                    |
+| `INVITATION_TTL_HOURS`                | não         | `72`                                  | Validade do convite de primeiro acesso                       |
+| `RESERVATION_PENDING_TTL_MINUTES`     | não         | `1440`                                | Prazo da reserva pendente antes de expirar                   |
+| `JOBS_ENABLED`                        | não         | `true`                                | Liga o worker e o agendamento das filas nesta instância      |
+| `RESERVATION_MAINTENANCE_INTERVAL_MS` | não         | `60000`                               | Intervalo do job que expira pendentes e conclui reservas     |
+| `CPF_HASH_SECRET`                     | não         | valor de desenvolvimento              | Segredo do HMAC de CPF; produção recusa o valor padrão       |
+| `APP_URL`                             | não         | `http://localhost:3001`               | Endereço do frontend nos links dos emails; https em produção |
+| `SMTP_HOST`                           | não         | vazio (email desligado)               | Servidor SMTP do provedor de email (ADR-0028)                |
+| `SMTP_PORT`                           | não         | `587`                                 | Porta SMTP (465 com `SMTP_SECURE=true`)                      |
+| `SMTP_SECURE`                         | não         | `false`                               | TLS direto; com `false`, o STARTTLS segue o servidor         |
+| `SMTP_USER` / `SMTP_PASSWORD`         | não         |                                       | Credenciais do SMTP, sempre as duas juntas                   |
+| `MAIL_FROM`                           | não         | `Condomín.io <nao-responda@...>`      | Remetente dos emails                                         |
+| `PASSWORD_RESET_TTL_MINUTES`          | não         | `60`                                  | Validade do link de recuperação de acesso                    |
+| `DATABASE_URL_TEST`                   | não         | `.../condominio_test`                 | Banco dos testes de integração                               |
+
+## Email local
+
+Sem `SMTP_HOST`, nada é enviado: o convite segue com o link na tela, e em desenvolvimento o texto
+de cada email, com o link, aparece no log da API. Para ver os emails como chegam, suba a caixa local
+e aponte a API para ela:
+
+```bash
+docker compose --profile mail up -d
+```
+
+No `.env` da API, `SMTP_HOST=localhost` e `SMTP_PORT=1025`; os emails aparecem em
+http://localhost:8025. Em produção, qualquer provedor com SMTP serve (ADR-0028).
 
 ## Rodando o frontend
 
