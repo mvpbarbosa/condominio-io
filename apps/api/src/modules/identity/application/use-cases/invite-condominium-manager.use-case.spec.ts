@@ -27,11 +27,19 @@ const SINDICO = Role.create({
   condominiumId: 'cond-1',
   name: SYSTEM_ROLES.sindico,
   isSystemDefault: true,
+  permissionKeys: [PERMISSIONS.condominiumManage],
+});
+
+const ADMINISTRADOR = Role.create({
+  id: 'role-administrador',
+  condominiumId: 'cond-1',
+  name: SYSTEM_ROLES.administrador,
+  isSystemDefault: true,
   permissionKeys: [PERMISSIONS.roleManage],
 });
 
 function setup(blockedTenants: string[] = []) {
-  const roles = new InMemoryRoleRepository([SINDICO]);
+  const roles = new InMemoryRoleRepository([SINDICO, ADMINISTRADOR]);
   const invitations = new InMemoryInvitationRepository();
   const mail = new RecordingMailSender();
   const createInvitation = new CreateInvitationUseCase(
@@ -57,12 +65,13 @@ function setup(blockedTenants: string[] = []) {
 
 const command = {
   condominiumId: 'cond-1',
-  fullName: 'Síndica Nova',
-  email: 'sindica@exemplo.com',
+  fullName: 'Administradora Nova',
+  email: 'administradora@exemplo.com',
+  cpf: '390.533.447-05',
 };
 
 describe('InviteCondominiumManagerUseCase', () => {
-  it('convida no tenant do condomínio, e o aceite concede o papel sindico', async () => {
+  it('convida no tenant do condomínio, e o aceite concede o papel administrador', async () => {
     const context = setup();
 
     const result = await context.useCase.execute(command);
@@ -71,7 +80,7 @@ describe('InviteCondominiumManagerUseCase', () => {
     expect(result.invitation).toMatchObject({
       tenantId: 'tenant-1',
       condominiumId: 'cond-1',
-      roleId: 'role-sindico',
+      roleId: 'role-administrador',
       context: 'onboarding',
     });
   });

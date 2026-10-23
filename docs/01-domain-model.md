@@ -54,7 +54,8 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **UserRole**(userId, roleId) — papéis globais de plataforma, atribuídos direto ao usuário porque
   admin de plataforma não tem membership em condomínio (ADR-0009).
   O catálogo de permissões e os papéis padrão (`sindico`, `administrador`, `morador`) vivem em
-  `identity/domain/permissions.ts` e são criados pelo seed.
+  `identity/domain/permissions.ts` e são criados pelo seed. O administrador tem todas as
+  permissões do condomínio, e o síndico todas menos `role.manage` (ADR-0030).
 - **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, roleId?, expiresAt, createdAt, usedAt?)
   Só o hash do token é guardado; o token em texto volta uma única vez para quem convidou
   repassar o link. O aceite ativa o `User`, cria a `CondominiumMembership` com o papel do convite

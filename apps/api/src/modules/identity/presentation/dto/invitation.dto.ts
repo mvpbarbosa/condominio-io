@@ -33,11 +33,14 @@ export class CreateInvitationDto {
   @MaxLength(20)
   phone?: string;
 
-  @ApiPropertyOptional({ example: '39053344705' })
-  @IsOptional()
+  @ApiProperty({
+    example: '39053344705',
+    description: 'Obrigatório: todo acesso tem CPF, e o de quem já está em Moradores liga o acesso',
+  })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(14)
-  cpf?: string;
+  cpf!: string;
 
   @ApiPropertyOptional({ enum: InvitationChannel, default: InvitationChannel.Email })
   @IsOptional()
@@ -106,7 +109,7 @@ export class CreatedInvitationResponseDto extends InvitationResponseDto {
   emailSent!: boolean;
 }
 
-// A plataforma convida o primeiro síndico: papel, canal e contexto são fixos.
+// A plataforma convida o primeiro administrador: papel, canal e contexto são fixos.
 export class InviteManagerDto extends PickType(CreateInvitationDto, [
   'fullName',
   'email',

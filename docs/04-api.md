@@ -140,7 +140,7 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 
 `POST /invitations` exige `identity.invite` e o header `X-Condominium-Id`. Recebe
-`{ fullName, email, phone?, cpf?, channel?, context? }` e responde 201 com o convite mais o
+`{ fullName, email, cpf, phone?, channel?, context? }` e responde 201 com o convite mais o
 `token` em texto:
 
 ```json
@@ -160,8 +160,11 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 - O `token` volta uma única vez, para quem convidou repassar o link; o banco guarda só o hash. O
   envio automático por email ou WhatsApp depende do módulo de notificação (pendência aberta).
 - `channel` aceita `email` (padrão) ou `phone`; no canal `phone` o telefone é obrigatório.
-- Pessoa e acesso são reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um
-  acesso ainda `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`.
+- `cpf` é obrigatório e validado pelo dígito verificador (ADR-0031). Pessoa e acesso são
+  reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um acesso ainda
+  `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`; CPF de quem já tem
+  acesso com outro email, 409 `PERSON_ALREADY_HAS_ACCESS`; reconvite com CPF diferente do da
+  pessoa, 409 `INVITATION_CPF_MISMATCH`.
 - `roleId` é opcional: é o papel do condomínio que o aceite concede. Convidar com papel exige
   `role.manage` (403 `ROLE_ASSIGNMENT_FORBIDDEN`), e papel de outro condomínio responde 400
   `ROLE_NOT_FOUND`. Sem `roleId`, o convidado entra como `morador` (ADR-0020).
@@ -217,6 +220,7 @@ Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 | Método | Rota                         | Permissão                                                       |
 | ------ | ---------------------------- | --------------------------------------------------------------- |
 | POST   | `/residents`                 | `resident.create`                                               |
+| POST   | `/residents/lookup`          | `resident.create`                                               |
 | GET    | `/residents`                 | `resident.read` (paginado, filtra por unidade quando não-admin) |
 | POST   | `/residents/:id/link-unit`   | `resident.update`                                               |
 | POST   | `/residents/:id/unlink-unit` | `resident.update`                                               |
@@ -231,6 +235,10 @@ header `X-Condominium-Id`.
 - `POST /residents` recebe `{ fullName, unitId, relationType, phone?, cpf?, startDate? }` e
   responde 201 com o vínculo. `relationType` é `OWNER`, `RESIDENT`, `TENANT` ou `DEPENDENT`. Com
   CPF já cadastrado no tenant, a pessoa existente é reaproveitada.
+- `POST /residents/lookup` recebe `{ cpf }` e responde 200 com `{ personId, fullName, phone?,
+units: [{ unitId, identifier, blockId?, relationType }] }` de quem tem vínculo aberto neste
+  condomínio; sem isso, 404 `RESIDENT_NOT_FOUND`, mesmo que a pessoa exista em outro condomínio do
+  tenant. O CPF vai no corpo para não ficar em log de URL (ADR-0031).
 - Datas de vínculo são `YYYY-MM-DD`; sem data, vale o hoje do fuso do condomínio (ADR-0013).
 - Morar em duas unidades ao mesmo tempo responde 409 `PERSON_UNIT_CONFLICT` (RN-008); repetir o
   mesmo vínculo ativo responde 409 `PERSON_UNIT_DUPLICATED`. Proprietário pode ter várias unidades.
@@ -432,7 +440,8 @@ Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md
 ### Membros
 
 Detalhes e motivos em [ADR-0020](adr/0020-membros-e-capacidade-administrativa.md). As rotas usam o
-header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do síndico.
+header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do administrador
+(ADR-0030).
 
 | Método | Rota                      | Permissão     |
 | ------ | ------------------------- | ------------- |
@@ -499,8 +508,9 @@ usam permissão de papel global (ADR-0009) e não têm `X-Condominium-Id`.
 - `PATCH /platform/subscriptions/:id` registra o que a cobrança externa informou: `status`,
   `currentPeriodEnd` e troca de `planId`. Não se volta a `TRIALING`, e cancelada não muda mais (409
   `SUBSCRIPTION_INVALID_TRANSITION`).
-- `POST /platform/condominiums/:condominiumId/invitations` recebe `{ fullName, email, phone?, cpf? }`
-  e convida o primeiro síndico: o aceite concede o papel `sindico`. Condomínio inexistente responde
+- `POST /platform/condominiums/:condominiumId/invitations` recebe `{ fullName, email, cpf, phone? }`
+  e convida o primeiro administrador: o aceite concede o papel `administrador`, que convida o
+  síndico (ADR-0030). Condomínio inexistente responde
   404 `CONDOMINIUM_NOT_FOUND`; tenant que não está ativo, 409 `TENANT_NOT_ACTIVE`. A plataforma não
   ganha acesso ao condomínio (RN-071).
 

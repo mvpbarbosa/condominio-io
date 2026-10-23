@@ -6,6 +6,7 @@ import {
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
 } from './support/fixtures';
+import { uniqueCpf } from './support/cpf';
 import { authHeaders, login, type Session } from './support/session';
 
 interface MemberBody {
@@ -27,7 +28,7 @@ async function invite(
 ) {
   return request.post('/api/v1/invitations', {
     headers: authHeaders(inviter, condominiumId),
-    data,
+    data: { ...data, cpf: uniqueCpf() },
   });
 }
 
@@ -181,7 +182,7 @@ test.describe('Membros', () => {
     ]);
   });
 
-  test('o único síndico não se rebaixa nem se suspende (RN-065)', async ({ request }) => {
+  test('o único administrador não se rebaixa nem se suspende (RN-065)', async ({ request }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const headers = authHeaders(sindico, condominiumId);
     const own = await memberByEmail(request, sindico, condominiumId, E2E_SINDICO_EMAIL);

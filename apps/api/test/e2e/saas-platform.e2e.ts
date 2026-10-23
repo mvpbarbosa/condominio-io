@@ -9,6 +9,7 @@ import {
   E2E_SINDICO_EMAIL,
 } from './support/fixtures';
 import { authHeaders, login, type Session } from './support/session';
+import { uniqueCpf } from './support/cpf';
 
 interface TenantBody {
   id: string;
@@ -122,7 +123,7 @@ test.describe('Plataforma SaaS', () => {
       `/api/v1/platform/condominiums/${condominiumId}/invitations`,
       {
         headers: authHeaders(platform),
-        data: { fullName: 'Síndica Onboarding', email: managerEmail },
+        data: { fullName: 'Administradora Onboarding', email: managerEmail, cpf: uniqueCpf() },
       },
     );
     expect(invitation.status()).toBe(201);

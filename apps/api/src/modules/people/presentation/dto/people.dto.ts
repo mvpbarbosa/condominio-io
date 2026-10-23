@@ -48,6 +48,42 @@ export class CreateResidentDto {
   startDate?: string;
 }
 
+export class LookupResidentDto {
+  @ApiProperty({ example: '39053344705', description: 'CPF com ou sem máscara' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(14)
+  cpf!: string;
+}
+
+export class ResidentMatchUnitDto {
+  @ApiProperty()
+  unitId!: string;
+
+  @ApiProperty({ example: '101' })
+  identifier!: string;
+
+  @ApiPropertyOptional()
+  blockId?: string;
+
+  @ApiProperty({ enum: RelationType })
+  relationType!: RelationType;
+}
+
+export class ResidentMatchResponseDto {
+  @ApiProperty()
+  personId!: string;
+
+  @ApiProperty({ example: 'Maria da Silva' })
+  fullName!: string;
+
+  @ApiPropertyOptional({ example: '+5511987654321' })
+  phone?: string;
+
+  @ApiProperty({ type: () => [ResidentMatchUnitDto] })
+  units!: ResidentMatchUnitDto[];
+}
+
 export class LinkUnitDto {
   @ApiProperty()
   @IsUUID()

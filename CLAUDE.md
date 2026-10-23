@@ -121,6 +121,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Mudança que pode tirar `role.manage` de alguém (papéis do membro, suspensão, permissões do papel)
   roda em transação, pega `MembershipRepository.lockAdministration` e passa por
   `assertAdministrativeCapacity` (RN-065). Ver ADR-0020.
+- Papéis padrão: o administrador tem todas as permissões do condomínio e o síndico todas menos
+  `role.manage`; a plataforma convida o primeiro administrador. Todo convite exige CPF, e o CPF
+  decide a pessoa (um acesso por pessoa). Ver ADR-0030 e ADR-0031.
 - Estrutura: condomínio com bloco não tem unidade sem bloco, e o primeiro bloco recebe as que
   existiam. Criar bloco ou unidade e mudar unidade de bloco pegam `UnitRepository.lockStructure` na
   transação. Ver ADR-0029.

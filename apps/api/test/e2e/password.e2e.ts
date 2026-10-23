@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { createPrisma, E2E_SINDICO_EMAIL, loadAuthFixtures } from './support/fixtures';
 import { authHeaders, login, type Session } from './support/session';
+import { uniqueCpf } from './support/cpf';
 
 interface ErrorBody {
   code: string;
@@ -43,7 +44,7 @@ test.describe('Troca de senha', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const invitation = await request.post('/api/v1/invitations', {
       headers: authHeaders(sindico, condominiumId),
-      data: { fullName: 'Troca de Senha E2E', email: EMAIL },
+      data: { fullName: 'Troca de Senha E2E', email: EMAIL, cpf: uniqueCpf() },
     });
     const { token } = (await invitation.json()) as { token: string };
     const accepted = await request.post(`/api/v1/invitations/${token}/accept`, {
