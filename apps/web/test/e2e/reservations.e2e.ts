@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import {
   createPrisma,
+  E2E_BLOCK_NAME,
   E2E_EMAIL,
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
@@ -20,10 +21,12 @@ function tomorrow(): string {
 async function prepare(request: APIRequestContext): Promise<void> {
   const prisma = createPrisma();
   let condominiumId: string;
+  let blockId: string;
   let moradorPersonId: string;
   try {
     const fixtures = await loadAuthFixtures(prisma);
     condominiumId = fixtures.condominiumId;
+    blockId = fixtures.blockId;
     moradorPersonId = fixtures.personId;
   } finally {
     await prisma.$disconnect();
@@ -33,7 +36,7 @@ async function prepare(request: APIRequestContext): Promise<void> {
 
   const unit = await request.post(apiUrl(`condominiums/${condominiumId}/units`), {
     headers: { authorization: headers.authorization },
-    data: { identifier: UNIT_IDENTIFIER },
+    data: { identifier: UNIT_IDENTIFIER, blockId },
   });
   const unitId = ((await unit.json()) as { id: string }).id;
   await request.post(apiUrl(`residents/${moradorPersonId}/link-unit`), {
@@ -79,7 +82,9 @@ test.describe('Reservas no navegador', () => {
     await expect(page.getByText(/aguardando aprovação do síndico/)).toBeVisible();
     await page.getByLabel('Data').fill(tomorrow());
     await page.getByRole('radio', { name: '10:00 às 12:00' }).click();
-    await page.getByLabel('Unidade').selectOption({ label: UNIT_IDENTIFIER });
+    await page
+      .getByLabel('Unidade')
+      .selectOption({ label: `${E2E_BLOCK_NAME} · ${UNIT_IDENTIFIER}` });
     await page.getByRole('button', { name: 'Adicionar convidado' }).click();
     await page.getByLabel('Nome do convidado 1').fill('Ana Souza');
     await page.getByRole('button', { name: 'Reservar' }).click();

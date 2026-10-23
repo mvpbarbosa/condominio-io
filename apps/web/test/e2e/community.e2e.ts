@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   createPrisma,
+  E2E_BLOCK_NAME,
   E2E_EMAIL,
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
@@ -18,10 +19,12 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
   test.beforeAll(async ({ request }) => {
     const prisma = createPrisma();
     let condominiumId: string;
+    let blockId: string;
     let moradorPersonId: string;
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       moradorPersonId = fixtures.personId;
     } finally {
       await prisma.$disconnect();
@@ -29,7 +32,7 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
     const token = await apiSession(request, E2E_SINDICO_EMAIL);
     const unit = await request.post(apiUrl(`condominiums/${condominiumId}/units`), {
       headers: { authorization: `Bearer ${token}` },
-      data: { identifier: UNIT_IDENTIFIER },
+      data: { identifier: UNIT_IDENTIFIER, blockId },
     });
     const unitId = ((await unit.json()) as { id: string }).id;
     await request.post(apiUrl(`residents/${moradorPersonId}/link-unit`), {
@@ -124,7 +127,9 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
       .getByRole('link', { name: 'Veículos' })
       .click();
 
-    await page.getByLabel('Unidade').selectOption({ label: UNIT_IDENTIFIER });
+    await page
+      .getByLabel('Unidade')
+      .selectOption({ label: `${E2E_BLOCK_NAME} · ${UNIT_IDENTIFIER}` });
     await page.getByLabel('Placa').fill('abc-1d23');
     await page.getByLabel('Modelo').fill('Onix');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
