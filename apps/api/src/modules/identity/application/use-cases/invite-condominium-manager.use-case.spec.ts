@@ -17,6 +17,7 @@ import {
   SequentialInvitationTokenGenerator,
 } from './invitation.fixtures';
 import { InviteCondominiumManagerUseCase } from './invite-condominium-manager.use-case';
+import { RecordingMailSender, TEST_APP_LINKS } from './password-reset.fixtures';
 import { InMemoryRoleRepository } from './role.fixtures';
 
 const NOW = new Date('2026-09-30T12:00:00Z');
@@ -32,6 +33,7 @@ const SINDICO = Role.create({
 function setup(blockedTenants: string[] = []) {
   const roles = new InMemoryRoleRepository([SINDICO]);
   const invitations = new InMemoryInvitationRepository();
+  const mail = new RecordingMailSender();
   const createInvitation = new CreateInvitationUseCase(
     new InMemoryPersonRepository(),
     new InMemoryUserRepository(),
@@ -43,6 +45,8 @@ function setup(blockedTenants: string[] = []) {
     new RecordingEventPublisher(),
     new FixedClock(NOW),
     roles,
+    mail,
+    TEST_APP_LINKS,
   );
   const tenants = new FakeTenantAccess(blockedTenants, { 'cond-1': 'tenant-1' });
   return {

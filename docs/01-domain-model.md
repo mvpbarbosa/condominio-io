@@ -38,6 +38,11 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **RefreshToken**(id, userId, familyId, tokenHash, expiresAt, createdAt, revokedAt?, replacedByTokenId?)
   — sessão de refresh; só o hash é guardado, a rotação marca o anterior como substituído e o reuso
   de um token já substituído revoga a família inteira do login (ADR-0008).
+- **PasswordReset**(id, userId, tokenHash, expiresAt, createdAt, usedAt?) — pedido de recuperação de
+  acesso por email. O link leva o token e o banco guarda só o hash; vale `PASSWORD_RESET_TTL_MINUTES`
+  e uma vez só, e o pedido novo encerra os anteriores. Só conta ativa de tenant ativo recebe o link,
+  no máximo três por hora, e usar o link troca a senha e derruba todas as sessões, como a troca de
+  senha (ADR-0028).
 - **CondominiumMembership**(id, userId, condominiumId, status[ACTIVE|SUSPENDED], createdAt)
   — é o que torna "um usuário pode ter papéis diferentes por condomínio" (RN-061) possível.
   Quem tem `role.manage` troca os papéis do membro (a lista inteira, nunca vazia) e suspende ou

@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   SESSION_REUSE_DETECTED: 'Sua sessão foi encerrada por segurança. Entre de novo.',
   INVITATION_INVALID: 'Este convite não é válido ou já foi usado.',
   INVITATION_EXPIRED: 'Este convite venceu. Peça um novo a quem convidou você.',
+  PASSWORD_RESET_INVALID: 'Este link não vale mais: ele vence e funciona uma vez só. Peça um novo.',
   MEMBERSHIP_REQUIRED: 'Você não tem acesso a este condomínio.',
   FORBIDDEN: 'Você não tem permissão para esta ação.',
   VALIDATION_ERROR: 'Confira os dados informados.',
@@ -197,7 +198,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 
 export async function sessionRequest(
-  path: '/api/session' | '/api/session/invitation',
+  path:
+    | '/api/session'
+    | '/api/session/invitation'
+    | '/api/session/password-reset'
+    | '/api/session/password-reset/confirm',
   method: 'POST' | 'DELETE',
   body?: unknown,
 ): Promise<void> {

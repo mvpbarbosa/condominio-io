@@ -33,6 +33,7 @@ como `Substituído por ADR-XXXX`).
 | [0025](0025-troca-de-senha-encerra-as-sessoes.md)         | Troca de senha encerra todas as sessões             | Aceito |
 | [0026](0026-feedback-de-tela-erros-mascaras-e-avisos.md)  | Feedback de tela: erros, máscaras e avisos          | Aceito |
 | [0027](0027-csp-com-nonce-e-limites-do-bff.md)            | CSP com nonce nas páginas e limites do BFF          | Aceito |
+| [0028](0028-email-por-smtp-e-recuperacao-de-acesso.md)    | Email por SMTP e recuperação de acesso              | Aceito |
 
 ## Template
 

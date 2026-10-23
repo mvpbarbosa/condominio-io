@@ -92,7 +92,11 @@ export class InvitationsController {
       roleId: body.roleId,
       canAssignRoles: condominium.permissions.includes(PERMISSIONS.roleManage),
     });
-    return { ...toInvitationResponse(result.invitation), token: result.token };
+    return {
+      ...toInvitationResponse(result.invitation),
+      token: result.token,
+      emailSent: result.emailSent,
+    };
   }
 
   @Post(':token/accept')

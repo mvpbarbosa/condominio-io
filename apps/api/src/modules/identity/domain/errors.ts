@@ -145,3 +145,13 @@ export class TenantAccessBlockedError extends DomainError {
     super('Tenant access is blocked');
   }
 }
+
+// Link de recuperação desconhecido, vencido ou já usado: a resposta não diz qual, porque o token é
+// a única credencial da rota.
+export class PasswordResetInvalidError extends DomainError {
+  readonly code = 'PASSWORD_RESET_INVALID';
+
+  constructor() {
+    super('Password reset link is invalid or expired');
+  }
+}

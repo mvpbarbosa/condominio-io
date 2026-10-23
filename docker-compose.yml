@@ -40,5 +40,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # Caixa de email local, opcional: docker compose --profile mail up -d, e a API com SMTP_HOST=localhost
+  # e SMTP_PORT=1025. Os emails aparecem em http://localhost:8025 (ADR-0028).
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    profiles: ['mail']
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
 volumes:
   pgdata:

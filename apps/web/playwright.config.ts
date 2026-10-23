@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_DATABASE_URL, E2E_REDIS_URL } from '../api/test/e2e/support/environment';
+import {
+  API_MAIL_ENV,
+  E2E_DATABASE_URL,
+  E2E_REDIS_URL,
+  MAIL_SINK_SERVER,
+} from '../api/test/e2e/support/environment';
 
 const API_PORT = Number(process.env.E2E_API_PORT ?? 3110);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3120);
@@ -40,6 +45,9 @@ export default defineConfig({
         RESERVATION_MAINTENANCE_INTERVAL_MS: '1000',
         DATABASE_URL: E2E_DATABASE_URL,
         REDIS_URL: E2E_REDIS_URL,
+        // Os links dos emails abrem o Next que o teste dirige.
+        APP_URL: `http://127.0.0.1:${WEB_PORT}`,
+        ...API_MAIL_ENV,
       },
     },
     {
@@ -52,6 +60,7 @@ export default defineConfig({
         COOKIE_SECURE: 'false',
       },
     },
+    MAIL_SINK_SERVER,
   ],
 });
 

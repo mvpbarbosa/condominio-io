@@ -150,6 +150,44 @@ export class EnvironmentVariables {
   @Min(1000)
   @Max(3_600_000)
   RESERVATION_MAINTENANCE_INTERVAL_MS: number = 60_000;
+
+  // Endereço do frontend: os links de convite e de recuperação de acesso enviados por email
+  // apontam para ele.
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  APP_URL: string = 'http://localhost:3001';
+
+  // Sem SMTP_HOST o email fica desligado: o convite segue com o link na tela, e a recuperação de
+  // acesso não envia nada (ADR-0028).
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  SMTP_HOST?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT: number = 587;
+
+  @Transform((params) => parseBoolean(rawValue(params)))
+  @IsBoolean()
+  SMTP_SECURE: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASSWORD?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MAIL_FROM: string = 'Condomín.io <nao-responda@condominio.io>';
+
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  PASSWORD_RESET_TTL_MINUTES: number = 60;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
@@ -176,6 +214,12 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     env.JWT_ACCESS_SECRET === DEVELOPMENT_JWT_ACCESS_SECRET
   ) {
     problems.push('JWT_ACCESS_SECRET must not use the development value in production');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && !env.APP_URL.startsWith('https://')) {
+    problems.push('APP_URL must use https in production');
+  }
+  if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+    problems.push('SMTP_USER and SMTP_PASSWORD go together');
   }
   if (problems.length > 0) {
     throw new Error(`Invalid environment configuration: ${problems.join('; ')}`);

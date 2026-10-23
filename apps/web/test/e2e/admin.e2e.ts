@@ -51,7 +51,7 @@ test.describe('Administração no navegador', () => {
     await page.getByLabel('Papel').selectOption({ label: ROLE });
     await page.getByRole('button', { name: 'Convidar' }).click();
     const link = await page.getByLabel('Link do convite').inputValue();
-    await expect(page.getByRole('main').getByText(GUEST_EMAIL)).toBeVisible();
+    await expect(page.getByRole('main').getByText(GUEST_EMAIL, { exact: true })).toBeVisible();
 
     // A pessoa convidada abre o link em outro navegador, sem a sessão de quem convidou.
     const guest = await browser.newContext();

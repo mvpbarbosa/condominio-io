@@ -11,6 +11,7 @@ import { HttpExceptionFilter } from './core/errors/http-exception.filter';
 import { QueuesModule } from './core/queues/queues.module';
 import { HealthModule } from './core/health/health.module';
 import { LoggingModule } from './core/logging/logging.module';
+import { MailModule } from './core/mail/mail.module';
 import { RedisModule } from './core/redis/redis.module';
 import { CondominiumModule } from './modules/condominium/condominium.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -42,6 +43,7 @@ import { createValidationPipe } from './core/validation/validation-pipe';
     DatabaseModule,
     EventsModule,
     RedisModule,
+    MailModule,
     QueuesModule,
     HealthModule,
     IdentityModule,

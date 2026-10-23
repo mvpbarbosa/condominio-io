@@ -273,6 +273,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
   const [email, setEmail] = useState('');
   const [failure, setFailure] = useState<string>();
   const [link, setLink] = useState<string>();
+  const [emailedTo, setEmailedTo] = useState<string>();
   const [copied, setCopied] = useState(false);
 
   const submit = async (event: FormEvent) => {
@@ -289,6 +290,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
         email: email.trim(),
       });
       setLink(invitationLink(window.location.origin, invitation.token));
+      setEmailedTo(invitation.emailSent ? email.trim() : undefined);
       setOpen(false);
     } catch (error) {
       setFailure(errorMessage(error, 'Não foi possível convidar.'));
@@ -309,7 +311,11 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
       {link ? (
         <Alert tone="success">
           <div className="flex flex-col gap-2">
-            <p>Convite do síndico criado. Envie o link: ele só aparece agora.</p>
+            <p>
+              {emailedTo
+                ? `Convite do síndico criado e enviado para ${emailedTo}. Se o email não chegar, envie o link: ele só aparece agora.`
+                : 'Convite do síndico criado. Envie o link: ele só aparece agora.'}
+            </p>
             <div className="flex flex-wrap gap-2">
               <Input
                 aria-label="Link do convite do síndico"

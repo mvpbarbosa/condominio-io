@@ -90,6 +90,7 @@ Mesmo padrão (regras positivas + negativas + evento) para todo Use Case de escr
 | E2E-15 | Membros (convite com papel; quem não tem role.manage não atribui papel; troca de papéis, suspensão e reativação com perda e volta do acesso; único síndico protegido pelo RN-065)                                                            |
 | E2E-16 | Plataforma (plano, tenant, assinatura e condomínio; convite do primeiro síndico que entra administrando; suspensão corta login, refresh e rotas, e reativação devolve; assinatura segue a cobrança externa; casa da administração protegida) |
 | E2E-17 | Garagem (vaga criada, ligada e devolvida pelo síndico, morador só lê; morador cadastra, lista e remove o veículo da própria unidade, com auditoria; unidade sem vínculo recusada, síndico gere todas)                                        |
+| E2E-18 | Recuperação de acesso (convite chega por email; link do email cria a senha nova e derruba as sessões; uso único; pedido novo invalida o anterior; email sem conta não revela nada)                                                           |
 
 E2E-02 a E2E-06 estão em `apps/api/test/e2e/reservations.e2e.ts`. O E2E-04 adianta o prazo da pendente
 no banco e espera o job agendado no BullMQ expirá-la; no Playwright o job roda a cada 1 segundo.
@@ -119,7 +120,10 @@ troca de senha tem E2E na API (`apps/api/test/e2e/password.e2e.ts`: as outras se
 antiga deixa de entrar, senha atual errada responde 403) e no navegador
 (`apps/web/test/e2e/account.e2e.ts`: Minha conta mostra os dados e troca a senha sem tirar a pessoa
 da tela). Os dois usam uma conta criada por convite no próprio arquivo, para não mexer na senha das
-contas compartilhadas do seed.
+contas compartilhadas do seed. O E2E-18 está em `apps/api/test/e2e/password-reset.e2e.ts` e, pelo
+navegador, em `apps/web/test/e2e/password-reset.e2e.ts`: a pessoa pede o link no login, abre o email
+e entra com a senha nova. Os dois Playwright sobem a caixa SMTP `support/mail-sink.mjs` junto da API,
+e os testes leem os emails dela (ADR-0028).
 
 ## Fixtures Playwright (evitar duplicação de setup)
 

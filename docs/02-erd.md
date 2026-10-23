@@ -32,6 +32,7 @@ erDiagram
 
     USER ||--o{ CONDOMINIUM_MEMBERSHIP : has
     USER ||--o{ REFRESH_TOKEN : "has sessions"
+    USER ||--o{ PASSWORD_RESET_TOKEN : "requests reset"
     USER ||--o{ USER_ROLE : "has global roles"
     ROLE ||--o{ USER_ROLE : assigned
     USER ||--o{ RESERVATION : requests
@@ -68,6 +69,7 @@ erDiagram
 - Constraint de **não sobreposição de reserva** (EXCLUDE gist por `space_id` + `tstzrange(start_at, end_at, '[)')` filtrando status ativo) e `CHECK (end_at > start_at)` não são representáveis em Mermaid/Prisma — estão no SQL da migration inicial, com referência canônica em `apps/api/prisma/migrations_manual/`.
 - **User.email**: único na plataforma (não por tenant), porque o login recebe só email e senha (ADR-0008).
 - **RefreshToken**: uma linha por token emitido; `familyId` liga as rotações de um mesmo login e `replacedByTokenId` identifica reuso.
+- **PasswordResetToken**: um pedido de recuperação de acesso por linha, com o hash do token único; `usedAt` marca o uso ou o pedido novo que o substituiu, e a linha não é apagada (ADR-0028).
 - **ParkingSpace `[condominium_id, identifier]`** e **Vehicle `[unit_id, plate]`**: únicos; a vaga tem
   índice por unidade para a listagem filtrada (ADR-0022).
 - **Plan.name**: único. **Subscription**: no máximo uma não cancelada por tenant, pelo índice único

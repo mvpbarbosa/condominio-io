@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { MAIL_SENDER, type MailSender } from '../../../../shared/application/mail-sender';
 import {
   DOMAIN_EVENT_PUBLISHER,
   type DomainEventPublisher,
@@ -19,6 +20,8 @@ import {
   RoleAssignmentForbiddenError,
   RoleNotFoundError,
 } from '../../domain/errors';
+import { invitationMail } from '../mail/identity-mails';
+import { APP_LINKS, type AppLinks } from '../ports/app-links';
 import { CLOCK, type Clock } from '../ports/clock';
 import { CPF_HASHER, type CpfHasher } from '../ports/cpf-hasher';
 import { INVITATION_OPTIONS, type InvitationOptions } from '../ports/invitation-options';
@@ -53,6 +56,8 @@ export interface CreateInvitationResult {
   invitation: Invitation;
   // Devolvido uma única vez, para quem convida repassar o link (ADR-0010).
   token: string;
+  // O link também foi por email; sem SMTP ou com falha no envio, fica só o link na tela (ADR-0028).
+  emailSent: boolean;
 }
 
 @Injectable()
@@ -68,7 +73,11 @@ export class CreateInvitationUseCase {
     @Inject(DOMAIN_EVENT_PUBLISHER) private readonly events: DomainEventPublisher,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ROLE_REPOSITORY) private readonly roles: RoleRepository,
+    @Inject(MAIL_SENDER) private readonly mail: MailSender,
+    @Inject(APP_LINKS) private readonly links: AppLinks,
   ) {}
+
+  private readonly logger = new Logger(CreateInvitationUseCase.name);
 
   async execute(command: CreateInvitationCommand): Promise<CreateInvitationResult> {
     const email = Email.create(command.email);
@@ -117,7 +126,29 @@ export class CreateInvitationUseCase {
 
     await this.events.publishAll(invitation.pullDomainEvents());
 
-    return { invitation, token: generated.token };
+    const emailSent =
+      channel === InvitationChannel.Email &&
+      (await this.sendEmail(email.value, person.fullName, generated.token));
+    return { invitation, token: generated.token, emailSent };
+  }
+
+  // Falha no envio não desfaz o convite: ele já existe, e o link volta na resposta para repassar.
+  private async sendEmail(to: string, fullName: string, token: string): Promise<boolean> {
+    if (!this.mail.enabled) return false;
+    try {
+      await this.mail.send(
+        invitationMail({
+          to,
+          fullName,
+          link: this.links.invitation(token),
+          ttlHours: this.options.ttlHours,
+        }),
+      );
+      return true;
+    } catch (error) {
+      this.logger.error({ err: error }, 'Invitation email failed');
+      return false;
+    }
   }
 
   private async assertGrantableRole(command: CreateInvitationCommand): Promise<void> {

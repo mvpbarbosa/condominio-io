@@ -35,6 +35,8 @@ export interface Invitation {
 
 export interface CreatedInvitation extends Invitation {
   token: string;
+  // O link também foi por email ao convidado (ADR-0028).
+  emailSent: boolean;
 }
 
 export interface AuditEntry {

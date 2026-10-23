@@ -67,6 +67,7 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   // não deve virar oráculo de tokens existentes.
   INVITATION_INVALID: HttpStatus.BAD_REQUEST,
   INVITATION_EXPIRED: HttpStatus.BAD_REQUEST,
+  PASSWORD_RESET_INVALID: HttpStatus.BAD_REQUEST,
   ROLE_PERMISSION_SCOPE: HttpStatus.BAD_REQUEST,
 };
 
