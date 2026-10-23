@@ -108,6 +108,44 @@ describe('proxy da sessão', () => {
   });
 });
 
+describe('limites do proxy', () => {
+  it('recusa "." e ".." no caminho sem chamar a API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await GET(
+      request('../health/ready', { cookies: 'cio_at=token-a' }),
+      context(['..', 'health', 'ready']),
+    );
+
+    expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('recusa corpo acima do limite antes de chegar à API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const headers = new Headers({
+      host: 'localhost:3001',
+      origin: ORIGIN,
+      cookie: 'cio_at=token-a',
+      'content-type': 'application/json',
+    });
+
+    const response = await POST(
+      new NextRequest(`${ORIGIN}/api/proxy/communications`, {
+        method: 'POST',
+        headers,
+        body: 'x'.repeat(1024 * 1024 + 1),
+      }),
+      context(['communications']),
+    );
+
+    expect(response.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('API fora do ar', () => {
   const unreachable = () => Promise.reject(new TypeError('fetch failed'));
 

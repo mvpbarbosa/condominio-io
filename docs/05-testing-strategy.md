@@ -24,7 +24,8 @@
   com o mesmo seed (ADR-0023).
 - No web, `masks.spec.tsx` cobre máscaras, dígito verificador e o cursor de quem corrige no meio do
   campo, e `feedback.spec.tsx` os avisos de sucesso e os estados de carregando, falhou e vazio;
-  `session-proxy.spec.ts` confere que API fora do ar responde 503 sem derrubar a sessão (ADR-0026).
+  `session-proxy.spec.ts` confere que API fora do ar responde 503 sem derrubar a sessão (ADR-0026)
+  e os limites do proxy, e `csp.spec.ts` o nonce novo a cada página (ADR-0027).
 - Onde cada camada roda localmente: `pre-commit` (unit + build) e `pre-push` (integration + E2E)
   — ver [ADR-0002](adr/0002-estrategia-de-testes-e-hooks.md) e `docs/08-engineering-workflow.md`.
 

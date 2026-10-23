@@ -146,6 +146,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   máscara de `lib/masks.ts` e manda só os dígitos; mutation que grava declara `meta.success` para o
   aviso de sucesso; lista usa `ListStatus` e `RetryAlert`, para falha não parecer vazia. Ver
   ADR-0026.
+- Frontend: as páginas têm CSP com nonce (`src/proxy.ts`); nada de `style` inline,
+  `dangerouslySetInnerHTML` ou script de outra origem, e página nova precisa ser dinâmica. Ver
+  ADR-0027.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.
