@@ -201,26 +201,33 @@ function Navigation() {
   const groups = (['admin', 'platform'] as const).filter((group) =>
     items.some((item) => item.group === group),
   );
+  // No celular o menu é uma faixa que rola para o lado; o degradê na borda mostra que há mais itens.
   return (
-    <nav aria-label="Principal" className="flex gap-1 overflow-x-auto md:flex-col">
-      {items
-        .filter((item) => item.group === 'main')
-        .map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
+    <div className="relative">
+      <nav aria-label="Principal" className="flex gap-1 overflow-x-auto pr-8 md:flex-col md:pr-0">
+        {items
+          .filter((item) => item.group === 'main')
+          .map((item) => (
+            <NavLink key={item.href} item={item} pathname={pathname} />
+          ))}
+        {groups.map((group) => (
+          <Fragment key={group}>
+            <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
+              {GROUP_TITLES[group]}
+            </p>
+            {items
+              .filter((item) => item.group === group)
+              .map((item) => (
+                <NavLink key={item.href} item={item} pathname={pathname} />
+              ))}
+          </Fragment>
         ))}
-      {groups.map((group) => (
-        <Fragment key={group}>
-          <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
-            {GROUP_TITLES[group]}
-          </p>
-          {items
-            .filter((item) => item.group === group)
-            .map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} />
-            ))}
-        </Fragment>
-      ))}
-    </nav>
+      </nav>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-background md:hidden"
+      />
+    </div>
   );
 }
 
