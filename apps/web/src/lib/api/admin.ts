@@ -94,7 +94,7 @@ export function useInvitations(condominiumId: string | undefined) {
 export function useCreateInvitation(condominiumId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { fullName: string; email: string; cpf?: string; roleId?: string }) =>
+    mutationFn: (input: { fullName: string; email: string; cpf: string; roleId?: string }) =>
       api<CreatedInvitation>('invitations', { method: 'POST', condominiumId, body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['invitations', condominiumId] }),
   });

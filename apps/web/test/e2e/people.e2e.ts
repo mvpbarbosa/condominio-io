@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 import { E2E_SINDICO_EMAIL } from '../../../api/test/e2e/support/fixtures';
 import { confirmDialog, signedIn } from './support/flows';
 
@@ -109,15 +110,37 @@ test.describe('Estrutura e moradores no navegador', () => {
     await expect(row).toContainText(`CPF final ${CPF.slice(-4)}`);
   });
 
+  test('com email no cadastro, o convite de morador sai junto', async ({ page }) => {
+    const name = `Morador Convite ${run}`;
+    await signedIn(page, E2E_SINDICO_EMAIL);
+    await openFromMenu(page, 'Moradores');
+
+    await page.getByLabel('Nome completo').fill(name);
+    await page.getByLabel('Unidade', { exact: true }).selectOption({ label: UNIT_LABEL });
+    await page.getByLabel('Email para acesso ao app').fill(`morador-convite-${run}@condominio.io`);
+    await page.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(page.getByText('Para enviar o convite de acesso, informe o CPF.')).toBeVisible();
+
+    await page.getByLabel('CPF').fill(uniqueCpf());
+    await page.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(page.getByText(`Convite criado para ${name}`)).toBeVisible();
+    await expect(page.getByLabel('Link do convite')).toHaveValue(/\/convite\//);
+    await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText(
+      `Unidade ${UNIT_LABEL}`,
+    );
+  });
+
   test('o convite com o mesmo CPF liga o acesso ao cadastro, e a moradora pede alteração', async ({
     page,
     browser,
   }) => {
     await signedIn(page, E2E_SINDICO_EMAIL);
     await openFromMenu(page, 'Convites');
-    await page.getByLabel('Nome completo').fill(RESIDENT);
-    await page.getByLabel('Email').fill(RESIDENT_EMAIL);
+    // O CPF de quem já está em Moradores completa o nome e mostra o cadastro achado.
     await page.getByLabel('CPF').fill(CPF);
+    await expect(page.getByText(/Cadastro encontrado/)).toContainText(UNIT);
+    await expect(page.getByLabel('Nome completo')).toHaveValue(RESIDENT);
+    await page.getByLabel('Email').fill(RESIDENT_EMAIL);
     await page.getByRole('button', { name: 'Convidar' }).click();
     const link = await page.getByLabel('Link do convite').inputValue();
 
