@@ -5,7 +5,7 @@ import {
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
 } from '../../../api/test/e2e/support/fixtures';
-import { apiSession, apiUrl, signedIn } from './support/flows';
+import { apiSession, apiUrl, confirmDialog, signedIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 const SPACE_NAME = `Salão Web ${run}`;
@@ -97,7 +97,7 @@ test.describe('Reservas no navegador', () => {
 
     const pending = page.getByRole('listitem').filter({ hasText: SPACE_NAME });
     await pending.getByRole('button', { name: 'Aprovar' }).click();
-    await pending.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Aprovar');
     await expect(pending).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Próximas' }).click();
@@ -112,7 +112,7 @@ test.describe('Reservas no navegador', () => {
 
     const row = page.getByRole('listitem').filter({ hasText: SPACE_NAME });
     await row.getByRole('button', { name: 'Cancelar' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Cancelar reserva');
 
     await expect(row).toContainText('Cancelada');
     await expect(row.getByRole('button', { name: 'Cancelar' })).toHaveCount(0);

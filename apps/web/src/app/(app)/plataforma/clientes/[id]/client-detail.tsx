@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import {
@@ -58,53 +59,43 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Actions = ReturnType<typeof useTenantActions>;
 
 function StatusActions({ tenant, actions }: { tenant: TenantDetail; actions: Actions }) {
-  const [confirming, setConfirming] = useState<TenantStatus>();
+  const confirm = useConfirm();
   const [failure, setFailure] = useState<string>();
   const next = nextTenantStatuses(tenant.status);
 
   const apply = async (status: TenantStatus) => {
+    const confirmed = await confirm({
+      title: `${TENANT_ACTIONS[status].label}: ${tenant.name}`,
+      description: TENANT_ACTIONS[status].confirm,
+      confirmLabel: TENANT_ACTIONS[status].label,
+      tone: status === 'ACTIVE' ? 'primary' : 'destructive',
+    });
+    if (!confirmed) return;
     setFailure(undefined);
     try {
       await actions.update.mutateAsync({ status });
     } catch (error) {
       setFailure(errorMessage(error));
     }
-    setConfirming(undefined);
   };
 
   if (next.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
       {failure ? <Alert tone="error">{failure}</Alert> : null}
-      {confirming ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">{TENANT_ACTIONS[confirming].confirm}</span>
+      <div className="flex flex-wrap gap-2">
+        {next.map((status) => (
           <Button
+            key={status}
             size="sm"
-            variant={confirming === 'ACTIVE' ? 'primary' : 'destructive'}
-            loading={actions.update.isPending}
-            onClick={() => void apply(confirming)}
+            variant={status === 'ACTIVE' ? 'primary' : 'secondary'}
+            disabled={actions.update.isPending}
+            onClick={() => void apply(status)}
           >
-            Sim
+            {TENANT_ACTIONS[status].label}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setConfirming(undefined)}>
-            Não
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {next.map((status) => (
-            <Button
-              key={status}
-              size="sm"
-              variant={status === 'ACTIVE' ? 'primary' : 'secondary'}
-              onClick={() => setConfirming(status)}
-            >
-              {TENANT_ACTIONS[status].label}
-            </Button>
-          ))}
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }

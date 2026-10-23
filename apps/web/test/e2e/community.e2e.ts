@@ -5,7 +5,7 @@ import {
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
 } from '../../../api/test/e2e/support/fixtures';
-import { apiSession, apiUrl, signedIn } from './support/flows';
+import { apiSession, apiUrl, confirmDialog, signedIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 const TITLE = `Aviso Web ${run}`;
@@ -113,7 +113,7 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
 
     await expect(page.getByText('ABC1D23')).toBeVisible();
     await page.getByRole('button', { name: 'Remover ABC1D23' }).click();
-    await page.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Remover');
     await expect(page.getByText('Nenhum veículo nesta unidade.')).toBeVisible();
   });
 });

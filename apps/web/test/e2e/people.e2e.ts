@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { E2E_SINDICO_EMAIL } from '../../../api/test/e2e/support/fixtures';
-import { signedIn } from './support/flows';
+import { confirmDialog, signedIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 const BLOCK = `Bloco W${run}`;
@@ -118,7 +118,7 @@ test.describe('Estrutura e moradores no navegador', () => {
     const request = page.getByRole('listitem').filter({ hasText: RESIDENT });
     await expect(request).toContainText(`Telefone: ${NEW_PHONE}`);
     await request.getByRole('button', { name: 'Aprovar' }).click();
-    await request.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Aprovar');
     await expect(page.getByText('Nenhum pedido aguardando análise.')).toBeVisible();
     await page.getByRole('tab', { name: 'Todos' }).click();
     await expect(page.getByRole('listitem').filter({ hasText: RESIDENT })).toContainText(
@@ -137,7 +137,7 @@ test.describe('Estrutura e moradores no navegador', () => {
 
     const row = page.getByRole('listitem').filter({ hasText: RESIDENT });
     await row.getByRole('button', { name: 'Encerrar vínculo' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Encerrar vínculo');
     await expect(row).toHaveCount(0);
     await page.getByLabel('Mostrar vínculos encerrados').check();
     await expect(page.getByRole('listitem').filter({ hasText: RESIDENT })).toContainText(

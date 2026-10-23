@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { E2E_EMAIL, E2E_SINDICO_EMAIL } from '../../../api/test/e2e/support/fixtures';
-import { signedIn } from './support/flows';
+import { confirmDialog, signedIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 const ROLE = `Portaria ${run}`;
@@ -74,7 +74,7 @@ test.describe('Administração no navegador', () => {
     const row = page.getByRole('listitem').filter({ hasText: GUEST_EMAIL });
     await expect(row.getByText(ROLE)).toBeVisible();
     await row.getByRole('button', { name: 'Suspender' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Suspender');
     await expect(row.getByText('Suspenso', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: 'Reativar' }).click();
     await expect(row.getByText('Ativo', { exact: true })).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('Administração no navegador', () => {
     const row = page.getByRole('listitem').filter({ hasText: SPACE });
     await expect(row).toContainText('Sáb 08:00 às 12:00');
     await row.getByRole('button', { name: 'Desativar' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Desativar');
     await expect(row.getByText('Inativo', { exact: true })).toBeVisible();
   });
 });
