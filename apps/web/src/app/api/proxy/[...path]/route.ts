@@ -35,19 +35,63 @@ function renewalFailed(result: { status: number; error: unknown }): NextResponse
   return unauthenticated(result.error);
 }
 
+// Bem acima do que a API aceita: o limite só impede o servidor do Next de guardar um corpo enorme
+// na memória antes de a API recusar.
+const MAX_BODY_BYTES = 1024 * 1024;
+
+// "." e ".." seriam resolvidos pelo fetch e levariam a chamada para fora de /api/v1.
+function isSafePath(path: string[]): boolean {
+  return path.every((segment) => segment !== '.' && segment !== '..');
+}
+
+async function readBody(request: NextRequest): Promise<ArrayBuffer | undefined> {
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (declared > MAX_BODY_BYTES) return undefined;
+  const reader = request.body?.getReader();
+  if (!reader) return new ArrayBuffer(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body.buffer;
+}
+
 // Proxy para a API: põe o access token do cookie no Authorization e renova a sessão uma vez quando
 // o token venceu (ADR-0023).
 async function handle(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   if (!READ_METHODS.has(request.method) && !isSameOrigin(request)) return crossOriginRefused();
 
   const { path } = await context.params;
+  if (!isSafePath(path)) {
+    return NextResponse.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 });
+  }
   const target = `${apiBaseUrl()}/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`;
   const headers: Record<string, string> = forwardedHeaders(request.headers);
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers[name] = value;
   }
-  const body = READ_METHODS.has(request.method) ? undefined : await request.arrayBuffer();
+  const body = READ_METHODS.has(request.method) ? undefined : await readBody(request);
+  if (!READ_METHODS.has(request.method) && body === undefined) {
+    return NextResponse.json(
+      { code: 'PAYLOAD_TOO_LARGE', message: 'Request body too large' },
+      { status: 413 },
+    );
+  }
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   const call = (accessToken: string | undefined) =>
