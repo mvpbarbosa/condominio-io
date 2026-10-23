@@ -57,6 +57,11 @@ job, um reprocessamento ou o mesmo evento enfileirado duas vezes não duplicam a
 `GET /notifications` não usa `X-Condominium-Id`: a notificação pertence ao usuário, e o payload diz
 de qual condomínio veio. Marcar notificação de outro usuário responde 404.
 
+Abrir o recurso pela tela dele também lê a notificação: `POST /notifications/read-by-resource`
+marca as do usuário cujo `source_key` é de qualquer tipo com aquele `resourceId`, pelo mesmo índice
+único. A rota não confere se o recurso existe nem se o usuário o vê, porque só toca nas notificações
+dele; quem chama com um id qualquer não lê nem muda nada de outra pessoa.
+
 ## Consequências
 
 - Adicionar um provedor de email ou WhatsApp é um consumidor novo da notificação, com

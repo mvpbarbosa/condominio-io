@@ -131,6 +131,22 @@ export function useMarkNotifications() {
   };
 }
 
+// Abrir o comunicado pela lista também conta como ler a notificação dele; o sino, o menu e o
+// painel recontam juntos. Falhar aqui não atrapalha a leitura, então não há aviso de erro.
+export function useMarkResourceRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (resourceId: string) =>
+      api<{ updated: number }>('notifications/read-by-resource', {
+        method: 'POST',
+        body: { resourceId },
+      }),
+    onSuccess: ({ updated }) => {
+      if (updated > 0) void client.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+}
+
 export function useVehicles(condominiumId: string | undefined, unitId: string | undefined) {
   return useQuery({
     queryKey: ['vehicles', condominiumId, unitId],

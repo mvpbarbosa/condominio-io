@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Page, PageRequest } from '../../../core/pagination/page';
 import { CLOCK, type Clock } from '../../identity/application/ports/clock';
-import { Notification } from '../domain/notification';
+import { Notification, NotificationType } from '../domain/notification';
 import { NotificationNotFoundError } from '../domain/errors';
 import {
   NOTIFICATION_REPOSITORY,
@@ -73,6 +73,23 @@ export class MarkNotificationReadUseCase {
     notification.markRead(this.clock.now());
     await this.notifications.save(notification);
     return notification;
+  }
+}
+
+// Abrir o comunicado (ou outro recurso) pela tela dele também conta como ler a notificação. A
+// chave de origem é de um tipo só, mas o mesmo id não se repete entre recursos.
+@Injectable()
+export class MarkResourceNotificationsReadUseCase {
+  constructor(
+    @Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  execute(userId: string, resourceId: string): Promise<number> {
+    const sourceKeys = Object.values(NotificationType).map((type) =>
+      sourceKeyOf({ type, resourceId, condominiumId: '' }),
+    );
+    return this.notifications.markReadBySource(userId, sourceKeys, this.clock.now());
   }
 }
 

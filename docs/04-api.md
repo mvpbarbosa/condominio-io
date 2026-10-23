@@ -372,11 +372,12 @@ header `X-Condominium-Id`.
 
 ## Notificações
 
-| Método | Rota                      | Permissão   |
-| ------ | ------------------------- | ----------- |
-| GET    | `/notifications`          | autenticado |
-| POST   | `/notifications/:id/read` | autenticado |
-| POST   | `/notifications/read-all` | autenticado |
+| Método | Rota                              | Permissão   |
+| ------ | --------------------------------- | ----------- |
+| GET    | `/notifications`                  | autenticado |
+| POST   | `/notifications/:id/read`         | autenticado |
+| POST   | `/notifications/read-all`         | autenticado |
+| POST   | `/notifications/read-by-resource` | autenticado |
 
 Detalhes e motivos em [ADR-0017](adr/0017-notificacoes-no-app.md). Notificação é do usuário, então
 as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiumId`.
@@ -387,6 +388,9 @@ as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiu
   `people.request.created` e `people.request.reviewed`.
 - A notificação chega pela fila, alguns instantes depois do evento. Marcar notificação de outro
   usuário responde 404 `NOTIFICATION_NOT_FOUND`; `read-all` responde `{ updated }`.
+- `read-by-resource` recebe `{ resourceId }` e marca como lidas as notificações do usuário que vieram
+  daquele recurso, de qualquer tipo; a tela chama ao abrir o comunicado pela lista. Responde
+  `{ updated }`, zero quando não havia nada a ler.
 
 ## Administração / Auditoria / Plataforma
 

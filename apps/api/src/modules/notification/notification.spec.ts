@@ -5,6 +5,7 @@ import { FixedClock } from '../identity/application/use-cases/identity.fixtures'
 import {
   FanOutNotificationUseCase,
   MarkNotificationReadUseCase,
+  MarkResourceNotificationsReadUseCase,
   sourceKeyOf,
 } from './application/notification.use-cases';
 import type {
@@ -58,6 +59,14 @@ class InMemoryNotificationRepository implements NotificationRepository {
 
   markAllRead(): Promise<number> {
     return Promise.resolve(0);
+  }
+
+  markReadBySource(userId: string, sourceKeys: string[], now: Date): Promise<number> {
+    const unread = this.items.filter(
+      (item) => item.userId === userId && !item.isRead && sourceKeys.includes(item.sourceKey),
+    );
+    unread.forEach((item) => item.markRead(now));
+    return Promise.resolve(unread.length);
   }
 }
 
@@ -166,6 +175,35 @@ describe('MarkNotificationReadUseCase', () => {
       NotificationNotFoundError,
     );
     await expect(useCase.execute(repository.items[0].id, 'user-1')).resolves.toBeDefined();
+  });
+});
+
+describe('MarkResourceNotificationsReadUseCase', () => {
+  const notify = (userId: string, type: NotificationType, resourceId: string) =>
+    Notification.create({
+      tenantId: 'tenant-1',
+      userId,
+      type,
+      payload: { resourceId, condominiumId: 'cond-1' },
+      sourceKey: sourceKeyOf({ type, resourceId, condominiumId: 'cond-1' }),
+      now: NOW,
+    });
+
+  it('abrir o recurso lê só as notificações dele e só as do próprio usuário', async () => {
+    const repository = new InMemoryNotificationRepository();
+    await repository.createIgnoringDuplicates([
+      notify('user-1', NotificationType.CommunicationPublished, 'communication-1'),
+      notify('user-1', NotificationType.CommunicationPublished, 'communication-2'),
+      notify('user-2', NotificationType.CommunicationPublished, 'communication-1'),
+      notify('user-1', NotificationType.ReservationPending, 'reservation-1'),
+      notify('user-1', NotificationType.ReservationApproved, 'reservation-1'),
+    ]);
+    const useCase = new MarkResourceNotificationsReadUseCase(repository, new FixedClock(NOW));
+
+    expect(await useCase.execute('user-1', 'communication-1')).toBe(1);
+    expect(await useCase.execute('user-1', 'communication-1')).toBe(0);
+    expect(await useCase.execute('user-1', 'reservation-1')).toBe(2);
+    expect(repository.items.map((item) => item.isRead)).toEqual([true, false, false, true, true]);
   });
 });
 

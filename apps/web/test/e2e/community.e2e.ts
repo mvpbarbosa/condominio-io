@@ -68,12 +68,12 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
     await expect(page.getByText(/Publicado em/)).toBeVisible();
   });
 
-  test('morador recebe a notificação e abre o comunicado', async ({ page }) => {
+  test('morador recebe a notificação, e abrir o comunicado pela lista a deixa lida', async ({
+    page,
+  }) => {
     await signedIn(page, E2E_EMAIL);
-    await page
-      .getByRole('navigation', { name: 'Principal' })
-      .getByRole('link', { name: 'Notificações' })
-      .click();
+    const nav = page.getByRole('navigation', { name: 'Principal' });
+    await nav.getByRole('link', { name: 'Notificações' }).click();
     await expect(page).toHaveURL(/\/notificacoes$/);
 
     // A distribuição passa pela fila da API, então a notificação chega alguns instantes depois.
@@ -93,10 +93,28 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
         { timeout: 20_000, intervals: [1_000] },
       )
       .toBeGreaterThan(0);
-    await fresh.first().click();
+    await expect(nav.getByRole('link', { name: /^Notificações\s+1 não lida/ })).toBeVisible();
 
+    await nav.getByRole('link', { name: 'Comunicados' }).click();
+    await page.getByRole('link', { name: new RegExp(TITLE) }).click();
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
     await expect(page.getByText('A água será desligada amanhã das 9h às 12h.')).toBeVisible();
+
+    await expect(nav.getByRole('link', { name: 'Notificações', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sem notificações novas' })).toBeVisible();
+  });
+
+  test('a notificação lida continua levando ao comunicado', async ({ page }) => {
+    await signedIn(page, E2E_EMAIL);
+    await page.goto('/notificacoes');
+    await expect(page.getByText('Nenhuma notificação nova.')).toBeVisible();
+    await page.getByRole('tab', { name: 'Todas' }).click();
+    await page
+      .getByRole('button', { name: /Novo comunicado/ })
+      .first()
+      .click();
+
+    await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
   });
 
   test('morador cadastra e remove um veículo da própria unidade', async ({ page }) => {
