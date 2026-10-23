@@ -4,7 +4,9 @@ export interface ReservationRules {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  // FULL_PERIOD: a reserva é a faixa de funcionamento inteira, e a grade é quem confere (ADR-0033).
+  reservationMode: 'FIXED' | 'FULL_PERIOD';
+  reservationDuration?: number;
   minimumAdvance: number;
   maximumAdvance: number;
   cancellationPolicy: {

@@ -11,13 +11,22 @@ export interface CancellationPolicy {
   minimumCancellationAdvance: number;
 }
 
+// Como o dia vira horários reserváveis (ADR-0033): em blocos da duração configurada, ou cada
+// faixa de funcionamento inteira como uma reserva só (o "dia inteiro" do salão de festas).
+export enum ReservationMode {
+  Fixed = 'FIXED',
+  FullPeriod = 'FULL_PERIOD',
+}
+
 // Regras configuráveis do espaço (RN-033). Elas alimentam as policies de reserva; aqui só se
 // garante que a combinação faz sentido.
 export interface SpaceRules {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  reservationMode: ReservationMode;
+  // Só no modo de blocos: no período inteiro, a duração é a da faixa de funcionamento.
+  reservationDuration?: number;
   minimumAdvance: number;
   maximumAdvance: number;
   cancellationPolicy: CancellationPolicy;
@@ -26,6 +35,11 @@ export interface SpaceRules {
   // não passar por ponto flutuante.
   fee?: string;
 }
+
+// Espaço criado antes do modo existir, ou cliente que não informa o modo, reserva em blocos.
+export type SpaceRulesInput = Omit<SpaceRules, 'reservationMode'> & {
+  reservationMode?: ReservationMode;
+};
 
 // Mudança parcial das regras: campo ausente fica como está, e null tira a regra opcional (limite
 // de reservas ou taxa), como no espaço criado sem ela.
@@ -36,13 +50,16 @@ export type SpaceRulesChanges = Partial<Omit<SpaceRules, 'reservationLimit' | 'f
 
 export function applyRulesChanges(current: SpaceRules, changes: SpaceRulesChanges): SpaceRules {
   const { reservationLimit, fee, ...rest } = changes;
-  return assertSpaceRules({
+  const merged: SpaceRulesInput = {
     ...current,
     ...rest,
     reservationLimit:
       reservationLimit === null ? undefined : (reservationLimit ?? current.reservationLimit),
     fee: fee === null ? undefined : (fee ?? current.fee),
-  });
+  };
+  // Passar para o período inteiro descarta a duração dos blocos, que deixa de valer.
+  if (merged.reservationMode === ReservationMode.FullPeriod) merged.reservationDuration = undefined;
+  return assertSpaceRules(merged);
 }
 
 function integer(field: string, value: number, min: number, max: number): number {
@@ -52,15 +69,22 @@ function integer(field: string, value: number, min: number, max: number): number
   return value;
 }
 
-export function assertSpaceRules(rules: SpaceRules): SpaceRules {
+export function assertSpaceRules(rules: SpaceRulesInput): SpaceRules {
   const capacity = integer('capacity', rules.capacity, 1, 10_000);
   const guestLimit = integer('guestLimit', rules.guestLimit, 0, capacity);
-  const reservationDuration = integer(
-    'reservationDuration',
-    rules.reservationDuration,
-    MIN_DURATION,
-    MINUTES_PER_DAY,
-  );
+  const reservationMode = rules.reservationMode ?? ReservationMode.Fixed;
+  if (!Object.values(ReservationMode).includes(reservationMode)) {
+    throw new InvalidValueError('reservationMode', 'use FIXED ou FULL_PERIOD');
+  }
+  const reservationDuration =
+    reservationMode === ReservationMode.Fixed
+      ? integer(
+          'reservationDuration',
+          rules.reservationDuration ?? Number.NaN,
+          MIN_DURATION,
+          MINUTES_PER_DAY,
+        )
+      : undefined;
   const minimumAdvance = integer('minimumAdvance', rules.minimumAdvance, 0, MINUTES_PER_YEAR);
   const maximumAdvance = integer(
     'maximumAdvance',
@@ -86,6 +110,7 @@ export function assertSpaceRules(rules: SpaceRules): SpaceRules {
     capacity,
     guestLimit,
     approvalRequired: rules.approvalRequired,
+    reservationMode,
     reservationDuration,
     minimumAdvance,
     maximumAdvance,

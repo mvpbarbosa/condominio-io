@@ -266,6 +266,7 @@ export class SpacesController {
     return {
       date: availability.date,
       timeZone: availability.timeZone,
+      reservationMode: availability.reservationMode,
       reservationDurationMinutes: availability.reservationDurationMinutes,
       openWindows: availability.openWindows.map(toPeriod),
       freeWindows: availability.freeWindows.map(toPeriod),

@@ -178,6 +178,64 @@ test.describe('Reservas', () => {
     expect(((await conflict.json()) as ErrorBody).code).toBe('RESERVATION_CONFLICT');
   });
 
+  test('dia inteiro de sábado ao meio-dia até as 2h de domingo vira uma reserva só', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const created = await request.post('/api/v1/spaces', {
+      headers: authHeaders(sindico, condominiumId),
+      data: {
+        name: `Salão da noite ${tag()}`,
+        type: 'party_hall',
+        capacity: 60,
+        guestLimit: 50,
+        approvalRequired: false,
+        reservationMode: 'FULL_PERIOD',
+        minimumAdvance: 60,
+        maximumAdvance: 60 * 24 * 60,
+        cancellationPolicy: { allowCancellation: true, minimumCancellationAdvance: 1440 },
+        schedule: [{ weekday: 6, startTime: '12:00', endTime: '02:00' }],
+      },
+    });
+    expect(created.status()).toBe(201);
+    const space = (await created.json()) as {
+      id: string;
+      reservationMode: string;
+      reservationDuration?: number;
+      schedule: { weekday: number; startTime: string; endTime: string }[];
+    };
+    expect(space.reservationMode).toBe('FULL_PERIOD');
+    expect(space.reservationDuration).toBeUndefined();
+    expect(space.schedule).toEqual([{ weekday: 6, startTime: '12:00', endTime: '02:00' }]);
+
+    const morador = await login(request, E2E_EMAIL);
+    const headers = authHeaders(morador, condominiumId);
+    // Meio-dia de sábado às 2h de domingo em Brasília = 15h de sábado às 5h de domingo em UTC.
+    const night = {
+      startAt: `${SATURDAY}T15:00:00.000Z`,
+      endAt: `${nextDay(SATURDAY)}T05:00:00.000Z`,
+    };
+    expect(await freeSlots(request, headers, space.id)).toEqual([night.startAt]);
+
+    const partial = await request.post('/api/v1/reservations', {
+      headers,
+      data: {
+        spaceId: space.id,
+        unitId: moradorUnitId,
+        startAt: night.startAt,
+        endAt: `${SATURDAY}T19:00:00.000Z`,
+      },
+    });
+    expect(partial.status()).toBe(422);
+
+    const reserved = await request.post('/api/v1/reservations', {
+      headers,
+      data: { spaceId: space.id, unitId: moradorUnitId, ...night },
+    });
+    expect(reserved.status()).toBe(201);
+    expect(await freeSlots(request, headers, space.id)).toEqual([]);
+  });
+
   test('E2E-03 e E2E-05: pendente só é aprovada por quem tem permissão', async ({ request }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const spaceId = await createSpace(request, sindico, condominiumId, true);

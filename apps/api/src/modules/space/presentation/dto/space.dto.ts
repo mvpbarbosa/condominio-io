@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 import { PageMetaDto, PageQueryDto } from '../../../../core/pagination/page.dto';
 import { SpaceStatus } from '../../domain/entities/space';
+import { ReservationMode } from '../../domain/value-objects/space-rules';
 
 const TIME = /^([01]\d|2[0-4]):[0-5]\d$/;
 
@@ -38,7 +39,10 @@ export class ScheduleEntryDto {
   @Matches(TIME)
   startTime!: string;
 
-  @ApiProperty({ example: '22:00' })
+  @ApiProperty({
+    example: '22:00',
+    description: 'Antes do início, termina no dia seguinte (ex.: 12:00 às 02:00)',
+  })
   @Matches(TIME)
   endTime!: string;
 }
@@ -56,9 +60,22 @@ export class SpaceRulesDto {
   @IsBoolean()
   approvalRequired!: boolean;
 
-  @ApiProperty({ example: 240, description: 'Duração da reserva, em minutos' })
+  @ApiPropertyOptional({
+    enum: ReservationMode,
+    default: ReservationMode.Fixed,
+    description: 'FIXED: blocos da duração; FULL_PERIOD: a faixa de funcionamento inteira',
+  })
+  @IsOptional()
+  @IsEnum(ReservationMode)
+  reservationMode?: ReservationMode;
+
+  @ApiPropertyOptional({
+    example: 240,
+    description: 'Duração da reserva, em minutos; obrigatória no modo FIXED',
+  })
+  @IsOptional()
   @IsInt()
-  reservationDuration!: number;
+  reservationDuration?: number;
 
   @ApiProperty({ example: 1440, description: 'Antecedência mínima, em minutos' })
   @IsInt()
@@ -282,8 +299,11 @@ export class AvailabilityResponseDto {
   @ApiProperty({ example: 'America/Sao_Paulo' })
   timeZone!: string;
 
-  @ApiProperty({ example: 240 })
-  reservationDurationMinutes!: number;
+  @ApiProperty({ enum: ReservationMode })
+  reservationMode!: ReservationMode;
+
+  @ApiPropertyOptional({ example: 240, description: 'Ausente no modo FULL_PERIOD' })
+  reservationDurationMinutes?: number;
 
   @ApiProperty({ type: () => [PeriodDto], description: 'Horário do dia sem os bloqueios' })
   openWindows!: PeriodDto[];

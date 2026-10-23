@@ -14,7 +14,7 @@ import {
   SpaceNameTakenError,
   SpaceNotFoundError,
 } from '../../domain/errors';
-import type { SpaceRules, SpaceRulesChanges } from '../../domain/value-objects/space-rules';
+import type { SpaceRulesChanges, SpaceRulesInput } from '../../domain/value-objects/space-rules';
 import { DateRange } from '../../../../shared/domain/value-objects/date-range';
 import { RESERVATION_OCCUPANCY, type ReservationOccupancy } from '../ports/reservation-occupancy';
 import {
@@ -39,7 +39,7 @@ export interface CreateSpaceCommand {
   condominiumId: string;
   name: string;
   type: string;
-  rules: SpaceRules;
+  rules: SpaceRulesInput;
   schedule?: ScheduleInput[];
 }
 

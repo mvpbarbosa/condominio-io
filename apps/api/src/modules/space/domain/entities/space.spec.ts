@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InvalidValueError } from '../../../../shared/domain/domain-error';
 import { DateRange } from '../../../../shared/domain/value-objects/date-range';
 import { SpaceInactiveError } from '../errors';
-import type { SpaceRules } from '../value-objects/space-rules';
+import { ReservationMode, type SpaceRules } from '../value-objects/space-rules';
 import { Space, SpaceStatus } from './space';
 
 const TZ = 'America/Sao_Paulo';
@@ -14,6 +14,7 @@ export const RULES: SpaceRules = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: false,
+  reservationMode: ReservationMode.Fixed,
   reservationDuration: 240,
   minimumAdvance: 60,
   maximumAdvance: 60 * 24 * 60,
@@ -229,5 +230,97 @@ describe('Space', () => {
     expect(space.offersSlot(onGrid, TZ)).toBe(true);
     expect(space.isOpenFor(offGrid, TZ)).toBe(true);
     expect(space.offersSlot(offGrid, TZ)).toBe(false);
+  });
+
+  it('no dia inteiro, cada faixa é um horário só, e ela pode ir até a madrugada seguinte', () => {
+    const space = Space.create({
+      condominiumId: 'cond-1',
+      name: 'Salão',
+      type: 'party_hall',
+      rules: { ...RULES, reservationMode: ReservationMode.FullPeriod, reservationDuration: 120 },
+    });
+    space.replaceSchedule([{ weekday: 6, startTime: '12:00', endTime: '02:00' }]);
+    const night = DateRange.create(
+      new Date('2026-10-10T15:00:00Z'),
+      new Date('2026-10-11T05:00:00Z'),
+    );
+
+    expect(space.rules.reservationDuration).toBeUndefined();
+    expect(iso(space.slotsOn(SATURDAY, TZ))).toEqual([
+      ['2026-10-10T15:00:00.000Z', '2026-10-11T05:00:00.000Z'],
+    ]);
+    expect(space.offersSlot(night, TZ)).toBe(true);
+    expect(
+      space.offersSlot(
+        DateRange.create(new Date('2026-10-10T15:00:00Z'), new Date('2026-10-10T19:00:00Z')),
+        TZ,
+      ),
+    ).toBe(false);
+  });
+
+  it('em blocos, o horário depois da meia-noite é da faixa do dia em que ela começou', () => {
+    const space = Space.create({
+      condominiumId: 'cond-1',
+      name: 'Quadra',
+      type: 'court',
+      rules: { ...RULES, reservationDuration: 120 },
+    });
+    space.replaceSchedule([{ weekday: 6, startTime: '20:00', endTime: '02:00' }]);
+    const slots = space.slotsOn(SATURDAY, TZ);
+
+    expect(iso(slots)).toEqual([
+      ['2026-10-10T23:00:00.000Z', '2026-10-11T01:00:00.000Z'],
+      ['2026-10-11T01:00:00.000Z', '2026-10-11T03:00:00.000Z'],
+      ['2026-10-11T03:00:00.000Z', '2026-10-11T05:00:00.000Z'],
+    ]);
+    // Começa no domingo, à meia-noite, mas é a última da faixa de sábado.
+    expect(space.offersSlot(slots[2], TZ)).toBe(true);
+    expect(space.isOpenFor(slots[2], TZ)).toBe(true);
+    expect(space.slotsOn('2026-10-11', TZ)).toEqual([]);
+  });
+
+  it('a faixa que passa da meia-noite não encosta na do dia seguinte, nem a de sábado na de domingo', () => {
+    const space = hall();
+
+    expect(() =>
+      space.replaceSchedule([
+        { weekday: 5, startTime: '20:00', endTime: '02:00' },
+        { weekday: 6, startTime: '01:00', endTime: '10:00' },
+      ]),
+    ).toThrow(InvalidValueError);
+    expect(() =>
+      space.replaceSchedule([
+        { weekday: 6, startTime: '20:00', endTime: '03:00' },
+        { weekday: 0, startTime: '02:00', endTime: '10:00' },
+      ]),
+    ).toThrow(InvalidValueError);
+    expect(() =>
+      space.replaceSchedule([
+        { weekday: 6, startTime: '20:00', endTime: '02:00' },
+        { weekday: 0, startTime: '02:00', endTime: '10:00' },
+      ]),
+    ).not.toThrow();
+  });
+
+  it('em blocos a duração é obrigatória; passar ao dia inteiro descarta a duração', () => {
+    const space = hall();
+
+    expect(() =>
+      Space.create({
+        condominiumId: 'cond-1',
+        name: 'Quadra',
+        type: 'court',
+        rules: { ...RULES, reservationDuration: undefined },
+      }),
+    ).toThrow(InvalidValueError);
+
+    space.update({ rules: { reservationMode: ReservationMode.FullPeriod } });
+    expect(space.rules.reservationMode).toBe(ReservationMode.FullPeriod);
+    expect(space.rules.reservationDuration).toBeUndefined();
+    expect(() => space.update({ rules: { reservationMode: ReservationMode.Fixed } })).toThrow(
+      InvalidValueError,
+    );
+    space.update({ rules: { reservationMode: ReservationMode.Fixed, reservationDuration: 60 } });
+    expect(space.rules.reservationDuration).toBe(60);
   });
 });

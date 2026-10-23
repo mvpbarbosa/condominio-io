@@ -40,6 +40,7 @@ const RULES: ReservationRules = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: false,
+  reservationMode: 'FIXED',
   reservationDuration: 240,
   minimumAdvance: 60,
   maximumAdvance: 60 * 24 * 30,

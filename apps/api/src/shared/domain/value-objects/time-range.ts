@@ -20,25 +20,38 @@ function format(minutes: number): string {
   return `${hours}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-// Faixa de horário sem data, em hora local. "24:00" fecha o dia inteiro; virar a meia-noite não é
-// suportado, porque o horário de funcionamento é por dia da semana (RN-034).
+// Faixa de horário sem data, em hora local, que começa no dia da semana a que pertence. "24:00"
+// fecha o dia; fim antes do início termina no dia seguinte, como o salão de sábado do meio-dia às
+// 2h de domingo (ADR-0033). A faixa nunca passa de 24 horas.
 export class TimeRange {
   private constructor(
     readonly startMinutes: number,
+    // Pode passar de 1440: os minutos depois da meia-noite contam a partir do dia de início.
     readonly endMinutes: number,
   ) {}
 
   static create(startTime: string, endTime: string): TimeRange {
     const start = toMinutes('startTime', startTime);
     const end = toMinutes('endTime', endTime);
-    if (end <= start) {
-      throw new InvalidValueError('endTime', 'fim precisa ser depois do início');
+    if (start === MINUTES_PER_DAY) {
+      throw new InvalidValueError('startTime', 'início vai até 23:59');
     }
-    return new TimeRange(start, end);
+    if (end === start) {
+      throw new InvalidValueError('endTime', 'fim precisa ser diferente do início');
+    }
+    return new TimeRange(start, end < start ? end + MINUTES_PER_DAY : end);
   }
 
   overlaps(other: TimeRange): boolean {
     return this.startMinutes < other.endMinutes && other.startMinutes < this.endMinutes;
+  }
+
+  get crossesMidnight(): boolean {
+    return this.endMinutes > MINUTES_PER_DAY;
+  }
+
+  get durationMinutes(): number {
+    return this.endMinutes - this.startMinutes;
   }
 
   get startTime(): string {
@@ -46,6 +59,6 @@ export class TimeRange {
   }
 
   get endTime(): string {
-    return format(this.endMinutes);
+    return format(this.crossesMidnight ? this.endMinutes - MINUTES_PER_DAY : this.endMinutes);
   }
 }

@@ -122,6 +122,24 @@ test.describe('Espaços, horários e disponibilidade', () => {
     expect(create.status()).toBe(403);
   });
 
+  test('faixa que passa da meia-noite não encosta na do dia seguinte', async ({ request }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+
+    const response = await request.post('/api/v1/spaces', {
+      headers: authHeaders(sindico, condominiumId),
+      data: {
+        ...spacePayload(`Quadra noturna ${Date.now()}`),
+        schedule: [
+          { weekday: 6, startTime: '20:00', endTime: '03:00' },
+          { weekday: 0, startTime: '02:00', endTime: '10:00' },
+        ],
+      },
+    });
+
+    expect(response.status()).toBe(400);
+    expect(((await response.json()) as ErrorBody).code).toBe('VALIDATION_ERROR');
+  });
+
   test('regra incoerente é recusada', async ({ request }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
 

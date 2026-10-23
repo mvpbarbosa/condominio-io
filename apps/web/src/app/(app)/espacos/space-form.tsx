@@ -9,11 +9,14 @@ import { ApiError, errorMessage } from '@/lib/api/client';
 import { focusFirstError } from '@/lib/focus-error';
 import { maskInteger, maskMoney } from '@/lib/masks';
 import {
+  crossesMidnight,
   DURATIONS,
   durationLabel,
+  fitScheduleToDuration,
   formFieldOf,
+  FULL_PERIOD,
   type NewSpace,
-  slotsInDay,
+  slotTimes,
   SPACE_TYPES,
   spaceTypeLabel,
   type SpaceFormErrors,
@@ -78,16 +81,24 @@ export function SpaceForm({
   const [errors, setErrors] = useState<SpaceFormErrors>({});
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
-  const duration = Number(values.duration);
+  const fullPeriod = values.duration === FULL_PERIOD;
   const types = SPACE_TYPES.some((type) => type.value === values.type)
     ? SPACE_TYPES
     : [...SPACE_TYPES, { value: values.type, label: spaceTypeLabel(values.type) }];
-  const durations = DURATIONS.some((item) => item.minutes === duration)
+  const durations = DURATIONS.some((item) => item.value === values.duration)
     ? DURATIONS
-    : [...DURATIONS, { minutes: duration, label: durationLabel(duration) }];
+    : [...DURATIONS, { value: values.duration, label: durationLabel(Number(values.duration)) }];
+  const capacity = Number(values.capacity);
 
   const set = <K extends keyof SpaceFormValues>(key: K, value: SpaceFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
+  // A duração define os horários do dia: o fechamento se ajusta para não sobrar tempo sem horário.
+  const setDuration = (duration: string) =>
+    setValues((current) => ({
+      ...current,
+      duration,
+      schedule: fitScheduleToDuration(current.schedule, duration),
+    }));
   const setDay = (weekday: number, change: Partial<SpaceFormValues['schedule'][number]>) =>
     setValues((current) => ({
       ...current,
@@ -170,7 +181,9 @@ export function SpaceForm({
             'guestLimit',
             'space-guests',
             'Limite de convidados por reserva',
-            undefined,
+            Number.isInteger(capacity) && capacity > 0
+              ? `De 0 a ${capacity}: não passa da capacidade.`
+              : 'Não passa da capacidade do espaço.',
             COUNT_MASK,
           )}
         </div>
@@ -182,15 +195,19 @@ export function SpaceForm({
             label="Duração de cada reserva"
             htmlFor="space-duration"
             error={errors.duration}
-            hint="Os horários partem da abertura, em blocos desta duração."
+            hint={
+              fullPeriod
+                ? 'Cada dia aberto vira uma reserva só, do horário inteiro de funcionamento.'
+                : 'Os horários partem da abertura, em blocos desta duração; o fechamento se ajusta.'
+            }
           >
             <Select
               id="space-duration"
               value={values.duration}
-              onChange={(event) => set('duration', event.target.value)}
+              onChange={(event) => setDuration(event.target.value)}
             >
               {durations.map((item) => (
-                <option key={item.minutes} value={String(item.minutes)}>
+                <option key={item.value} value={item.value}>
                   {item.label}
                 </option>
               ))}
@@ -253,9 +270,15 @@ export function SpaceForm({
         ) : (
           <>
             {errors.schedule ? <Alert tone="error">{errors.schedule}</Alert> : null}
+            <p className="text-sm text-muted-foreground">
+              {fullPeriod
+                ? 'Sem horário próprio, o dia vai de 00:00 a 24:00. Com horário, o fechamento antes da abertura termina no dia seguinte, como sábado do meio-dia às 2h de domingo.'
+                : 'Fechamento antes da abertura termina no dia seguinte.'}
+            </p>
             <ul className="flex flex-col gap-3">
               {values.schedule.map((day, weekday) => {
-                const slots = slotsInDay(day, duration);
+                const slots = slotTimes(day, values.duration);
+                const showTimes = !fullPeriod || !day.allDay;
                 return (
                   <li
                     key={WEEKDAYS[weekday]}
@@ -268,26 +291,48 @@ export function SpaceForm({
                       onChange={(event) => setDay(weekday, { open: event.target.checked })}
                     />
                     {day.open ? (
-                      <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
-                        <Input
-                          type="time"
-                          aria-label={`Abertura de ${WEEKDAYS[weekday]}`}
-                          className="w-32"
-                          value={day.startTime}
-                          onChange={(event) => setDay(weekday, { startTime: event.target.value })}
-                        />
-                        <span className="text-sm text-muted-foreground">às</span>
-                        <Input
-                          type="time"
-                          aria-label={`Fechamento de ${WEEKDAYS[weekday]}`}
-                          className="w-32"
-                          value={day.endTime}
-                          onChange={(event) => setDay(weekday, { endTime: event.target.value })}
-                        />
-                        <span className="text-sm text-muted-foreground">
-                          {slots === 0
+                      <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-0">
+                        {fullPeriod ? (
+                          <Checkbox
+                            label="Horário próprio"
+                            checked={!day.allDay}
+                            onChange={(event) => setDay(weekday, { allDay: !event.target.checked })}
+                          />
+                        ) : null}
+                        {showTimes ? (
+                          <>
+                            <Input
+                              type="time"
+                              aria-label={`Abertura de ${WEEKDAYS[weekday]}`}
+                              className="w-32"
+                              value={day.startTime}
+                              onChange={(event) =>
+                                setDay(weekday, { startTime: event.target.value })
+                              }
+                            />
+                            <span className="text-sm text-muted-foreground">às</span>
+                            <Input
+                              type="time"
+                              aria-label={`Fechamento de ${WEEKDAYS[weekday]}`}
+                              className="w-32"
+                              value={day.endTime}
+                              onChange={(event) => setDay(weekday, { endTime: event.target.value })}
+                            />
+                            {crossesMidnight(day.startTime, day.endTime) ? (
+                              <span className="text-sm font-medium">termina no dia seguinte</span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="text-sm">O dia todo, de 00:00 a 24:00</span>
+                        )}
+                        <span className="basis-full text-sm text-muted-foreground">
+                          {slots.length === 0
                             ? 'Nenhum horário'
-                            : `${slots} horário(s) de ${durationLabel(duration).toLowerCase()}`}
+                            : fullPeriod
+                              ? `Uma reserva: ${slots[0]}${showTimes && crossesMidnight(day.startTime, day.endTime) ? ' do dia seguinte' : ''}`
+                              : slots.length <= 4
+                                ? `Horários: ${slots.join(', ')}`
+                                : `${slots.length} horários de ${durationLabel(Number(values.duration)).toLowerCase()}, de ${slots[0]} a ${slots[slots.length - 1]}`}
                         </span>
                       </div>
                     ) : (

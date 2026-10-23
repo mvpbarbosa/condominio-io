@@ -19,32 +19,49 @@ export const SPACE_TYPES = [
   { value: 'other', label: 'Outro' },
 ];
 
+// "Dia inteiro" é o modo de período inteiro da API: cada faixa de funcionamento do dia vira uma
+// reserva só, do horário que ela tiver (ADR-0033).
+export const FULL_PERIOD = 'FULL_PERIOD';
+
 export const DURATIONS = [
-  { minutes: 30, label: '30 minutos' },
-  { minutes: 60, label: '1 hora' },
-  { minutes: 120, label: '2 horas' },
-  { minutes: 180, label: '3 horas' },
-  { minutes: 240, label: '4 horas' },
-  { minutes: 360, label: '6 horas' },
-  { minutes: 480, label: '8 horas' },
-  { minutes: 720, label: '12 horas' },
-  { minutes: MINUTES_PER_DAY, label: 'Dia inteiro' },
+  { value: '30', label: '30 minutos' },
+  { value: '60', label: '1 hora' },
+  { value: '120', label: '2 horas' },
+  { value: '180', label: '3 horas' },
+  { value: '240', label: '4 horas' },
+  { value: '360', label: '6 horas' },
+  { value: '480', label: '8 horas' },
+  { value: '720', label: '12 horas' },
+  { value: FULL_PERIOD, label: 'Dia inteiro' },
 ];
+
+export type ReservationMode = 'FIXED' | 'FULL_PERIOD';
 
 export function spaceTypeLabel(type: string): string {
   return SPACE_TYPES.find((item) => item.value === type)?.label ?? type;
 }
 
 export function durationLabel(minutes: number): string {
-  const known = DURATIONS.find((item) => item.minutes === minutes);
+  const known = DURATIONS.find((item) => item.value === String(minutes));
   if (known) return known.label;
   return minutes % MINUTES_PER_HOUR === 0
     ? `${minutes / MINUTES_PER_HOUR} horas`
     : `${minutes} minutos`;
 }
 
+export function reservationLength(space: {
+  reservationMode?: ReservationMode;
+  reservationDuration?: number;
+}): string {
+  return space.reservationMode === 'FULL_PERIOD' || space.reservationDuration === undefined
+    ? 'Dia inteiro'
+    : durationLabel(space.reservationDuration);
+}
+
 export interface ScheduleDay {
   open: boolean;
+  // Só no dia inteiro: sem horário próprio, o dia vai de 00:00 a 24:00.
+  allDay: boolean;
   startTime: string;
   endTime: string;
 }
@@ -55,6 +72,7 @@ export interface SpaceFormValues {
   capacity: string;
   guestLimit: string;
   approvalRequired: boolean;
+  // Minutos de cada bloco, ou FULL_PERIOD.
   duration: string;
   minimumAdvanceHours: string;
   maximumAdvanceDays: string;
@@ -71,7 +89,8 @@ export interface NewSpace {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  reservationMode: ReservationMode;
+  reservationDuration?: number;
   minimumAdvance: number;
   maximumAdvance: number;
   cancellationPolicy: { allowCancellation: boolean; minimumCancellationAdvance: number };
@@ -97,6 +116,8 @@ export type SpaceFormField = Exclude<
 >;
 export type SpaceFormErrors = Partial<Record<SpaceFormField, string>>;
 
+const CLOSED_DAY: ScheduleDay = { open: false, allDay: true, startTime: '10:00', endTime: '22:00' };
+
 export function emptySpaceForm(): SpaceFormValues {
   return {
     name: '',
@@ -111,13 +132,20 @@ export function emptySpaceForm(): SpaceFormValues {
     cancellationHours: '24',
     reservationLimit: '',
     fee: '',
-    schedule: WEEKDAYS.map(() => ({ open: false, startTime: '10:00', endTime: '22:00' })),
+    schedule: WEEKDAYS.map(() => ({ ...CLOSED_DAY })),
   };
 }
 
 function minutesOf(time: string): number {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
   return hours * MINUTES_PER_HOUR + minutes;
+}
+
+// A meia-noite é 24:00 quando fecha um horário e 00:00 quando abre o seguinte.
+function timeOf(minutes: number, closing = false): string {
+  const inDay = minutes % MINUTES_PER_DAY;
+  const value = closing && inDay === 0 && minutes > 0 ? MINUTES_PER_DAY : inDay;
+  return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 }
 
 function integer(value: string, min: number, max: number): number | undefined {
@@ -127,11 +155,68 @@ function integer(value: string, min: number, max: number): number | undefined {
   return parsed >= min && parsed <= max ? parsed : undefined;
 }
 
-// Quantos horários a grade do dia oferece: blocos da duração a partir da abertura (ADR-0014).
-export function slotsInDay(day: ScheduleDay, durationMinutes: number): number {
-  if (!day.open || !TIME.test(day.startTime) || !TIME.test(day.endTime)) return 0;
-  const span = minutesOf(day.endTime) - minutesOf(day.startTime);
-  return span > 0 ? Math.floor(span / durationMinutes) : 0;
+// Minutos da faixa, como a API conta: fim antes do início termina no dia seguinte (ADR-0033).
+export function spanOf(startTime: string, endTime: string): number {
+  if (!TIME.test(startTime) || !TIME.test(endTime)) return 0;
+  const start = minutesOf(startTime);
+  const end = minutesOf(endTime);
+  if (start >= MINUTES_PER_DAY) return 0;
+  // 00:00 às 00:00 é o dia todo: o campo de hora não chega a 24:00.
+  if (end === start) return start === 0 ? MINUTES_PER_DAY : 0;
+  return end > start ? end - start : end + MINUTES_PER_DAY - start;
+}
+
+// 00:00 no fechamento é a meia-noite do próprio dia; antes do início e depois dela, é o dia seguinte.
+export function crossesMidnight(startTime: string, endTime: string): boolean {
+  const end = minutesOf(endTime);
+  return spanOf(startTime, endTime) > 0 && end > 0 && end < minutesOf(startTime);
+}
+
+// Fechamento à meia-noite vai como 24:00, que a API lê como o fim do próprio dia.
+function dayTimes(day: ScheduleDay, fullPeriod: boolean): { startTime: string; endTime: string } {
+  if (fullPeriod && day.allDay) return { startTime: '00:00', endTime: '24:00' };
+  return { startTime: day.startTime, endTime: day.endTime === '00:00' ? '24:00' : day.endTime };
+}
+
+// Quantos horários a grade do dia oferece: blocos da duração a partir da abertura (ADR-0014), ou
+// a faixa inteira no dia inteiro.
+export function slotsInDay(day: ScheduleDay, duration: string): number {
+  if (!day.open) return 0;
+  const fullPeriod = duration === FULL_PERIOD;
+  const { startTime, endTime } = dayTimes(day, fullPeriod);
+  const span = spanOf(startTime, endTime);
+  if (span === 0) return 0;
+  return fullPeriod ? 1 : Math.floor(span / Number(duration));
+}
+
+// Horários do dia, para a pessoa ver o que a grade oferece antes de salvar.
+export function slotTimes(day: ScheduleDay, duration: string): string[] {
+  const count = slotsInDay(day, duration);
+  const fullPeriod = duration === FULL_PERIOD;
+  const { startTime, endTime } = dayTimes(day, fullPeriod);
+  if (count === 0) return [];
+  if (fullPeriod) return [`${startTime} às ${endTime}`];
+  const start = minutesOf(startTime);
+  const step = Number(duration);
+  return Array.from(
+    { length: count },
+    (_, index) => `${timeOf(start + index * step)} às ${timeOf(start + (index + 1) * step, true)}`,
+  );
+}
+
+// Trocar a duração ajusta o fechamento de cada dia aberto a um número inteiro de horários, sem
+// sobra no fim; dia que não comportava nenhum ganha um.
+export function fitScheduleToDuration(schedule: ScheduleDay[], duration: string): ScheduleDay[] {
+  if (duration === FULL_PERIOD) return schedule;
+  const step = Number(duration);
+  return schedule.map((day) => {
+    if (!day.open) return day;
+    const span = spanOf(day.startTime, day.endTime);
+    const fitted = Math.max(1, Math.floor(span / step)) * step;
+    if (fitted === span || fitted > MINUTES_PER_DAY) return day;
+    // O campo de hora não mostra 24:00: a meia-noite vai como 00:00, que a tela lê como fim do dia.
+    return { ...day, endTime: timeOf(minutesOf(day.startTime) + fitted) };
+  });
 }
 
 export function toNewSpace(values: SpaceFormValues): {
@@ -146,9 +231,13 @@ export function toNewSpace(values: SpaceFormValues): {
   if (capacity === undefined) errors.capacity = 'Informe um número de 1 a 10.000.';
   const guestLimit = integer(values.guestLimit, 0, capacity ?? 10_000);
   if (guestLimit === undefined) {
-    errors.guestLimit = 'Informe de 0 até a capacidade do espaço.';
+    errors.guestLimit =
+      capacity === undefined
+        ? 'Informe de 0 até a capacidade do espaço.'
+        : `Informe de 0 a ${capacity}: o limite não passa da capacidade.`;
   }
 
+  const fullPeriod = values.duration === FULL_PERIOD;
   const duration = Number(values.duration);
   const minimumAdvance = integer(values.minimumAdvanceHours, 0, MINUTES_PER_YEAR / 60);
   if (minimumAdvance === undefined) errors.minimumAdvanceHours = 'Informe as horas, até um ano.';
@@ -183,9 +272,11 @@ export function toNewSpace(values: SpaceFormValues): {
   if (openDays.length === 0) {
     errors.schedule = 'Abra o espaço em ao menos um dia da semana.';
   } else {
-    const short = openDays.find((day) => slotsInDay(day, duration) === 0);
+    const short = openDays.find((day) => slotsInDay(day, values.duration) === 0);
     if (short) {
-      errors.schedule = `${WEEKDAYS[short.weekday]}: o horário precisa comportar ao menos uma reserva de ${durationLabel(duration).toLowerCase()}.`;
+      errors.schedule = fullPeriod
+        ? `${WEEKDAYS[short.weekday]}: o início e o fim precisam ser diferentes.`
+        : `${WEEKDAYS[short.weekday]}: o horário precisa comportar ao menos uma reserva de ${durationLabel(duration).toLowerCase()}.`;
     }
   }
 
@@ -199,7 +290,8 @@ export function toNewSpace(values: SpaceFormValues): {
       capacity: capacity as number,
       guestLimit: guestLimit as number,
       approvalRequired: values.approvalRequired,
-      reservationDuration: duration,
+      reservationMode: fullPeriod ? 'FULL_PERIOD' : 'FIXED',
+      ...(fullPeriod ? {} : { reservationDuration: duration }),
       minimumAdvance: (minimumAdvance as number) * MINUTES_PER_HOUR,
       maximumAdvance: (maximumAdvance as number) * MINUTES_PER_DAY,
       cancellationPolicy: {
@@ -208,11 +300,7 @@ export function toNewSpace(values: SpaceFormValues): {
       },
       ...(limit === undefined ? {} : { reservationLimit: limit }),
       ...(fee ? { fee } : {}),
-      schedule: openDays.map((day) => ({
-        weekday: day.weekday,
-        startTime: day.startTime,
-        endTime: day.endTime,
-      })),
+      schedule: openDays.map((day) => ({ weekday: day.weekday, ...dayTimes(day, fullPeriod) })),
     },
   };
 }
@@ -223,7 +311,8 @@ export interface SpaceView {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  reservationMode?: ReservationMode;
+  reservationDuration?: number;
   minimumAdvance: number;
   maximumAdvance: number;
   cancellationPolicy: { allowCancellation: boolean; minimumCancellationAdvance: number };
@@ -248,6 +337,8 @@ export function valuesFromSpace(space: SpaceView): {
       .filter((entry) => entry.weekday === weekday)
       .sort((left, right) => left.startTime.localeCompare(right.startTime)),
   );
+  const fullPeriod =
+    space.reservationMode === 'FULL_PERIOD' || space.reservationDuration === undefined;
   return {
     scheduleLocked: byDay.some((entries) => entries.length > 1),
     values: {
@@ -256,7 +347,7 @@ export function valuesFromSpace(space: SpaceView): {
       capacity: String(space.capacity),
       guestLimit: String(space.guestLimit),
       approvalRequired: space.approvalRequired,
-      duration: String(space.reservationDuration),
+      duration: fullPeriod ? FULL_PERIOD : String(space.reservationDuration),
       minimumAdvanceHours: inUnits(space.minimumAdvance, MINUTES_PER_HOUR),
       maximumAdvanceDays: inUnits(space.maximumAdvance, MINUTES_PER_DAY),
       allowCancellation: space.cancellationPolicy.allowCancellation,
@@ -268,8 +359,14 @@ export function valuesFromSpace(space: SpaceView): {
       fee: moneyFromApi(space.fee),
       schedule: byDay.map(([first]) =>
         first
-          ? { open: true, startTime: first.startTime, endTime: first.endTime }
-          : { open: false, startTime: '10:00', endTime: '22:00' },
+          ? {
+              open: true,
+              allDay: first.startTime === '00:00' && first.endTime === '24:00',
+              startTime: first.startTime,
+              // O campo de hora não mostra 24:00; 00:00 no fechamento é a mesma meia-noite.
+              endTime: first.endTime === '24:00' ? '00:00' : first.endTime,
+            }
+          : { ...CLOSED_DAY },
       ),
     },
   };
@@ -282,6 +379,7 @@ export function formFieldOf(apiField: string): SpaceFormField | undefined {
     type: 'type',
     capacity: 'capacity',
     guestLimit: 'guestLimit',
+    reservationMode: 'duration',
     reservationDuration: 'duration',
     minimumAdvance: 'minimumAdvanceHours',
     maximumAdvance: 'maximumAdvanceDays',

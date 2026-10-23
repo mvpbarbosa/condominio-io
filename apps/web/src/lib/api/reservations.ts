@@ -11,7 +11,9 @@ export interface Space {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  reservationMode?: 'FIXED' | 'FULL_PERIOD';
+  // Ausente no dia inteiro: a reserva é a faixa de funcionamento do dia.
+  reservationDuration?: number;
   schedule: { weekday: number; startTime: string; endTime: string }[];
 }
 
@@ -23,7 +25,8 @@ export interface Period {
 export interface Availability {
   date: string;
   timeZone: string;
-  reservationDurationMinutes: number;
+  reservationMode?: 'FIXED' | 'FULL_PERIOD';
+  reservationDurationMinutes?: number;
   slots: Period[];
 }
 
