@@ -1,10 +1,13 @@
 import { SearchX } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
 
 export const metadata: Metadata = { title: 'Página não encontrada' };
 
-export default function NotFound() {
+// Renderizada a cada pedido para receber o nonce da CSP (proxy.ts); estática, perderia os scripts.
+export default async function NotFound() {
+  await connection();
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
