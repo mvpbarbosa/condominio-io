@@ -99,4 +99,12 @@ export class PrismaNotificationRepository implements NotificationRepository {
     });
     return result.count;
   }
+
+  async markReadBySource(userId: string, sourceKeys: string[], now: Date): Promise<number> {
+    const result = await this.prisma.client().notification.updateMany({
+      where: { userId, sourceKey: { in: sourceKeys }, readAt: null },
+      data: { readAt: now },
+    });
+    return result.count;
+  }
 }

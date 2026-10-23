@@ -119,12 +119,30 @@ test.describe('Notificações', () => {
     );
     expect(authorGot).toBe(false);
 
+    // Abrir o comunicado pela tela lê a notificação dele; abrir de novo não conta outra vez.
+    const opened = await request.post('/api/v1/notifications/read-by-resource', {
+      headers: authHeaders(morador),
+      data: { resourceId: communicationId },
+    });
+    expect(opened.status()).toBe(200);
+    expect(await opened.json()).toEqual({ updated: 1 });
+    const unread = await notificationsOf(request, morador, true);
+    expect(unread.map((item) => item.id)).not.toContain(notification.id);
+    const again = await request.post('/api/v1/notifications/read-by-resource', {
+      headers: authHeaders(morador),
+      data: { resourceId: communicationId },
+    });
+    expect(await again.json()).toEqual({ updated: 0 });
+
     const read = await request.post(`/api/v1/notifications/${notification.id}/read`, {
       headers: authHeaders(morador),
     });
     expect(read.status()).toBe(204);
-    const unread = await notificationsOf(request, morador, true);
-    expect(unread.map((item) => item.id)).not.toContain(notification.id);
+    const invalid = await request.post('/api/v1/notifications/read-by-resource', {
+      headers: authHeaders(morador),
+      data: { resourceId: 'comunicado' },
+    });
+    expect(invalid.status()).toBe(400);
   });
 
   test('reserva pendente avisa o síndico, e a aprovação avisa o solicitante (RN-057)', async ({
