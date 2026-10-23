@@ -83,7 +83,7 @@ test.describe('Estrutura e moradores no navegador', () => {
       await expect(grid.getByText(identifier, { exact: true })).toBeVisible();
     }
 
-    await page.getByRole('radio', { name: 'Copiar de um bloco' }).check();
+    await page.getByRole('button', { name: 'Copiar de um bloco' }).click();
     await page.getByLabel('Bloco modelo').selectOption({ label: BLOCK });
     await page.getByRole('checkbox', { name: COPY_BLOCK, exact: true }).check();
     await page.getByRole('button', { name: 'Gerar unidades' }).click();

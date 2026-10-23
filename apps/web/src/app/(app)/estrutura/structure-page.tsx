@@ -420,25 +420,17 @@ function GeneratorCard({
         fica como está.
       </p>
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
-        <div role="radiogroup" aria-label="Como gerar" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Como gerar" className="flex flex-wrap gap-2">
           {MODES.filter((item) => item.value !== 'copy' || hasBlocks).map((item) => (
-            <label
+            <Button
               key={item.value}
-              className={
-                mode === item.value
-                  ? 'cursor-pointer rounded-lg border border-primary bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary'
-                  : 'cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted'
-              }
+              size="sm"
+              variant={mode === item.value ? 'primary' : 'secondary'}
+              aria-pressed={mode === item.value}
+              onClick={() => setMode(item.value)}
             >
-              <input
-                type="radio"
-                name="generator-mode"
-                className="sr-only"
-                checked={mode === item.value}
-                onChange={() => setMode(item.value)}
-              />
               {item.label}
-            </label>
+            </Button>
           ))}
         </div>
 
