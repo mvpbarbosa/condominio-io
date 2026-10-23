@@ -170,7 +170,7 @@ function NavLink({ item, pathname, count }: { item: NavItem; pathname: string; c
       {count ? (
         <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-semibold leading-5 text-primary-foreground">
           <span aria-hidden>{count > 99 ? '99+' : count}</span>
-          <span className="sr-only">, {count} não lida(s)</span>
+          <span className="sr-only">{count} não lida(s)</span>
         </span>
       ) : null}
     </Link>

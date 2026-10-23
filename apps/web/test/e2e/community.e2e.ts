@@ -93,7 +93,7 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
         { timeout: 20_000, intervals: [1_000] },
       )
       .toBeGreaterThan(0);
-    await expect(nav.getByRole('link', { name: 'Notificações, 1 não lida(s)' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Notificações\s+1 não lida/ })).toBeVisible();
 
     await nav.getByRole('link', { name: 'Comunicados' }).click();
     await page.getByRole('link', { name: new RegExp(TITLE) }).click();
