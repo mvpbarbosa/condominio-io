@@ -9,6 +9,7 @@ import type { InvitationAccepted } from '../../identity/domain/events/invitation
 import type { MembershipReactivated } from '../../identity/domain/events/membership-reactivated.event';
 import type { MembershipRolesChanged } from '../../identity/domain/events/membership-roles-changed.event';
 import type { MembershipSuspended } from '../../identity/domain/events/membership-suspended.event';
+import type { PasswordChanged } from '../../identity/domain/events/password-changed.event';
 import type { RolePermissionsChanged } from '../../identity/domain/events/role-permissions-changed.event';
 import type { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { PersonUnitUnlinked } from '../../people/domain/events/person-unit-unlinked.event';
@@ -108,6 +109,17 @@ export class AuditEventsListener {
         userId: event.userId,
         status: event.name === 'identity.membership.suspended' ? 'SUSPENDED' : 'ACTIVE',
       },
+    }));
+  }
+
+  // A senha é do usuário, não de um condomínio: a entrada fica no tenant dele, sem antes nem
+  // depois, porque nada da senha vai para a trilha.
+  @OnEvent('identity.user.password-changed')
+  onPasswordChanged(event: PasswordChanged): Promise<void> {
+    return this.record(event, () => ({
+      tenantId: event.tenantId,
+      resource: 'user',
+      resourceId: event.userId,
     }));
   }
 

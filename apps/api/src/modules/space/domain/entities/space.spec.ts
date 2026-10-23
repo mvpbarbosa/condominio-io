@@ -77,6 +77,20 @@ describe('Space', () => {
     expect(() => space.update({ rules: { guestLimit: 50 } })).toThrow(InvalidValueError);
   });
 
+  it('null tira o limite e a taxa, e campo ausente mantém a regra', () => {
+    const space = hall();
+    space.update({ rules: { reservationLimit: 2, fee: '150.00' } });
+
+    space.update({ rules: { approvalRequired: true } });
+    expect(space.rules.reservationLimit).toBe(2);
+    expect(space.rules.fee).toBe('150.00');
+
+    space.update({ rules: { reservationLimit: null, fee: null } });
+    expect(space.rules.reservationLimit).toBeUndefined();
+    expect(space.rules.fee).toBeUndefined();
+    expect(space.rules.approvalRequired).toBe(true);
+  });
+
   it('recusa faixas sobrepostas no mesmo dia e dia da semana inválido', () => {
     const space = hall();
 

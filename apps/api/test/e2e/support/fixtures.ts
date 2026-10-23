@@ -76,6 +76,7 @@ async function removeOnboardingData(prisma: PrismaClient): Promise<void> {
 async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise<void> {
   await prisma.subscription.deleteMany({ where: { tenantId } });
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
+  await prisma.passwordResetToken.deleteMany({ where: { user: { tenantId } } });
   await prisma.notification.deleteMany({ where: { tenantId } });
   // Ator de outro tenant (usuário de plataforma) também prende a linha pela chave estrangeira.
   await prisma.auditLog.deleteMany({ where: { OR: [{ tenantId }, { actor: { tenantId } }] } });

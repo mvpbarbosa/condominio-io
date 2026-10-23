@@ -2,6 +2,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/proxy/[...path]/route';
+import { POST as login } from '@/app/api/session/route';
 import { refreshSession } from '@/lib/session/tokens';
 
 const ORIGIN = 'http://localhost:3001';
@@ -104,6 +105,97 @@ describe('proxy da sessão', () => {
 
     expect(response.status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('limites do proxy', () => {
+  it('recusa "." e ".." no caminho sem chamar a API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await GET(
+      request('../health/ready', { cookies: 'cio_at=token-a' }),
+      context(['..', 'health', 'ready']),
+    );
+
+    expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('recusa corpo acima do limite antes de chegar à API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const headers = new Headers({
+      host: 'localhost:3001',
+      origin: ORIGIN,
+      cookie: 'cio_at=token-a',
+      'content-type': 'application/json',
+    });
+
+    const response = await POST(
+      new NextRequest(`${ORIGIN}/api/proxy/communications`, {
+        method: 'POST',
+        headers,
+        body: 'x'.repeat(1024 * 1024 + 1),
+      }),
+      context(['communications']),
+    );
+
+    expect(response.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('API fora do ar', () => {
+  const unreachable = () => Promise.reject(new TypeError('fetch failed'));
+
+  it('o proxy responde 503 com code próprio e mantém a sessão', async () => {
+    vi.stubGlobal('fetch', vi.fn(unreachable));
+
+    const response = await GET(
+      request('me', { cookies: 'cio_at=token-a; cio_rt=refresh-a' }),
+      context(['me']),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: 'API_UNAVAILABLE' });
+    expect(response.cookies.get('cio_session')).toBeUndefined();
+  });
+
+  it('renovação sem resposta da API não derruba a sessão', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { code: 'SESSION_INVALID' }))
+      .mockImplementationOnce(unreachable);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await GET(
+      request('me', { cookies: 'cio_at=vencido; cio_rt=refresh-sem-api' }),
+      context(['me']),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.cookies.get('cio_session')).toBeUndefined();
+  });
+
+  it('o login explica que o servidor não respondeu', async () => {
+    vi.stubGlobal('fetch', vi.fn(unreachable));
+    const headers = new Headers({
+      host: 'localhost:3001',
+      origin: ORIGIN,
+      'content-type': 'application/json',
+    });
+
+    const response = await login(
+      new NextRequest(`${ORIGIN}/api/session`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ email: 'a@b.io', password: 'senha-senha-antes' }),
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: 'API_UNAVAILABLE' });
   });
 });
 

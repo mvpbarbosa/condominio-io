@@ -45,3 +45,23 @@ export async function prepareE2EDatabase(): Promise<void> {
     env: { ...process.env, DATABASE_URL: E2E_DATABASE_URL },
   });
 }
+
+// Caixa de email dos E2E (mail-sink.mjs): a API envia por SMTP para ela, e os testes leem por HTTP.
+export const E2E_MAIL_SMTP_PORT = Number(process.env.E2E_MAIL_SMTP_PORT ?? 2525);
+export const E2E_MAIL_HTTP_PORT = Number(process.env.E2E_MAIL_HTTP_PORT ?? 2526);
+
+export const MAIL_SINK_SERVER = {
+  command: `node ${path.resolve(__dirname, 'mail-sink.mjs')}`,
+  url: `http://127.0.0.1:${E2E_MAIL_HTTP_PORT}/health`,
+  reuseExistingServer: false,
+  timeout: 30_000,
+  env: {
+    MAIL_SINK_SMTP_PORT: String(E2E_MAIL_SMTP_PORT),
+    MAIL_SINK_HTTP_PORT: String(E2E_MAIL_HTTP_PORT),
+  },
+};
+
+export const API_MAIL_ENV = {
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(E2E_MAIL_SMTP_PORT),
+};

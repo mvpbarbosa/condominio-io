@@ -5,6 +5,7 @@ import type { PrismaService } from '../../../core/database/prisma.service';
 import { InvitationAccepted } from '../../identity/domain/events/invitation-accepted.event';
 import { MembershipRolesChanged } from '../../identity/domain/events/membership-roles-changed.event';
 import { MembershipSuspended } from '../../identity/domain/events/membership-suspended.event';
+import { PasswordChanged } from '../../identity/domain/events/password-changed.event';
 import { RolePermissionsChanged } from '../../identity/domain/events/role-permissions-changed.event';
 import { PersonUnitLinked } from '../../people/domain/events/person-unit-linked.event';
 import type { AuditEntry, AuditRepository } from '../application/audit';
@@ -81,6 +82,26 @@ describe('AuditEventsListener', () => {
       requestId: 'job:expire-pending:7',
     });
     expect(entries[0]?.actorUserId).toBeUndefined();
+  });
+
+  it('troca de senha fica no tenant do usuário, sem nada da senha na trilha', async () => {
+    const { listener, entries } = setup();
+
+    await RequestContext.run({ requestId: 'req-9', userId: 'user-9', tenantId: 'tenant-9' }, () =>
+      listener.onPasswordChanged(new PasswordChanged('user-9', 'tenant-9', NOW)),
+    );
+
+    expect(entries).toEqual([
+      {
+        tenantId: 'tenant-9',
+        actorUserId: 'user-9',
+        action: 'identity.user.password-changed',
+        resource: 'user',
+        resourceId: 'user-9',
+        requestId: 'req-9',
+        createdAt: NOW,
+      },
+    ]);
   });
 
   it('fora de qualquer contexto, o requestId marca a origem como sistema', async () => {

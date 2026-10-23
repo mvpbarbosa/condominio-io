@@ -53,14 +53,6 @@ export const TENANT_ACTIONS: Record<TenantStatus, { label: string; confirm: stri
   },
 };
 
-const PRICE = /^\d{1,8}([.,]\d{1,2})?$/;
-
-// Preço vai para a API como texto decimal com ponto, para não passar por ponto flutuante.
-export function priceForApi(value: string): string | undefined {
-  const trimmed = value.trim();
-  return PRICE.test(trimmed) ? trimmed.replace(',', '.') : undefined;
-}
-
 export function formatPrice(price: string): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
     Number(price),

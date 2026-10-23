@@ -134,6 +134,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Módulo que precisa de entidade de outro contexto declara um port próprio (ex.: `PersonDirectory`,
   `UnitDirectory`) e o adaptador de infraestrutura usa o repositório exportado pelo módulo dono.
   Ver ADR-0011 e ADR-0012.
+- Email sai pela porta `MAIL_SENDER` (`shared/application/mail-sender.ts`), nunca pelo `nodemailer`
+  direto; sem `SMTP_HOST` nada é enviado. Link em email aponta para `APP_URL` e leva token opaco
+  guardado só como hash. Ver ADR-0028.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados
@@ -142,6 +145,13 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   vai para o JavaScript da página. Chamada escopada passa `condominiumId` para `api()`, que manda o
   `X-Condominium-Id`. Mensagem de erro sai do `code` da API em `lib/api/client.ts`, em português.
   Hora aparece no fuso do condomínio (`membership.timezone`). Ver ADR-0023.
+- Frontend: campo com formato (CPF, CNPJ, CEP, telefone, placa, valor) usa `MaskedInput` com a
+  máscara de `lib/masks.ts` e manda só os dígitos; mutation que grava declara `meta.success` para o
+  aviso de sucesso; lista usa `ListStatus` e `RetryAlert`, para falha não parecer vazia. Ver
+  ADR-0026.
+- Frontend: as páginas têm CSP com nonce (`src/proxy.ts`); nada de `style` inline,
+  `dangerouslySetInnerHTML` ou script de outra origem, e página nova precisa ser dinâmica. Ver
+  ADR-0027.
 - Comentários só para explicar um porquê não óbvio. Não use travessão em código, docs ou commits.
 - Prisma 7: client gerado em `apps/api/src/generated/prisma` (não versionado; `npm install` e
   `npm run prisma:generate` regeram). Repositories recebem `PrismaService` de `core/database`.

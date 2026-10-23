@@ -1,4 +1,5 @@
 import type {
+  ComponentProps,
   InputHTMLAttributes,
   LabelHTMLAttributes,
   ReactNode,
@@ -10,7 +11,7 @@ import { cn } from '@/lib/utils';
 const control =
   'w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-destructive';
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(control, 'h-10', className)} {...props} />;
 }
 

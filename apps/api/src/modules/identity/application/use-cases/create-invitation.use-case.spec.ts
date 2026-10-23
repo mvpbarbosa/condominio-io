@@ -28,6 +28,7 @@ import {
   RecordingEventPublisher,
   SequentialInvitationTokenGenerator,
 } from './invitation.fixtures';
+import { RecordingMailSender, TEST_APP_LINKS } from './password-reset.fixtures';
 import { InMemoryRoleRepository } from './role.fixtures';
 
 const NOW = new Date('2026-09-29T12:00:00Z');
@@ -39,12 +40,13 @@ const ADMINISTRADOR = Role.create({
   permissionKeys: [PERMISSIONS.identityInvite],
 });
 
-function setup(options: { users?: User[]; people?: Person[] } = {}) {
+function setup(options: { users?: User[]; people?: Person[]; mail?: RecordingMailSender } = {}) {
   const people = new InMemoryPersonRepository(options.people ?? []);
   const users = new InMemoryUserRepository(options.users ?? []);
   const invitations = new InMemoryInvitationRepository();
   const events = new RecordingEventPublisher();
   const transaction = new ImmediateTransactionRunner();
+  const mail = options.mail ?? new RecordingMailSender();
   const useCase = new CreateInvitationUseCase(
     people,
     users,
@@ -56,8 +58,10 @@ function setup(options: { users?: User[]; people?: Person[] } = {}) {
     events,
     new FixedClock(NOW),
     new InMemoryRoleRepository([ADMINISTRADOR]),
+    mail,
+    TEST_APP_LINKS,
   );
-  return { useCase, people, users, invitations, events, transaction };
+  return { useCase, people, users, invitations, events, transaction, mail };
 }
 
 const command = {
@@ -184,6 +188,49 @@ describe('CreateInvitationUseCase', () => {
       const result = await context.useCase.execute(command);
 
       expect(result.invitation.roleId).toBeUndefined();
+    });
+  });
+
+  describe('email do convite', () => {
+    it('manda o link do convite para o email convidado, com o nome da pessoa', async () => {
+      const result = await context.useCase.execute(command);
+
+      expect(result.emailSent).toBe(true);
+      expect(context.mail.sent).toHaveLength(1);
+      const [message] = context.mail.sent;
+      expect(message?.to).toBe('maria@exemplo.com');
+      expect(message?.text).toContain('Olá, Maria.');
+      expect(message?.text).toContain(`https://app.test/convite/${result.token}`);
+      expect(message?.text).toContain('72 horas');
+    });
+
+    it('sem SMTP o convite sai só com o link na tela', async () => {
+      const disabled = setup({ mail: new RecordingMailSender(false) });
+
+      const result = await disabled.useCase.execute(command);
+
+      expect(result.emailSent).toBe(false);
+      expect(disabled.mail.sent).toHaveLength(0);
+      expect(disabled.invitations.saved).toHaveLength(1);
+    });
+
+    it('falha no envio não desfaz o convite', async () => {
+      const failing = setup({ mail: new RecordingMailSender(true, true) });
+
+      const result = await failing.useCase.execute(command);
+
+      expect(result.emailSent).toBe(false);
+      expect(failing.invitations.saved).toHaveLength(1);
+    });
+
+    it('nome com HTML entra escapado no corpo HTML', async () => {
+      await context.useCase.execute({ ...command, fullName: 'Maria <b>Souza</b>' });
+
+      expect(context.mail.sent[0]?.html).toContain('Olá, Maria.');
+      const second = setup();
+      await second.useCase.execute({ ...command, fullName: '<script>x</script> Souza' });
+      expect(second.mail.sent[0]?.html).not.toContain('<script>');
+      expect(second.mail.sent[0]?.html).toContain('&lt;script&gt;');
     });
   });
 });

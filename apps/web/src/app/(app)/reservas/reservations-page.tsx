@@ -4,8 +4,8 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Alert, Badge, Card, EmptyState } from '@/components/ui/surface';
-import { ApiError } from '@/lib/api/client';
+import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
+import { ApiError, errorMessage } from '@/lib/api/client';
 import {
   type ReservationAction,
   useReservationAction,
@@ -62,7 +62,7 @@ function ReservationRow({
             <Button
               size="sm"
               variant={confirming === 'approve' ? 'primary' : 'destructive'}
-              disabled={busy}
+              loading={busy}
               onClick={() => {
                 onAction(confirming);
                 setConfirming(undefined);
@@ -113,12 +113,11 @@ export function ReservationsPage() {
     { id: 'history', label: 'Anteriores' },
   ];
 
-  const failure =
-    action.error instanceof ApiError
-      ? action.error.code === 'RESERVATION_POLICY_VIOLATION'
-        ? 'O prazo para cancelar esta reserva já passou.'
-        : action.error.message
-      : undefined;
+  const failure = !action.error
+    ? undefined
+    : action.error instanceof ApiError && action.error.code === 'RESERVATION_POLICY_VIOLATION'
+      ? 'O prazo para cancelar esta reserva já passou.'
+      : errorMessage(action.error);
 
   return (
     <div className="flex flex-col gap-5">
@@ -160,6 +159,12 @@ export function ReservationsPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {reservations.error ? (
+        <RetryAlert
+          message={errorMessage(reservations.error)}
+          onRetry={() => void reservations.refetch()}
+        />
+      ) : null}
 
       <Card>
         {reservations.data && reservations.data.data.length > 0 ? (
@@ -178,13 +183,11 @@ export function ReservationsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {reservations.isPending
-              ? 'Carregando...'
-              : tab === 'pending'
-                ? 'Nada aguardando aprovação.'
-                : 'Nenhuma reserva por aqui.'}
-          </EmptyState>
+          <ListStatus
+            pending={reservations.isPending}
+            failed={Boolean(reservations.error)}
+            empty={tab === 'pending' ? 'Nada aguardando aprovação.' : 'Nenhuma reserva por aqui.'}
+          />
         )}
       </Card>
     </div>

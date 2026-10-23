@@ -4,7 +4,8 @@ import { Copy } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { MaskedInput } from '@/components/ui/masked-input';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { invitationLink, roleLabel } from '@/lib/admin-labels';
 import {
   type CreatedInvitation,
@@ -18,13 +19,16 @@ import { type RelationType, useResidentActions, useUnitRows } from '@/lib/api/pe
 import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
+import { isValidCpf, maskCpf, onlyDigits } from '@/lib/masks';
 import { RELATION_TYPES } from '@/lib/people-labels';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Created {
   name: string;
+  email: string;
   link: string;
+  emailSent: boolean;
   linkFailure?: string;
 }
 
@@ -45,8 +49,9 @@ function SharedLink({ created }: { created: Created }) {
     <Alert tone="success">
       <div className="flex flex-col gap-3">
         <p>
-          Convite criado para {created.name}. Envie o link abaixo para a pessoa definir a senha: ele
-          só aparece agora.
+          {created.emailSent
+            ? `Convite criado para ${created.name} e enviado para ${created.email}. Se o email não chegar, envie o link abaixo: ele só aparece agora.`
+            : `Convite criado para ${created.name}. Envie o link abaixo para a pessoa definir a senha: ele só aparece agora.`}
         </p>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -91,7 +96,7 @@ export function InvitationsPage() {
   const [roleId, setRoleId] = useState('');
   const [unitId, setUnitId] = useState('');
   const [relationType, setRelationType] = useState<RelationType>('RESIDENT');
-  const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({});
+  const [errors, setErrors] = useState<{ fullName?: string; email?: string; cpf?: string }>({});
   const [failure, setFailure] = useState<string>();
   const [created, setCreated] = useState<Created>();
 
@@ -106,16 +111,17 @@ export function InvitationsPage() {
     const next = {
       fullName: fullName.trim().length < 2 ? 'Informe o nome completo.' : undefined,
       email: EMAIL.test(email.trim()) ? undefined : 'Informe um email válido.',
+      cpf: cpf && !isValidCpf(cpf) ? 'CPF inválido. Confira os números.' : undefined,
     };
     setErrors(next);
-    if (next.fullName || next.email) return;
+    if (next.fullName || next.email || next.cpf) return;
 
     let invitation: CreatedInvitation;
     try {
       invitation = await invite.mutateAsync({
         fullName: fullName.trim(),
         email: email.trim(),
-        ...(cpf.trim() ? { cpf: cpf.trim() } : {}),
+        ...(cpf ? { cpf: onlyDigits(cpf) } : {}),
         ...(assignsRoles && chosenRoleId ? { roleId: chosenRoleId } : {}),
       });
     } catch (error) {
@@ -134,6 +140,8 @@ export function InvitationsPage() {
     }
     setCreated({
       name: fullName.trim(),
+      email: email.trim(),
+      emailSent: invitation.emailSent,
       link: invitationLink(window.location.origin, invitation.token),
       linkFailure,
     });
@@ -175,13 +183,17 @@ export function InvitationsPage() {
             <Field
               label="CPF"
               htmlFor="invite-cpf"
+              error={errors.cpf}
               hint="Opcional. Com o CPF de quem já está em Moradores, o acesso fica ligado a esse cadastro."
             >
-              <Input
+              <MaskedInput
                 id="invite-cpf"
                 inputMode="numeric"
+                placeholder="000.000.000-00"
+                mask={maskCpf}
                 value={cpf}
-                onChange={(event) => setCpf(event.target.value)}
+                aria-invalid={Boolean(errors.cpf)}
+                onValueChange={setCpf}
               />
             </Field>
             {assignsRoles ? (
@@ -237,17 +249,18 @@ export function InvitationsPage() {
               </>
             ) : null}
           </div>
-          <Button
-            type="submit"
-            className="self-start"
-            disabled={invite.isPending || link.isPending}
-          >
+          <Button type="submit" className="self-start" loading={invite.isPending || link.isPending}>
             {invite.isPending || link.isPending ? 'Convidando...' : 'Convidar'}
           </Button>
         </form>
       </Card>
 
-      {invitations.error ? <Alert tone="error">{errorMessage(invitations.error)}</Alert> : null}
+      {invitations.error ? (
+        <RetryAlert
+          message={errorMessage(invitations.error)}
+          onRetry={() => void invitations.refetch()}
+        />
+      ) : null}
 
       <Card>
         <CardTitle className="mb-3">Aguardando aceite</CardTitle>
@@ -275,13 +288,11 @@ export function InvitationsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {invitations.isPending
-              ? 'Carregando...'
-              : invitations.error
-                ? 'Lista indisponível.'
-                : 'Nenhum convite aguardando aceite.'}
-          </EmptyState>
+          <ListStatus
+            pending={invitations.isPending}
+            failed={Boolean(invitations.error)}
+            empty="Nenhum convite aguardando aceite."
+          />
         )}
       </Card>
     </div>

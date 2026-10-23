@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AggregateRoot } from '../../../../shared/domain/aggregate-root';
 import type { Email } from '../../../../shared/domain/value-objects/email';
 import { UserBlockedError, UserNotActiveError } from '../errors';
+import { PasswordChanged } from '../events/password-changed.event';
 
 export enum UserStatus {
   Active = 'ACTIVE',
@@ -57,6 +58,15 @@ export class User extends AggregateRoot {
 
   block(): void {
     this.props = { ...this.props, status: UserStatus.Blocked };
+  }
+
+  // Só quem já ativou o acesso troca a senha; convidado define a primeira pelo convite (RN-016).
+  changePassword(passwordHash: string, at: Date): void {
+    if (!this.canAuthenticate) {
+      throw new UserNotActiveError();
+    }
+    this.props = { ...this.props, passwordHash };
+    this.record(new PasswordChanged(this.id, this.props.tenantId, at));
   }
 
   recordLogin(at: Date): void {

@@ -83,14 +83,22 @@ export function usePlanActions() {
       mutationFn: (plan: { name: string; price: string }) =>
         api<Plan>('platform/plans', { method: 'POST', body: plan }),
       onSuccess: refresh,
+      meta: { success: 'Plano criado.' },
     }),
     update: useMutation({
       mutationFn: ({ id, ...changes }: { id: string; name?: string; price?: string }) =>
         api<Plan>(`platform/plans/${id}`, { method: 'PATCH', body: changes }),
       onSuccess: refresh,
+      meta: { success: 'Plano salvo.' },
     }),
   };
 }
+
+const TENANT_STATUS_SAVED: Record<TenantStatus, string> = {
+  ACTIVE: 'Cliente reativado.',
+  SUSPENDED: 'Cliente suspenso. Ninguém dele entra até a reativação.',
+  CANCELLED: 'Cliente cancelado.',
+};
 
 export function useTenantActions(tenantId?: string) {
   const client = useQueryClient();
@@ -100,11 +108,16 @@ export function useTenantActions(tenantId?: string) {
       mutationFn: (name: string) =>
         api<TenantDetail>('platform/tenants', { method: 'POST', body: { name } }),
       onSuccess: refresh,
+      meta: { success: 'Cliente criado.' },
     }),
     update: useMutation({
       mutationFn: (changes: { name?: string; status?: TenantStatus }) =>
         api<TenantDetail>(`platform/tenants/${tenantId}`, { method: 'PATCH', body: changes }),
       onSuccess: refresh,
+      meta: {
+        success: ({ status }: { status?: TenantStatus }) =>
+          status ? TENANT_STATUS_SAVED[status] : 'Cliente salvo.',
+      },
     }),
     subscribe: useMutation({
       mutationFn: (subscription: {
@@ -117,6 +130,7 @@ export function useTenantActions(tenantId?: string) {
           body: subscription,
         }),
       onSuccess: refresh,
+      meta: { success: 'Assinatura aberta.' },
     }),
     updateSubscription: useMutation({
       mutationFn: ({
@@ -129,11 +143,13 @@ export function useTenantActions(tenantId?: string) {
         currentPeriodEnd?: string;
       }) => api<{ id: string }>(`platform/subscriptions/${id}`, { method: 'PATCH', body: changes }),
       onSuccess: refresh,
+      meta: { success: 'Assinatura atualizada.' },
     }),
     createCondominium: useMutation({
       mutationFn: (condominium: NewCondominium) =>
         api<{ id: string }>('condominiums', { method: 'POST', body: condominium }),
       onSuccess: refresh,
+      meta: { success: 'Condomínio criado. Agora convide o primeiro síndico.' },
     }),
     inviteManager: useMutation({
       mutationFn: ({

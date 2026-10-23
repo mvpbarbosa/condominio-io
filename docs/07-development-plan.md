@@ -50,7 +50,7 @@ conflito, propor alternativas** — nunca decidir silenciosamente.
 
 ## Pendências conhecidas (do Doc 05 original)
 
-Provedor de e-mail/SMS/WhatsApp; cloud provider; retenção de dados; detalhes de cobrança
+Provedor de SMS/WhatsApp (o email sai por SMTP, com qualquer provedor, ADR-0028); cloud provider; retenção de dados; detalhes de cobrança
 externa; planos e limites comerciais; roles padrão; matriz completa de permissões; regras
 finais de reserva/cancelamento; estratégia de jobs/filas em detalhe; versionamento de API
 além do `/v1`.

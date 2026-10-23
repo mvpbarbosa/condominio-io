@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { type UnitOption, UnitLinkForm } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/form';
-import { Alert, Badge, Card, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { roleLabel } from '@/lib/admin-labels';
 import { type Member, type Role, useMemberActions, useMembers, useRoles } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
@@ -50,7 +50,12 @@ function RolesEditor({
         <p className="text-sm text-muted-foreground">Escolha ao menos um papel.</p>
       ) : null}
       <div className="flex gap-2">
-        <Button size="sm" disabled={busy || selected.length === 0} onClick={() => onSave(selected)}>
+        <Button
+          size="sm"
+          loading={busy}
+          disabled={selected.length === 0}
+          onClick={() => onSave(selected)}
+        >
           Salvar papéis
         </Button>
         <Button size="sm" variant="secondary" onClick={onCancel}>
@@ -111,7 +116,7 @@ function MemberRow({
               <Button
                 size="sm"
                 variant="destructive"
-                disabled={busy}
+                loading={busy}
                 onClick={() => {
                   onStatus('suspend');
                   setConfirming(false);
@@ -246,7 +251,9 @@ export function MembersPage() {
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
       {linked ? <Alert tone="success">{linked}</Alert> : null}
-      {members.error ? <Alert tone="error">{errorMessage(members.error)}</Alert> : null}
+      {members.error ? (
+        <RetryAlert message={errorMessage(members.error)} onRetry={() => void members.refetch()} />
+      ) : null}
 
       <Card>
         {page && page.data.length > 0 ? (
@@ -273,13 +280,11 @@ export function MembersPage() {
             ) : null}
           </>
         ) : (
-          <EmptyState>
-            {members.isPending
-              ? 'Carregando...'
-              : members.error
-                ? 'Lista indisponível.'
-                : 'Nenhum membro.'}
-          </EmptyState>
+          <ListStatus
+            pending={members.isPending}
+            failed={Boolean(members.error)}
+            empty="Nenhum membro."
+          />
         )}
       </Card>
     </div>

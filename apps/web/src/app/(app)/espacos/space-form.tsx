@@ -3,8 +3,11 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input, Select } from '@/components/ui/form';
+import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Card, CardTitle } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
+import { focusFirstError } from '@/lib/focus-error';
+import { maskInteger, maskMoney } from '@/lib/masks';
 import {
   DURATIONS,
   durationLabel,
@@ -36,6 +39,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+// Capacidade, convidados e limite são sempre inteiros. Horas e dias podem chegar com fração de um
+// valor que não fecha em unidades inteiras (valuesFromSpace): o campo mantém a vírgula ou o ponto
+// para a validação pedir a correção, em vez de o número mudar sozinho.
+const COUNT_MASK = maskInteger(5);
+
+function periodMask(value: string): string {
+  return value.replace(/[^\d.,]/g, '').slice(0, 7);
+}
+
 function apiErrors(error: unknown): SpaceFormErrors {
   if (!(error instanceof ApiError) || !Array.isArray(error.details)) return {};
   const errors: SpaceFormErrors = {};
@@ -50,7 +62,6 @@ export function SpaceForm({
   initial,
   submitLabel,
   pendingLabel,
-  editing = false,
   scheduleLocked = false,
   onSubmit,
   onCancel,
@@ -58,8 +69,6 @@ export function SpaceForm({
   initial: SpaceFormValues;
   submitLabel: string;
   pendingLabel: string;
-  // Editando, limite e taxa em branco mantêm o valor atual: a API não remove regra opcional.
-  editing?: boolean;
   // Grade com mais de um horário no mesmo dia não cabe no formulário e fica como está.
   scheduleLocked?: boolean;
   onSubmit: (space: NewSpace) => Promise<unknown>;
@@ -94,27 +103,37 @@ export function SpaceForm({
     setErrors(result.errors);
     if (!result.space) {
       setFailure('Confira os campos destacados.');
+      focusFirstError(event.currentTarget);
       return;
     }
+    const form = event.currentTarget;
     setPending(true);
     try {
       await onSubmit(result.space);
     } catch (error) {
       setErrors(apiErrors(error));
       setFailure(errorMessage(error, 'Não foi possível salvar o espaço.'));
+      focusFirstError(form);
     } finally {
       setPending(false);
     }
   };
 
-  const number = (key: NumberField, id: string, label: string, hint?: string) => (
+  const number = (
+    key: NumberField,
+    id: string,
+    label: string,
+    hint?: string,
+    mask: (value: string) => string = periodMask,
+  ) => (
     <Field label={label} htmlFor={id} error={errors[key]} hint={hint}>
-      <Input
+      <MaskedInput
         id={id}
         inputMode="numeric"
+        mask={mask}
         value={values[key]}
         aria-invalid={Boolean(errors[key])}
-        onChange={(event) => set(key, event.target.value)}
+        onValueChange={(value) => set(key, value)}
       />
     </Field>
   );
@@ -146,8 +165,14 @@ export function SpaceForm({
               ))}
             </Select>
           </Field>
-          {number('capacity', 'space-capacity', 'Capacidade (pessoas)')}
-          {number('guestLimit', 'space-guests', 'Limite de convidados por reserva')}
+          {number('capacity', 'space-capacity', 'Capacidade (pessoas)', undefined, COUNT_MASK)}
+          {number(
+            'guestLimit',
+            'space-guests',
+            'Limite de convidados por reserva',
+            undefined,
+            COUNT_MASK,
+          )}
         </div>
       </Section>
 
@@ -175,7 +200,8 @@ export function SpaceForm({
             'reservationLimit',
             'space-limit',
             'Reservas por unidade no mês',
-            editing ? 'Em branco, mantém o limite atual.' : 'Em branco, sem limite.',
+            'Em branco, sem limite.',
+            COUNT_MASK,
           )}
           {number('minimumAdvanceHours', 'space-min-advance', 'Antecedência mínima (horas)')}
           {number('maximumAdvanceDays', 'space-max-advance', 'Antecedência máxima (dias)')}
@@ -183,18 +209,16 @@ export function SpaceForm({
             label="Taxa (R$)"
             htmlFor="space-fee"
             error={errors.fee}
-            hint={
-              editing
-                ? 'Em branco, mantém a taxa atual. Só referência: a cobrança é fora do sistema.'
-                : 'Só referência: a cobrança acontece fora do sistema.'
-            }
+            hint="Em branco, sem taxa. Só referência: a cobrança acontece fora do sistema."
           >
-            <Input
+            <MaskedInput
               id="space-fee"
-              inputMode="decimal"
+              inputMode="numeric"
+              placeholder="0,00"
+              mask={maskMoney}
               value={values.fee}
               aria-invalid={Boolean(errors.fee)}
-              onChange={(event) => set('fee', event.target.value)}
+              onValueChange={(value) => set('fee', value)}
             />
           </Field>
         </div>
@@ -278,7 +302,7 @@ export function SpaceForm({
       </Section>
 
       <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" loading={pending}>
           {pending ? pendingLabel : submitLabel}
         </Button>
         <Button variant="secondary" onClick={onCancel}>

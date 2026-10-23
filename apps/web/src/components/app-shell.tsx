@@ -17,15 +17,16 @@ import {
   ShieldCheck,
   Tags,
   UserPlus,
+  UserRound,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ComponentType, Fragment, type ReactNode } from 'react';
+import { type ComponentType, Fragment, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
-import { Alert } from '@/components/ui/surface';
-import { sessionRequest } from '@/lib/api/client';
+import { LoadingState, RetryAlert } from '@/components/ui/surface';
+import { errorMessage, sessionRequest } from '@/lib/api/client';
 import { useUnreadCount } from '@/lib/api/community';
 import { CondominiumProvider, useCondominium, useMe } from '@/lib/condominium-context';
 import { firstName } from '@/lib/format';
@@ -71,6 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'main',
     needsCondominium: true,
   },
+  { href: '/conta', label: 'Minha conta', icon: UserRound, group: 'main' },
   {
     href: '/estrutura',
     label: 'Estrutura',
@@ -199,26 +201,33 @@ function Navigation() {
   const groups = (['admin', 'platform'] as const).filter((group) =>
     items.some((item) => item.group === group),
   );
+  // No celular o menu é uma faixa que rola para o lado; o degradê na borda mostra que há mais itens.
   return (
-    <nav aria-label="Principal" className="flex gap-1 overflow-x-auto md:flex-col">
-      {items
-        .filter((item) => item.group === 'main')
-        .map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
+    <div className="relative">
+      <nav aria-label="Principal" className="flex gap-1 overflow-x-auto pr-8 md:flex-col md:pr-0">
+        {items
+          .filter((item) => item.group === 'main')
+          .map((item) => (
+            <NavLink key={item.href} item={item} pathname={pathname} />
+          ))}
+        {groups.map((group) => (
+          <Fragment key={group}>
+            <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
+              {GROUP_TITLES[group]}
+            </p>
+            {items
+              .filter((item) => item.group === group)
+              .map((item) => (
+                <NavLink key={item.href} item={item} pathname={pathname} />
+              ))}
+          </Fragment>
         ))}
-      {groups.map((group) => (
-        <Fragment key={group}>
-          <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
-            {GROUP_TITLES[group]}
-          </p>
-          {items
-            .filter((item) => item.group === group)
-            .map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} />
-            ))}
-        </Fragment>
-      ))}
-    </nav>
+      </nav>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-background md:hidden"
+      />
+    </div>
   );
 }
 
@@ -226,7 +235,10 @@ function TopBar() {
   const router = useRouter();
   const { me, memberships, membership, selectCondominium } = useCondominium();
 
+  const [leaving, setLeaving] = useState(false);
+
   const logout = async () => {
+    setLeaving(true);
     await sessionRequest('/api/session', 'DELETE').catch(() => undefined);
     router.replace('/login');
     router.refresh();
@@ -257,11 +269,15 @@ function TopBar() {
             <span className="text-sm text-muted-foreground">{membership.condominiumName}</span>
           ) : null}
           <UnreadBell />
-          <span className="hidden text-sm font-medium sm:inline">
+          <Link
+            href="/conta"
+            title="Minha conta"
+            className="hidden text-sm font-medium hover:text-primary hover:underline sm:inline"
+          >
             {firstName(me.person.fullName)}
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => void logout()}>
-            <LogOut aria-hidden className="h-4 w-4" />
+          </Link>
+          <Button variant="ghost" size="sm" loading={leaving} onClick={() => void logout()}>
+            {leaving ? null : <LogOut aria-hidden className="h-4 w-4" />}
             Sair
           </Button>
         </div>
@@ -271,15 +287,22 @@ function TopBar() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data: me, isPending, error } = useMe();
+  const { data: me, isPending, error, refetch } = useMe();
 
   if (isPending) {
-    return <p className="p-8 text-center text-sm text-muted-foreground">Carregando...</p>;
+    return (
+      <div className="p-8">
+        <LoadingState />
+      </div>
+    );
   }
   if (error || !me) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <Alert tone="error">Não foi possível carregar seus dados. Atualize a página.</Alert>
+        <RetryAlert
+          message={errorMessage(error, 'Não foi possível carregar seus dados.')}
+          onRetry={() => void refetch()}
+        />
       </div>
     );
   }

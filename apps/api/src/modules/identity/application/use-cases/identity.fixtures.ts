@@ -230,6 +230,13 @@ export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     }
     return Promise.resolve();
   }
+
+  revokeAllForUser(userId: string, at: Date): Promise<void> {
+    for (const token of this.tokens) {
+      if (token.userId === userId) token.revoke(at);
+    }
+    return Promise.resolve();
+  }
 }
 
 export interface ActiveUserOverrides {

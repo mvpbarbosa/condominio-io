@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Badge, Card, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
+import { errorMessage } from '@/lib/api/client';
 import { notificationHref, useMarkNotifications, useNotifications } from '@/lib/api/community';
 import type { Notification } from '@/lib/api/types';
 import { useCondominium } from '@/lib/condominium-context';
@@ -19,9 +20,10 @@ export function NotificationsPage() {
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const names = new Map(memberships.map((item) => [item.condominiumId, item.condominiumName]));
 
-  // A notificação pode ser de outro condomínio do usuário: abre no contexto dela.
+  // A notificação pode ser de outro condomínio do usuário: abre no contexto dela. Marcar como
+  // lida é secundário: se falhar, a pessoa ainda chega ao que a notificação aponta.
   const open = async (notification: Notification) => {
-    if (!notification.read) await markRead.mutateAsync(notification.id);
+    if (!notification.read) await markRead.mutateAsync(notification.id).catch(() => undefined);
     const href = notificationHref(notification);
     if (!href) return;
     if (notification.payload.condominiumId !== membership?.condominiumId) {
@@ -39,7 +41,7 @@ export function NotificationsPage() {
         <Button
           variant="secondary"
           size="sm"
-          disabled={markAllRead.isPending}
+          loading={markAllRead.isPending}
           onClick={() => markAllRead.mutate()}
         >
           Marcar todas como lidas
@@ -75,6 +77,16 @@ export function NotificationsPage() {
         ))}
       </div>
 
+      {markAllRead.error ? (
+        <Alert tone="error">{errorMessage(markAllRead.error, 'Não foi possível marcar.')}</Alert>
+      ) : null}
+      {notifications.error ? (
+        <RetryAlert
+          message={errorMessage(notifications.error)}
+          onRetry={() => void notifications.refetch()}
+        />
+      ) : null}
+
       <Card>
         {items.length > 0 ? (
           <ul className="divide-y divide-border">
@@ -104,13 +116,11 @@ export function NotificationsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState>
-            {notifications.isPending
-              ? 'Carregando...'
-              : unreadOnly
-                ? 'Nenhuma notificação nova.'
-                : 'Nenhuma notificação ainda.'}
-          </EmptyState>
+          <ListStatus
+            pending={notifications.isPending}
+            failed={Boolean(notifications.error)}
+            empty={unreadOnly ? 'Nenhuma notificação nova.' : 'Nenhuma notificação ainda.'}
+          />
         )}
       </Card>
     </div>

@@ -1,10 +1,11 @@
+import { moneyFromApi, moneyToApi } from './masks';
+
 // A tela fala em horas e dias; a API recebe minutos. Os limites repetem os do domínio (RN-033)
 // só para avisar antes de enviar: quem decide continua sendo a API.
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 const MINUTES_PER_YEAR = 365 * MINUTES_PER_DAY;
 const TIME = /^([01]\d|2[0-4]):[0-5]\d$/;
-const FEE = /^\d{1,8}([.,]\d{1,2})?$/;
 
 export const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -77,6 +78,17 @@ export interface NewSpace {
   reservationLimit?: number;
   fee?: string;
   schedule: { weekday: number; startTime: string; endTime: string }[];
+}
+
+// Na edição, limite e taxa em branco tiram a regra: a API recebe null, porque campo ausente no
+// PATCH mantém o valor atual.
+export type SpaceChanges = Omit<NewSpace, 'schedule' | 'reservationLimit' | 'fee'> & {
+  reservationLimit: number | null;
+  fee: string | null;
+};
+
+export function changesFromRules(rules: Omit<NewSpace, 'schedule'>): SpaceChanges {
+  return { ...rules, reservationLimit: rules.reservationLimit ?? null, fee: rules.fee ?? null };
 }
 
 export type SpaceFormField = Exclude<
@@ -162,8 +174,8 @@ export function toNewSpace(values: SpaceFormValues): {
     errors.reservationLimit = 'Informe de 1 a 1.000, ou deixe em branco.';
   }
 
-  const fee = values.fee.trim();
-  if (fee && !FEE.test(fee)) errors.fee = 'Use só números, com até 2 casas decimais.';
+  const fee = values.fee.trim() ? moneyToApi(values.fee) : undefined;
+  if (values.fee.trim() && !fee) errors.fee = 'Informe o valor em reais, como 150,00.';
 
   const openDays = values.schedule
     .map((day, weekday) => ({ ...day, weekday }))
@@ -195,7 +207,7 @@ export function toNewSpace(values: SpaceFormValues): {
         minimumCancellationAdvance: (cancellation as number) * MINUTES_PER_HOUR,
       },
       ...(limit === undefined ? {} : { reservationLimit: limit }),
-      ...(fee ? { fee: fee.replace(',', '.') } : {}),
+      ...(fee ? { fee } : {}),
       schedule: openDays.map((day) => ({
         weekday: day.weekday,
         startTime: day.startTime,
@@ -253,7 +265,7 @@ export function valuesFromSpace(space: SpaceView): {
         MINUTES_PER_HOUR,
       ),
       reservationLimit: space.reservationLimit === undefined ? '' : String(space.reservationLimit),
-      fee: space.fee ? space.fee.replace('.', ',') : '',
+      fee: moneyFromApi(space.fee),
       schedule: byDay.map(([first]) =>
         first
           ? { open: true, startTime: first.startTime, endTime: first.endTime }

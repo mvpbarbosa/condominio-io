@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { errorMessage } from '@/lib/api/client';
 import { useTenantActions, useTenants } from '@/lib/api/platform';
 import { formatDate } from '@/lib/format';
@@ -59,7 +59,7 @@ export function ClientsPage() {
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" loading={create.isPending}>
               Criar cliente
             </Button>
           </div>
@@ -82,7 +82,9 @@ export function ClientsPage() {
         </Select>
       </Field>
 
-      {tenants.error ? <Alert tone="error">{errorMessage(tenants.error)}</Alert> : null}
+      {tenants.error ? (
+        <RetryAlert message={errorMessage(tenants.error)} onRetry={() => void tenants.refetch()} />
+      ) : null}
 
       <Card>
         {tenants.data && tenants.data.data.length > 0 ? (
@@ -119,7 +121,11 @@ export function ClientsPage() {
             })}
           </ul>
         ) : (
-          <EmptyState>{tenants.isPending ? 'Carregando...' : 'Nenhum cliente.'}</EmptyState>
+          <ListStatus
+            pending={tenants.isPending}
+            failed={Boolean(tenants.error)}
+            empty="Nenhum cliente."
+          />
         )}
       </Card>
     </div>

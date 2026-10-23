@@ -101,6 +101,9 @@ export class CreatedInvitationResponseDto extends InvitationResponseDto {
     description: 'Token do convite, devolvido uma única vez para quem convida repassar o link',
   })
   token!: string;
+
+  @ApiProperty({ description: 'O link também foi enviado por email para o convidado' })
+  emailSent!: boolean;
 }
 
 // A plataforma convida o primeiro síndico: papel, canal e contexto são fixos.

@@ -8,4 +8,6 @@ export interface RefreshTokenRepository {
   save(token: RefreshToken): Promise<void>;
   saveRotation(previous: RefreshToken, next: RefreshToken): Promise<void>;
   revokeFamily(familyId: string, at: Date): Promise<void>;
+  // Todas as famílias do usuário, como depois da troca de senha.
+  revokeAllForUser(userId: string, at: Date): Promise<void>;
 }

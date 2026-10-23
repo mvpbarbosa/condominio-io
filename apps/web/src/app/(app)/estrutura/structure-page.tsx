@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Alert, Badge, Card, CardTitle, EmptyState } from '@/components/ui/surface';
+import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { errorMessage } from '@/lib/api/client';
 import { type Named, useBlocks } from '@/lib/api/community';
 import {
@@ -64,7 +64,7 @@ function BlocksCard({ condominiumId, blocks }: { condominiumId?: string; blocks:
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
-          <Button type="submit" disabled={createBlock.isPending}>
+          <Button type="submit" loading={createBlock.isPending}>
             Criar bloco
           </Button>
         </div>
@@ -140,7 +140,7 @@ function UnitsCard({
           ))}
         </ul>
       ) : (
-        <EmptyState>{loading ? 'Carregando...' : 'Nenhuma unidade.'}</EmptyState>
+        <ListStatus pending={loading} failed={false} empty="Nenhuma unidade." />
       )}
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3" noValidate>
         {failure ? <Alert tone="error">{failure}</Alert> : null}
@@ -170,7 +170,7 @@ function UnitsCard({
               </Select>
             </Field>
           ) : null}
-          <Button type="submit" disabled={createUnit.isPending}>
+          <Button type="submit" loading={createUnit.isPending}>
             Criar unidade
           </Button>
         </div>
@@ -251,6 +251,9 @@ function ParkingCard({
     <Card>
       <CardTitle className="mb-3">Vagas de garagem</CardTitle>
       {assignFailure ? <Alert tone="error">{assignFailure}</Alert> : null}
+      {spaces.error ? (
+        <RetryAlert message={errorMessage(spaces.error)} onRetry={() => void spaces.refetch()} />
+      ) : null}
       {spaces.data && spaces.data.length > 0 ? (
         <ul aria-label="Vagas" className="mb-4 divide-y divide-border">
           {spaces.data.map((space) => (
@@ -264,7 +267,11 @@ function ParkingCard({
           ))}
         </ul>
       ) : (
-        <EmptyState>{spaces.isPending ? 'Carregando...' : 'Nenhuma vaga cadastrada.'}</EmptyState>
+        <ListStatus
+          pending={spaces.isPending}
+          failed={Boolean(spaces.error)}
+          empty="Nenhuma vaga cadastrada."
+        />
       )}
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3" noValidate>
         {failure ? <Alert tone="error">{failure}</Alert> : null}
@@ -292,7 +299,7 @@ function ParkingCard({
               ))}
             </Select>
           </Field>
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" loading={create.isPending}>
             Criar vaga
           </Button>
         </div>
@@ -312,6 +319,10 @@ export function StructurePage() {
     label: unitLabel(unit, blockNames),
   }));
   const failure = blocks.error ?? units.error;
+  const retry = () => {
+    void blocks.refetch();
+    void units.refetch();
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -321,7 +332,7 @@ export function StructurePage() {
           Blocos, unidades e vagas de {membership?.condominiumName ?? 'este condomínio'}.
         </p>
       </div>
-      {failure ? <Alert tone="error">{errorMessage(failure)}</Alert> : null}
+      {failure ? <RetryAlert message={errorMessage(failure)} onRetry={retry} /> : null}
       <BlocksCard condominiumId={condominiumId} blocks={blocks.data ?? []} />
       <UnitsCard
         condominiumId={condominiumId}

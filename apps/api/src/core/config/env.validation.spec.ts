@@ -19,6 +19,7 @@ const PRODUCTION = {
   CORS_ORIGINS: 'https://app.condominio.io',
   CPF_HASH_SECRET: 'segredo-de-cpf-de-producao',
   JWT_ACCESS_SECRET: 'segredo-de-jwt-de-producao-bem-longo',
+  APP_URL: 'https://app.condominio.io',
 };
 
 describe('validateEnv', () => {
@@ -43,6 +44,10 @@ describe('validateEnv', () => {
       INVITATION_TTL_HOURS: 72,
       RESERVATION_PENDING_TTL_MINUTES: 1440,
       JOBS_ENABLED: true,
+      APP_URL: 'http://localhost:3001',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+      PASSWORD_RESET_TTL_MINUTES: 60,
       RESERVATION_MAINTENANCE_INTERVAL_MS: 60_000,
     });
   });
@@ -97,6 +102,12 @@ describe('validateEnv', () => {
 
       expect(env.CPF_HASH_SECRET).toBe('segredo-de-cpf-de-producao');
       expect(env.JWT_ACCESS_SECRET).toBe('segredo-de-jwt-de-producao-bem-longo');
+    });
+
+    it('exige APP_URL em https, porque os links dos emails apontam para ele', () => {
+      expect(() => validateEnv({ ...PRODUCTION, APP_URL: 'http://app.condominio.io' })).toThrow(
+        'APP_URL must use https',
+      );
     });
 
     it('rejeita CORS com *', () => {
@@ -160,5 +171,21 @@ describe('validateEnv', () => {
     ['REFRESH_TOKEN_TTL_DAYS', '400'],
   ])('rejeita %s fora do intervalo (%s)', (key, value) => {
     expect(() => validateEnv({ ...REQUIRED, [key]: value })).toThrow(key);
+  });
+
+  it('usuário e senha do SMTP vão juntos', () => {
+    expect(() =>
+      validateEnv({ ...REQUIRED, SMTP_HOST: 'smtp.exemplo.com', SMTP_USER: 'conta' }),
+    ).toThrow('SMTP_USER and SMTP_PASSWORD go together');
+    expect(
+      validateEnv({
+        ...REQUIRED,
+        SMTP_HOST: 'smtp.exemplo.com',
+        SMTP_PORT: '465',
+        SMTP_SECURE: 'true',
+        SMTP_USER: 'conta',
+        SMTP_PASSWORD: 'senha-senha-smtp',
+      }),
+    ).toMatchObject({ SMTP_PORT: 465, SMTP_SECURE: true });
   });
 });

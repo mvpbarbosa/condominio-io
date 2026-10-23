@@ -3,9 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EnvironmentVariables } from '../../src/core/config/env.validation';
 import { PrismaService } from '../../src/core/database/prisma.service';
 import { CondominiumMembership } from '../../src/modules/identity/domain/entities/condominium-membership';
+import { PasswordReset } from '../../src/modules/identity/domain/entities/password-reset';
 import { RefreshToken } from '../../src/modules/identity/domain/entities/refresh-token';
+import { PasswordResetInvalidError } from '../../src/modules/identity/domain/errors';
 import { User, UserStatus } from '../../src/modules/identity/domain/entities/user';
 import { PrismaMembershipRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-membership.repository';
+import { PrismaPasswordResetRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-password-reset.repository';
 import { PrismaPersonRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-person.repository';
 import { PrismaRefreshTokenRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-refresh-token.repository';
 import { PrismaUserRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-user.repository';
@@ -23,6 +26,7 @@ const users = new PrismaUserRepository(prisma);
 const people = new PrismaPersonRepository(prisma);
 const memberships = new PrismaMembershipRepository(prisma);
 const refreshTokens = new PrismaRefreshTokenRepository(prisma);
+const passwordResets = new PrismaPasswordResetRepository(prisma);
 
 const NOW = new Date('2026-09-25T12:00:00Z');
 const EXPIRES_AT = new Date('2026-10-25T12:00:00Z');
@@ -287,5 +291,65 @@ describe('PrismaRefreshTokenRepository', () => {
     });
     const untouched = await refreshTokens.findByHash('hash-3');
     expect(untouched?.isActive(NOW)).toBe(true);
+  });
+
+  it('revoga todas as sessões do usuário sem tocar nas de outra pessoa', async () => {
+    const owner = await seedTenant('a');
+    const other = await seedTenant('b');
+    await refreshTokens.save(issue(owner, 'hash-1'));
+    await refreshTokens.save(issue(owner, 'hash-2'));
+    await refreshTokens.save(issue(other, 'hash-3'));
+
+    await refreshTokens.revokeAllForUser(owner.userId, NOW);
+
+    await expect(refreshTokens.findByHash('hash-1')).resolves.toMatchObject({ revokedAt: NOW });
+    await expect(refreshTokens.findByHash('hash-2')).resolves.toMatchObject({ revokedAt: NOW });
+    const untouched = await refreshTokens.findByHash('hash-3');
+    expect(untouched?.isActive(NOW)).toBe(true);
+  });
+});
+
+describe('PrismaPasswordResetRepository', () => {
+  const reset = (userId: string, tokenHash: string, createdAt = NOW) =>
+    PasswordReset.issue({
+      userId,
+      tokenHash,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 3_600_000),
+    });
+
+  it('o pedido novo encerra os abertos do mesmo usuário, sem tocar nos de outro', async () => {
+    const owner = await seedTenant('a');
+    const other = await seedTenant('b');
+    await passwordResets.saveReplacingOpen(reset(owner.userId, 'reset-1'));
+    await passwordResets.saveReplacingOpen(reset(other.userId, 'reset-outro'));
+    const later = new Date(NOW.getTime() + 60_000);
+    await passwordResets.saveReplacingOpen(reset(owner.userId, 'reset-2', later));
+
+    const first = await passwordResets.findByTokenHash('reset-1');
+    expect(first?.usedAt).toEqual(later);
+    expect(first?.isUsableAt(later)).toBe(false);
+    expect((await passwordResets.findByTokenHash('reset-2'))?.isUsableAt(later)).toBe(true);
+    expect((await passwordResets.findByTokenHash('reset-outro'))?.isUsableAt(later)).toBe(true);
+    await expect(passwordResets.countCreatedSince(owner.userId, NOW)).resolves.toBe(2);
+    await expect(passwordResets.countCreatedSince(owner.userId, later)).resolves.toBe(1);
+  });
+
+  it('só o primeiro uso do link vale, mesmo com dois envios ao mesmo tempo', async () => {
+    const owner = await seedTenant('a');
+    await passwordResets.saveReplacingOpen(reset(owner.userId, 'reset-unico'));
+    const first = await passwordResets.findByTokenHash('reset-unico');
+    const second = await passwordResets.findByTokenHash('reset-unico');
+    first?.use(NOW);
+    second?.use(NOW);
+
+    const results = await Promise.allSettled([
+      passwordResets.markUsed(first as PasswordReset),
+      passwordResets.markUsed(second as PasswordReset),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(PasswordResetInvalidError);
   });
 });
