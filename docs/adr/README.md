@@ -34,6 +34,7 @@ como `Substituído por ADR-XXXX`).
 | [0026](0026-feedback-de-tela-erros-mascaras-e-avisos.md)  | Feedback de tela: erros, máscaras e avisos          | Aceito |
 | [0027](0027-csp-com-nonce-e-limites-do-bff.md)            | CSP com nonce nas páginas e limites do BFF          | Aceito |
 | [0028](0028-email-por-smtp-e-recuperacao-de-acesso.md)    | Email por SMTP e recuperação de acesso              | Aceito |
+| [0029](0029-unidade-em-bloco-e-estrutura-em-lote.md)      | Unidade em bloco e estrutura criada em lote         | Aceito |
 
 ## Template
 

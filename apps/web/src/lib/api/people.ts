@@ -55,26 +55,54 @@ export function useUnitRows(condominiumId: string | undefined, enabled = true) {
   });
 }
 
+export interface BulkUnitsResult {
+  created: UnitRow[];
+  skipped: { blockId?: string; identifier: string }[];
+}
+
 export function useStructureActions(condominiumId: string | undefined) {
   const client = useQueryClient();
+  const refreshUnits = async () => {
+    await client.invalidateQueries({ queryKey: ['units', condominiumId] });
+    await client.invalidateQueries({ queryKey: ['unit-options', condominiumId] });
+  };
   return {
+    // O primeiro bloco recebe as unidades sem bloco, então a lista de unidades muda junto.
     createBlock: useMutation({
       mutationFn: (name: string) =>
-        api<{ id: string; name: string }>(`condominiums/${condominiumId}/blocks`, {
-          method: 'POST',
-          body: { name },
-        }),
-      onSuccess: () => client.invalidateQueries({ queryKey: ['blocks', condominiumId] }),
+        api<{ id: string; name: string; adoptedUnits: number }>(
+          `condominiums/${condominiumId}/blocks`,
+          { method: 'POST', body: { name } },
+        ),
+      onSuccess: async () => {
+        await client.invalidateQueries({ queryKey: ['blocks', condominiumId] });
+        await refreshUnits();
+      },
       meta: { success: 'Bloco criado.' },
     }),
     createUnit: useMutation({
       mutationFn: (unit: { identifier: string; blockId?: string }) =>
         api<UnitRow>(`condominiums/${condominiumId}/units`, { method: 'POST', body: unit }),
-      onSuccess: async () => {
-        await client.invalidateQueries({ queryKey: ['units', condominiumId] });
-        await client.invalidateQueries({ queryKey: ['unit-options', condominiumId] });
-      },
+      onSuccess: refreshUnits,
       meta: { success: 'Unidade criada.' },
+    }),
+    // O resultado (criadas e já existentes) aparece no próprio cartão, sem aviso solto.
+    createUnits: useMutation({
+      mutationFn: (batch: { identifiers: string[]; blockIds: string[] }) =>
+        api<BulkUnitsResult>(`condominiums/${condominiumId}/units/bulk`, {
+          method: 'POST',
+          body: batch,
+        }),
+      onSuccess: refreshUnits,
+    }),
+    moveUnit: useMutation({
+      mutationFn: ({ unitId, blockId }: { unitId: string; blockId: string }) =>
+        api<UnitRow>(`condominiums/${condominiumId}/units/${unitId}`, {
+          method: 'PATCH',
+          body: { blockId },
+        }),
+      onSuccess: refreshUnits,
+      meta: { success: 'A unidade mudou de bloco.' },
     }),
   };
 }

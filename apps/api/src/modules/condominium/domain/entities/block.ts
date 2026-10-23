@@ -22,7 +22,7 @@ function assertName(value: string): string {
   return normalized;
 }
 
-// Bloco é agrupamento opcional: Unit existe com ou sem ele.
+// Bloco é opcional para o condomínio, mas quando existe um, toda unidade fica em algum (ADR-0029).
 export class Block extends Entity {
   private constructor(
     id: string,

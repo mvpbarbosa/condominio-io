@@ -21,6 +21,10 @@ export class PrismaBlockRepository implements BlockRepository {
     return rows.map(toBlock);
   }
 
+  countByCondominium(condominiumId: string): Promise<number> {
+    return this.prisma.client().block.count({ where: { condominiumId } });
+  }
+
   async existsWithName(condominiumId: string, name: string): Promise<boolean> {
     const found = await this.prisma.client().block.findFirst({
       where: { condominiumId, name },

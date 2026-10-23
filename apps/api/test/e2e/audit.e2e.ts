@@ -77,6 +77,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Auditoria', () => {
   let condominiumId: string;
+  let blockId: string;
   let moradorUnitId: string;
   let sindicoUserId: string;
   let moradorUserId: string;
@@ -87,6 +88,7 @@ test.describe('Auditoria', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       moradorPersonId = fixtures.personId;
       moradorUserId = fixtures.userId;
       sindicoUserId = (await prisma.user.findUniqueOrThrow({ where: { email: E2E_SINDICO_EMAIL } }))
@@ -98,7 +100,7 @@ test.describe('Auditoria', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const unit = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
       headers: authHeaders(sindico),
-      data: { identifier: `AU${tag()}` },
+      data: { identifier: `AU${tag()}`, blockId },
     });
     moradorUnitId = ((await unit.json()) as { id: string }).id;
     await request.post(`/api/v1/residents/${moradorPersonId}/link-unit`, {

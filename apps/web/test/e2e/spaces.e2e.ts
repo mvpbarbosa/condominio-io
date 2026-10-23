@@ -30,10 +30,12 @@ function shown(date: string): string {
 async function prepare(request: APIRequestContext): Promise<void> {
   const prisma = createPrisma();
   let condominiumId: string;
+  let blockId: string;
   let moradorPersonId: string;
   try {
     const fixtures = await loadAuthFixtures(prisma);
     condominiumId = fixtures.condominiumId;
+    blockId = fixtures.blockId;
     moradorPersonId = fixtures.personId;
   } finally {
     await prisma.$disconnect();
@@ -43,7 +45,7 @@ async function prepare(request: APIRequestContext): Promise<void> {
 
   const unit = await request.post(apiUrl(`condominiums/${condominiumId}/units`), {
     headers: { authorization: headers.authorization },
-    data: { identifier: UNIT },
+    data: { identifier: UNIT, blockId },
   });
   const unitId = ((await unit.json()) as { id: string }).id;
   await request.post(apiUrl(`residents/${moradorPersonId}/link-unit`), {

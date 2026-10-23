@@ -6,6 +6,7 @@ const run = `${Date.now() % 1_000_000}`;
 const BLOCK = `Bloco W${run}`;
 const UNIT = `P${run}`;
 const UNIT_LABEL = `${BLOCK} · ${UNIT}`;
+const COPY_BLOCK = `Bloco C${run}`;
 const PARKING = `G${run}`;
 const RESIDENT = `Moradora Cadastro ${run}`;
 const RESIDENT_EMAIL = `moradora-cadastro-${run}@condominio.io`;
@@ -51,7 +52,9 @@ test.describe('Estrutura e moradores no navegador', () => {
     await page.getByLabel('Identificação da unidade').fill(UNIT);
     await page.getByLabel('Bloco', { exact: true }).selectOption({ label: BLOCK });
     await page.getByRole('button', { name: 'Criar unidade' }).click();
-    await expect(page.getByRole('list', { name: 'Unidades' }).getByText(UNIT_LABEL)).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: `Unidades de ${BLOCK}` }).getByText(UNIT, { exact: true }),
+    ).toBeVisible();
 
     await page.getByLabel('Identificação da vaga').fill(PARKING);
     await page.getByLabel('Unidade da vaga', { exact: true }).selectOption({ label: UNIT_LABEL });
@@ -60,6 +63,36 @@ test.describe('Estrutura e moradores no navegador', () => {
       hasText: PARKING,
     });
     await expect(parking).toContainText(`Unidade ${UNIT}`);
+  });
+
+  test('síndico gera a grade por andar e copia o padrão do bloco para outro', async ({ page }) => {
+    await signedIn(page, E2E_SINDICO_EMAIL);
+    await openFromMenu(page, 'Estrutura');
+    await page.getByLabel('Nome do bloco').fill(COPY_BLOCK);
+    await page.getByRole('button', { name: 'Criar bloco' }).click();
+    await expect(page.getByRole('list', { name: 'Blocos' }).getByText(COPY_BLOCK)).toBeVisible();
+
+    await page.getByLabel('Último andar').fill('2');
+    await page.getByLabel('Unidades por andar').fill('2');
+    await expect(page.getByRole('table', { name: 'Prévia das unidades' })).toContainText('202');
+    await page.getByRole('checkbox', { name: BLOCK, exact: true }).check();
+    await page.getByRole('button', { name: 'Gerar unidades' }).click();
+    await expect(page.getByText('4 unidade(s) criada(s).')).toBeVisible();
+    const grid = page.getByRole('list', { name: `Unidades de ${BLOCK}` });
+    for (const identifier of ['101', '102', '201', '202']) {
+      await expect(grid.getByText(identifier, { exact: true })).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: 'Copiar de um bloco' }).click();
+    await page.getByLabel('Bloco modelo').selectOption({ label: BLOCK });
+    await page.getByRole('checkbox', { name: COPY_BLOCK, exact: true }).check();
+    await page.getByRole('button', { name: 'Gerar unidades' }).click();
+    await expect(page.getByText('5 unidade(s) criada(s).')).toBeVisible();
+    await expect(
+      page
+        .getByRole('list', { name: `Unidades de ${COPY_BLOCK}` })
+        .getByText(UNIT, { exact: true }),
+    ).toBeVisible();
   });
 
   test('síndico cadastra a moradora com CPF na unidade', async ({ page }) => {

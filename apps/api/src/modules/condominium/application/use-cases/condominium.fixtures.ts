@@ -77,6 +77,12 @@ export class InMemoryBlockRepository implements BlockRepository {
     return Promise.resolve(this.blocks.filter((block) => block.condominiumId === condominiumId));
   }
 
+  countByCondominium(condominiumId: string): Promise<number> {
+    return Promise.resolve(
+      this.blocks.filter((block) => block.condominiumId === condominiumId).length,
+    );
+  }
+
   existsWithName(condominiumId: string, name: string): Promise<boolean> {
     return Promise.resolve(
       this.blocks.some((block) => block.condominiumId === condominiumId && block.name === name),
@@ -92,8 +98,9 @@ export class InMemoryBlockRepository implements BlockRepository {
 
 export class InMemoryUnitRepository implements UnitRepository {
   readonly saved: Unit[] = [];
+  readonly locks: string[] = [];
 
-  constructor(private readonly units: Unit[] = []) {}
+  constructor(readonly units: Unit[] = []) {}
 
   findByIdForCondominium(id: string, condominiumId: string): Promise<Unit | null> {
     const found = this.units.find((unit) => unit.id === id && unit.condominiumId === condominiumId);
@@ -115,6 +122,36 @@ export class InMemoryUnitRepository implements UnitRepository {
     );
   }
 
+  findIdentifiers(
+    condominiumId: string,
+    blockId: string | undefined,
+    identifiers: string[],
+  ): Promise<string[]> {
+    return Promise.resolve(
+      this.units
+        .filter(
+          (unit) =>
+            unit.condominiumId === condominiumId &&
+            unit.blockId === blockId &&
+            identifiers.includes(unit.identifier),
+        )
+        .map((unit) => unit.identifier),
+    );
+  }
+
+  lockStructure(condominiumId: string): Promise<void> {
+    this.locks.push(condominiumId);
+    return Promise.resolve();
+  }
+
+  assignUnitsWithoutBlock(condominiumId: string, blockId: string): Promise<number> {
+    const orphans = this.units.filter(
+      (unit) => unit.condominiumId === condominiumId && unit.blockId === undefined,
+    );
+    orphans.forEach((unit) => unit.moveTo(blockId));
+    return Promise.resolve(orphans.length);
+  }
+
   findPage(filter: UnitFilter, page: PageRequest): Promise<Page<Unit>> {
     const matching = this.units.filter(
       (unit) =>
@@ -128,9 +165,15 @@ export class InMemoryUnitRepository implements UnitRepository {
   }
 
   save(unit: Unit): Promise<void> {
-    this.units.push(unit);
+    const index = this.units.findIndex((item) => item.id === unit.id);
+    if (index >= 0) this.units[index] = unit;
+    else this.units.push(unit);
     this.saved.push(unit);
     return Promise.resolve();
+  }
+
+  async saveMany(units: Unit[]): Promise<void> {
+    for (const unit of units) await this.save(unit);
   }
 }
 

@@ -28,6 +28,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Comunicados', () => {
   let condominiumId: string;
+  let blockId: string;
   let otherCondominiumId: string;
   let moradorUnitId: string;
 
@@ -37,6 +38,7 @@ test.describe('Comunicados', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       otherCondominiumId = fixtures.otherCondominiumId;
       moradorPersonId = fixtures.personId;
     } finally {
@@ -47,7 +49,7 @@ test.describe('Comunicados', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const unit = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
       headers: authHeaders(sindico),
-      data: { identifier: `CM${tag()}` },
+      data: { identifier: `CM${tag()}`, blockId },
     });
     moradorUnitId = ((await unit.json()) as { id: string }).id;
     const linked = await request.post(`/api/v1/residents/${moradorPersonId}/link-unit`, {

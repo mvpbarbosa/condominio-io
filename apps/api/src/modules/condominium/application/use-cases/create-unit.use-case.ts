@@ -1,8 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  TRANSACTION_RUNNER,
+  type TransactionRunner,
+} from '../../../../shared/application/transaction-runner';
 import { Unit, type UnitType } from '../../domain/entities/unit';
-import { BlockNotFoundError, UnitIdentifierTakenError } from '../../domain/errors';
+import { UnitIdentifierTakenError } from '../../domain/errors';
 import { BLOCK_REPOSITORY, type BlockRepository } from '../ports/block.repository';
 import { UNIT_REPOSITORY, type UnitRepository } from '../ports/unit.repository';
+import { assertBlockChoice } from './block-choice';
 
 export interface CreateUnitCommand {
   condominiumId: string;
@@ -16,20 +21,10 @@ export class CreateUnitUseCase {
   constructor(
     @Inject(UNIT_REPOSITORY) private readonly units: UnitRepository,
     @Inject(BLOCK_REPOSITORY) private readonly blocks: BlockRepository,
+    @Inject(TRANSACTION_RUNNER) private readonly transaction: TransactionRunner,
   ) {}
 
   async execute(command: CreateUnitCommand): Promise<Unit> {
-    // Bloco de outro condomínio não pode ser referenciado, mesmo com id válido.
-    if (command.blockId) {
-      const block = await this.blocks.findByIdForCondominium(
-        command.blockId,
-        command.condominiumId,
-      );
-      if (!block) {
-        throw new BlockNotFoundError();
-      }
-    }
-
     const unit = Unit.create({
       condominiumId: command.condominiumId,
       blockId: command.blockId,
@@ -37,13 +32,21 @@ export class CreateUnitUseCase {
       type: command.type,
     });
 
-    if (
-      await this.units.existsWithIdentifier(command.condominiumId, command.blockId, unit.identifier)
-    ) {
-      throw new UnitIdentifierTakenError();
-    }
-
-    await this.units.save(unit);
-    return unit;
+    // A trava impede a unidade sem bloco de nascer junto com o primeiro bloco do condomínio.
+    return this.transaction.run(async () => {
+      await this.units.lockStructure(command.condominiumId);
+      await assertBlockChoice(this.blocks, command.condominiumId, command.blockId);
+      if (
+        await this.units.existsWithIdentifier(
+          command.condominiumId,
+          command.blockId,
+          unit.identifier,
+        )
+      ) {
+        throw new UnitIdentifierTakenError();
+      }
+      await this.units.save(unit);
+      return unit;
+    });
   }
 }

@@ -2,7 +2,8 @@
 
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select } from '@/components/ui/form';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { Checkbox, Field, Input, Select } from '@/components/ui/form';
 import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { errorMessage } from '@/lib/api/client';
 import { type Named, useBlocks } from '@/lib/api/community';
@@ -15,9 +16,25 @@ import {
 } from '@/lib/api/people';
 import { type UnitRow, unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
+import {
+  batchError,
+  floorPatternError,
+  floorRows,
+  sequenceIdentifiers,
+  sequencePatternError,
+} from '@/lib/structure';
 
-function BlocksCard({ condominiumId, blocks }: { condominiumId?: string; blocks: Named[] }) {
+function BlocksCard({
+  condominiumId,
+  blocks,
+  unitsWithoutBlock,
+}: {
+  condominiumId?: string;
+  blocks: Named[];
+  unitsWithoutBlock: number;
+}) {
   const { createBlock } = useStructureActions(condominiumId);
+  const confirm = useConfirm();
   const [name, setName] = useState('');
   const [failure, setFailure] = useState<string>();
 
@@ -28,6 +45,16 @@ function BlocksCard({ condominiumId, blocks }: { condominiumId?: string; blocks:
     if (!trimmed || trimmed.length > 40) {
       setFailure('Use de 1 a 40 caracteres.');
       return;
+    }
+    // O primeiro bloco recebe as unidades que estavam sem bloco: a pessoa precisa saber antes.
+    if (blocks.length === 0 && unitsWithoutBlock > 0) {
+      const confirmed = await confirm({
+        title: `Criar o bloco ${trimmed}?`,
+        description: `As ${unitsWithoutBlock} unidades que já existem passam para este bloco, porque condomínio com blocos não tem unidade sem bloco. Depois dá para mudar cada uma de bloco.`,
+        confirmLabel: 'Criar bloco',
+        tone: 'primary',
+      });
+      if (!confirmed) return;
     }
     try {
       await createBlock.mutateAsync(trimmed);
@@ -50,7 +77,8 @@ function BlocksCard({ condominiumId, blocks }: { condominiumId?: string; blocks:
         </ul>
       ) : (
         <p className="mb-4 text-sm text-muted-foreground">
-          Nenhum bloco. Condomínio sem blocos pode criar as unidades direto.
+          Nenhum bloco. Condomínio sem blocos cria as unidades direto; a partir do primeiro bloco,
+          toda unidade fica em um.
         </p>
       )}
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3" noValidate>
@@ -73,6 +101,33 @@ function BlocksCard({ condominiumId, blocks }: { condominiumId?: string; blocks:
   );
 }
 
+function UnitGrid({ title, units }: { title: string; units: UnitRow[] }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">
+        {title} <span className="font-normal text-muted-foreground">({units.length})</span>
+      </h3>
+      <ul
+        aria-label={`Unidades de ${title}`}
+        className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5"
+      >
+        {units.map((unit) => (
+          <li
+            key={unit.id}
+            className={
+              unit.status === 'ACTIVE'
+                ? 'rounded-md border border-border bg-muted/40 px-2 py-1 text-center font-mono text-sm'
+                : 'rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-center font-mono text-sm text-destructive'
+            }
+          >
+            {unit.identifier}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function UnitsCard({
   condominiumId,
   blocks,
@@ -86,12 +141,27 @@ function UnitsCard({
   blockNames: Map<string, string>;
   loading: boolean;
 }) {
-  const { createUnit } = useStructureActions(condominiumId);
+  const { createUnit, moveUnit } = useStructureActions(condominiumId);
   const [filter, setFilter] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [blockId, setBlockId] = useState('');
   const [failure, setFailure] = useState<string>();
-  const shown = filter ? units.filter((unit) => unit.blockId === filter) : units;
+  const [moving, setMoving] = useState({ unitId: '', blockId: '' });
+  const [moveFailure, setMoveFailure] = useState<string>();
+  const hasBlocks = blocks.length > 0;
+  const withoutBlock = units.filter((unit) => !unit.blockId);
+  const groups = [
+    ...blocks
+      .filter((block) => !filter || block.id === filter)
+      .map((block) => ({
+        key: block.id,
+        title: block.name,
+        units: units.filter((unit) => unit.blockId === block.id),
+      })),
+    ...(!filter && withoutBlock.length > 0
+      ? [{ key: 'none', title: 'Sem bloco', units: withoutBlock }]
+      : []),
+  ].filter((group) => group.units.length > 0);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -99,6 +169,10 @@ function UnitsCard({
     const trimmed = identifier.trim();
     if (!trimmed || trimmed.length > 20) {
       setFailure('Use de 1 a 20 caracteres.');
+      return;
+    }
+    if (hasBlocks && !blockId) {
+      setFailure('Escolha o bloco da unidade.');
       return;
     }
     try {
@@ -109,11 +183,26 @@ function UnitsCard({
     }
   };
 
+  const move = async (event: FormEvent) => {
+    event.preventDefault();
+    setMoveFailure(undefined);
+    if (!moving.unitId || !moving.blockId) {
+      setMoveFailure('Escolha a unidade e o bloco novo.');
+      return;
+    }
+    try {
+      await moveUnit.mutateAsync(moving);
+      setMoving({ unitId: '', blockId: '' });
+    } catch (error) {
+      setMoveFailure(errorMessage(error, 'Não foi possível mudar a unidade de bloco.'));
+    }
+  };
+
   return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle>Unidades</CardTitle>
-        {blocks.length > 0 ? (
+        {hasBlocks ? (
           <Select
             aria-label="Filtrar por bloco"
             className="w-48"
@@ -129,19 +218,30 @@ function UnitsCard({
           </Select>
         ) : null}
       </div>
-      {shown.length > 0 ? (
-        <ul aria-label="Unidades" className="mb-4 flex flex-wrap gap-2">
-          {shown.map((unit) => (
-            <li key={unit.id}>
-              <Badge tone={unit.status === 'ACTIVE' ? 'neutral' : 'danger'}>
-                {unitLabel(unit, blockNames)}
-              </Badge>
-            </li>
-          ))}
-        </ul>
+
+      {hasBlocks && withoutBlock.length > 0 ? (
+        <Alert>
+          {withoutBlock.length === 1
+            ? 'Uma unidade está sem bloco.'
+            : `${withoutBlock.length} unidades estão sem bloco.`}{' '}
+          Em condomínio com blocos, toda unidade fica em um: use &quot;Mudar de bloco&quot; abaixo.
+        </Alert>
+      ) : null}
+
+      {groups.length > 0 ? (
+        hasBlocks ? (
+          <div className="flex flex-col gap-4">
+            {groups.map((group) => (
+              <UnitGrid key={group.key} title={group.title} units={group.units} />
+            ))}
+          </div>
+        ) : (
+          <UnitGrid title="Todas" units={units} />
+        )
       ) : (
         <ListStatus pending={loading} failed={false} empty="Nenhuma unidade." />
       )}
+
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3" noValidate>
         {failure ? <Alert tone="error">{failure}</Alert> : null}
         <div className="flex flex-wrap items-end gap-3">
@@ -153,7 +253,7 @@ function UnitsCard({
               onChange={(event) => setIdentifier(event.target.value)}
             />
           </Field>
-          {blocks.length > 0 ? (
+          {hasBlocks ? (
             <Field label="Bloco" htmlFor="unit-block">
               <Select
                 id="unit-block"
@@ -161,7 +261,7 @@ function UnitsCard({
                 value={blockId}
                 onChange={(event) => setBlockId(event.target.value)}
               >
-                <option value="">Sem bloco</option>
+                <option value="">Escolha o bloco</option>
                 {blocks.map((block) => (
                   <option key={block.id} value={block.id}>
                     {block.name}
@@ -172,6 +272,299 @@ function UnitsCard({
           ) : null}
           <Button type="submit" loading={createUnit.isPending}>
             Criar unidade
+          </Button>
+        </div>
+      </form>
+
+      {hasBlocks && units.length > 0 ? (
+        <form
+          onSubmit={(event) => void move(event)}
+          aria-label="Mudar de bloco"
+          className="flex flex-col gap-3 border-t border-border pt-4"
+          noValidate
+        >
+          <p className="text-sm font-medium">Mudar de bloco</p>
+          {moveFailure ? <Alert tone="error">{moveFailure}</Alert> : null}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Unidade a mudar" htmlFor="move-unit">
+              <Select
+                id="move-unit"
+                className="w-56"
+                value={moving.unitId}
+                onChange={(event) => setMoving({ ...moving, unitId: event.target.value })}
+              >
+                <option value="">Escolha a unidade</option>
+                {[...withoutBlock, ...units.filter((unit) => unit.blockId)].map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.blockId ? unitLabel(unit, blockNames) : `${unit.identifier} (sem bloco)`}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Bloco novo" htmlFor="move-block">
+              <Select
+                id="move-block"
+                className="w-48"
+                value={moving.blockId}
+                onChange={(event) => setMoving({ ...moving, blockId: event.target.value })}
+              >
+                <option value="">Escolha o bloco</option>
+                {blocks.map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button type="submit" variant="secondary" loading={moveUnit.isPending}>
+              Mudar de bloco
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </Card>
+  );
+}
+
+type GeneratorMode = 'floors' | 'sequence' | 'copy';
+
+const MODES: { value: GeneratorMode; label: string }[] = [
+  { value: 'floors', label: 'Por andar' },
+  { value: 'sequence', label: 'Numeração simples' },
+  { value: 'copy', label: 'Copiar de um bloco' },
+];
+
+function toNumber(value: string): number {
+  return value.trim() === '' ? Number.NaN : Number(value);
+}
+
+function GeneratorCard({
+  condominiumId,
+  blocks,
+  units,
+}: {
+  condominiumId?: string;
+  blocks: Named[];
+  units: UnitRow[];
+}) {
+  const { createUnits } = useStructureActions(condominiumId);
+  const hasBlocks = blocks.length > 0;
+  const [mode, setMode] = useState<GeneratorMode>('floors');
+  const [floors, setFloors] = useState({ firstFloor: '1', lastFloor: '4', perFloor: '4' });
+  const [sequence, setSequence] = useState({ from: '1', to: '10', prefix: '' });
+  const [source, setSource] = useState('');
+  const [targets, setTargets] = useState<string[]>([]);
+  const [failure, setFailure] = useState<string>();
+  const [result, setResult] = useState<string>();
+
+  const floorPattern = {
+    firstFloor: toNumber(floors.firstFloor),
+    lastFloor: toNumber(floors.lastFloor),
+    perFloor: toNumber(floors.perFloor),
+  };
+  const sequencePattern = {
+    from: toNumber(sequence.from),
+    to: toNumber(sequence.to),
+    prefix: sequence.prefix,
+  };
+  const patternError =
+    mode === 'floors'
+      ? floorPatternError(floorPattern)
+      : mode === 'sequence'
+        ? sequencePatternError(sequencePattern)
+        : source
+          ? undefined
+          : 'Escolha o bloco que serve de modelo.';
+  const rows = patternError
+    ? []
+    : mode === 'floors'
+      ? floorRows(floorPattern)
+      : mode === 'sequence'
+        ? [sequenceIdentifiers(sequencePattern)]
+        : [units.filter((unit) => unit.blockId === source).map((unit) => unit.identifier)];
+  const identifiers = rows.flat();
+  const chosenTargets = targets.filter((id) => mode !== 'copy' || id !== source);
+  const tooMany = patternError ? undefined : batchError(identifiers.length, chosenTargets.length);
+
+  const toggleTarget = (id: string, checked: boolean) =>
+    setTargets(checked ? [...targets, id] : targets.filter((item) => item !== id));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFailure(undefined);
+    setResult(undefined);
+    if (patternError ?? tooMany) {
+      setFailure(patternError ?? tooMany);
+      return;
+    }
+    if (hasBlocks && chosenTargets.length === 0) {
+      setFailure('Escolha em quais blocos criar as unidades.');
+      return;
+    }
+    try {
+      const created = await createUnits.mutateAsync({ identifiers, blockIds: chosenTargets });
+      const skipped = created.skipped.length;
+      setResult(
+        `${created.created.length} unidade(s) criada(s)${skipped > 0 ? `; ${skipped} já existia(m) e ficaram como estavam` : ''}.`,
+      );
+    } catch (error) {
+      setFailure(errorMessage(error, 'Não foi possível criar as unidades.'));
+    }
+  };
+
+  return (
+    <Card>
+      <CardTitle className="mb-1">Gerar unidades</CardTitle>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Monte a grade de uma vez e repita o mesmo padrão em vários blocos. O que já existe no bloco
+        fica como está.
+      </p>
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+        <div role="group" aria-label="Como gerar" className="flex flex-wrap gap-2">
+          {MODES.filter((item) => item.value !== 'copy' || hasBlocks).map((item) => (
+            <Button
+              key={item.value}
+              size="sm"
+              variant={mode === item.value ? 'primary' : 'secondary'}
+              aria-pressed={mode === item.value}
+              onClick={() => setMode(item.value)}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+
+        {mode === 'floors' ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Primeiro andar" htmlFor="gen-first-floor">
+              <Input
+                id="gen-first-floor"
+                inputMode="numeric"
+                className="w-28"
+                value={floors.firstFloor}
+                onChange={(event) => setFloors({ ...floors, firstFloor: event.target.value })}
+              />
+            </Field>
+            <Field label="Último andar" htmlFor="gen-last-floor">
+              <Input
+                id="gen-last-floor"
+                inputMode="numeric"
+                className="w-28"
+                value={floors.lastFloor}
+                onChange={(event) => setFloors({ ...floors, lastFloor: event.target.value })}
+              />
+            </Field>
+            <Field label="Unidades por andar" htmlFor="gen-per-floor">
+              <Input
+                id="gen-per-floor"
+                inputMode="numeric"
+                className="w-28"
+                value={floors.perFloor}
+                onChange={(event) => setFloors({ ...floors, perFloor: event.target.value })}
+              />
+            </Field>
+          </div>
+        ) : mode === 'sequence' ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Prefixo" htmlFor="gen-prefix" hint="Opcional, como Casa ou Loja">
+              <Input
+                id="gen-prefix"
+                className="w-36"
+                value={sequence.prefix}
+                onChange={(event) => setSequence({ ...sequence, prefix: event.target.value })}
+              />
+            </Field>
+            <Field label="De" htmlFor="gen-from">
+              <Input
+                id="gen-from"
+                inputMode="numeric"
+                className="w-24"
+                value={sequence.from}
+                onChange={(event) => setSequence({ ...sequence, from: event.target.value })}
+              />
+            </Field>
+            <Field label="Até" htmlFor="gen-to">
+              <Input
+                id="gen-to"
+                inputMode="numeric"
+                className="w-24"
+                value={sequence.to}
+                onChange={(event) => setSequence({ ...sequence, to: event.target.value })}
+              />
+            </Field>
+          </div>
+        ) : (
+          <Field label="Bloco modelo" htmlFor="gen-source">
+            <Select
+              id="gen-source"
+              className="w-56"
+              value={source}
+              onChange={(event) => setSource(event.target.value)}
+            >
+              <option value="">Escolha o bloco</option>
+              {blocks.map((block) => (
+                <option key={block.id} value={block.id}>
+                  {block.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+
+        {hasBlocks ? (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">Criar nos blocos</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {blocks
+                .filter((block) => mode !== 'copy' || block.id !== source)
+                .map((block) => (
+                  <Checkbox
+                    key={block.id}
+                    label={block.name}
+                    checked={targets.includes(block.id)}
+                    onChange={(event) => toggleTarget(block.id, event.target.checked)}
+                  />
+                ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {patternError ? (
+          <p className="text-sm text-muted-foreground">{patternError}</p>
+        ) : identifiers.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted-foreground">
+              {identifiers.length} unidade(s)
+              {chosenTargets.length > 1 ? ` em cada um dos ${chosenTargets.length} blocos` : ''}.
+            </p>
+            <div className="max-h-72 overflow-auto rounded-lg border border-border p-2">
+              <table aria-label="Prévia das unidades" className="border-separate border-spacing-1">
+                <tbody>
+                  {rows.map((row, index) => (
+                    <tr key={index}>
+                      {row.map((item) => (
+                        <td
+                          key={item}
+                          className="rounded-md bg-muted/60 px-2 py-1 text-center font-mono text-sm"
+                        >
+                          {item}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">O bloco modelo ainda não tem unidades.</p>
+        )}
+
+        {failure ? <Alert tone="error">{failure}</Alert> : null}
+        {result ? <Alert tone="success">{result}</Alert> : null}
+        <div>
+          <Button type="submit" loading={createUnits.isPending}>
+            Gerar unidades
           </Button>
         </div>
       </form>
@@ -333,13 +726,22 @@ export function StructurePage() {
         </p>
       </div>
       {failure ? <RetryAlert message={errorMessage(failure)} onRetry={retry} /> : null}
-      <BlocksCard condominiumId={condominiumId} blocks={blocks.data ?? []} />
+      <BlocksCard
+        condominiumId={condominiumId}
+        blocks={blocks.data ?? []}
+        unitsWithoutBlock={(units.data ?? []).filter((unit) => !unit.blockId).length}
+      />
       <UnitsCard
         condominiumId={condominiumId}
         blocks={blocks.data ?? []}
         units={units.data ?? []}
         blockNames={blockNames}
         loading={units.isPending}
+      />
+      <GeneratorCard
+        condominiumId={condominiumId}
+        blocks={blocks.data ?? []}
+        units={units.data ?? []}
       />
       <ParkingCard condominiumId={condominiumId} options={options} />
     </div>
