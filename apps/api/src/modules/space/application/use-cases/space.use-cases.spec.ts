@@ -10,7 +10,7 @@ import {
   SpaceNameTakenError,
   SpaceNotFoundError,
 } from '../../domain/errors';
-import type { SpaceRules } from '../../domain/value-objects/space-rules';
+import { ReservationMode, type SpaceRules } from '../../domain/value-objects/space-rules';
 import type { ReservationOccupancy } from '../ports/reservation-occupancy';
 import type { SpaceFilter, SpaceRepository } from '../ports/space.repository';
 import { GetAvailabilityUseCase } from './get-availability.use-case';
@@ -28,6 +28,7 @@ const RULES: SpaceRules = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: false,
+  reservationMode: ReservationMode.Fixed,
   reservationDuration: 120,
   minimumAdvance: 60,
   maximumAdvance: 60 * 24 * 30,

@@ -109,7 +109,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   DTO de query por handler. Ver ADR-0011.
 - Regra de reserva é policy pura em `reservation/domain/policies/`, uma por arquivo, lendo só a
   configuração do espaço; violação é `ReservationPolicyViolationError` com regra e campo (422).
-  Reserva ocupa exatamente um horário da grade (`Space.offersSlot`). Ver ADR-0014 e a skill
+  Reserva ocupa exatamente um horário da grade (`Space.offersSlot`): bloco da duração no modo
+  `FIXED`, a faixa inteira no `FULL_PERIOD`, e faixa com fim antes do início termina no dia
+  seguinte (ADR-0033). Ver ADR-0014 e a skill
   `condominio-reservation-policy`. Toda gravação em `reservations` passa por
   `PrismaReservationRepository.save`, que pega a trava de transação do espaço antes de escrever.
   Ver ADR-0018.

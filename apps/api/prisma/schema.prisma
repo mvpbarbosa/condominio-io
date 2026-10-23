@@ -465,21 +465,24 @@ model Vehicle {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Space {
-  id                  String      @id @default(uuid())
-  condominiumId       String      @map("condominium_id")
+  id                  String          @id @default(uuid())
+  condominiumId       String          @map("condominium_id")
   name                String
   type                String // ex: "party_hall", "grill", "sports_court" — não hardcode no domínio
   capacity            Int
-  guestLimit          Int         @map("guest_limit")
-  approvalRequired    Boolean     @default(false) @map("approval_required")
-  reservationDuration Int         @map("reservation_duration") // minutos
-  minimumAdvance      Int         @map("minimum_advance") // minutos
-  maximumAdvance      Int         @map("maximum_advance") // minutos
-  cancellationPolicy  Json        @default("{}") @map("cancellation_policy")
-  reservationLimit    Int?        @map("reservation_limit") // maxReservationsPerPeriod
-  fee                 Decimal?    @db.Decimal(10, 2) // cobrança externa — apenas referência
-  status              SpaceStatus @default(ACTIVE)
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  guestLimit          Int             @map("guest_limit")
+  approvalRequired    Boolean         @default(false) @map("approval_required")
+  // FIXED reserva em blocos de reservationDuration; FULL_PERIOD reserva a faixa de
+  // funcionamento inteira, sem duração (ADR-0033). CHECK na migration amarra os dois.
+  reservationMode     ReservationMode @default(FIXED) @map("reservation_mode")
+  reservationDuration Int?            @map("reservation_duration") // minutos
+  minimumAdvance      Int             @map("minimum_advance") // minutos
+  maximumAdvance      Int             @map("maximum_advance") // minutos
+  cancellationPolicy  Json            @default("{}") @map("cancellation_policy")
+  reservationLimit    Int?            @map("reservation_limit") // maxReservationsPerPeriod
+  fee                 Decimal?        @db.Decimal(10, 2) // cobrança externa — apenas referência
+  status              SpaceStatus     @default(ACTIVE)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   condominium  Condominium              @relation(fields: [condominiumId], references: [id])
   schedules    SpaceSchedule[]
@@ -496,6 +499,13 @@ enum SpaceStatus {
   INACTIVE
 
   @@map("space_status")
+}
+
+enum ReservationMode {
+  FIXED
+  FULL_PERIOD
+
+  @@map("reservation_mode")
 }
 
 model SpaceSchedule {

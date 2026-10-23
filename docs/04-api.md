@@ -293,17 +293,24 @@ Detalhes e motivos em [ADR-0013](adr/0013-espacos-fuso-e-disponibilidade.md). To
 header `X-Condominium-Id`.
 
 - `POST /spaces` recebe `name`, `type` (texto livre), as regras (`capacity`, `guestLimit`,
-  `approvalRequired`, `reservationDuration`, `minimumAdvance`, `maximumAdvance`, todos em minutos
+  `approvalRequired`, `reservationMode?`, `reservationDuration?`, `minimumAdvance`,
+  `maximumAdvance`, todos em minutos
   quando são tempo, `cancellationPolicy: { allowCancellation, minimumCancellationAdvance }`,
   `reservationLimit?`, `fee?` como texto decimal) e `schedule?`. Regra incoerente, como limite de
   convidados acima da capacidade, responde 400 `VALIDATION_ERROR`; nome repetido no condomínio, sem
   diferenciar maiúsculas, responde 409 `SPACE_NAME_TAKEN`.
+- `reservationMode` é `FIXED` (padrão: blocos de `reservationDuration`, obrigatória) ou
+  `FULL_PERIOD` ("dia inteiro": cada faixa de funcionamento do dia é uma reserva só, sem
+  `reservationDuration`). Passar a `FULL_PERIOD` descarta a duração; voltar a `FIXED` exige
+  informá-la (ADR-0033).
 - `PATCH /spaces/:id` aceita qualquer subconjunto dos campos acima e `status` (`ACTIVE`,
   `INACTIVE`). Espaço inativo não oferece horário. Campo ausente fica como está; `null` em
   `reservationLimit` ou `fee` tira a regra, como no espaço criado sem ela.
 - `POST /spaces/:id/schedule` recebe `{ entries: [{ weekday, startTime, endTime }] }` e substitui a
-  grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`; faixas
-  do mesmo dia não se sobrepõem.
+  grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`. Fim
+  antes do início termina no dia seguinte (`12:00` às `02:00`), e a faixa pertence ao dia em que
+  começa; fim igual ao início é recusado. Faixas não se sobrepõem, nem a que passa da meia-noite
+  com a do dia seguinte.
 - `POST /spaces/:id/schedule-exceptions` recebe `{ date, isClosed, startTime?, endTime? }`; nova
   exceção para a mesma data substitui a anterior.
 - `POST /spaces/:id/block` recebe `{ startAt, endAt, reason }` em ISO 8601. Bloqueio que cobre
@@ -314,6 +321,7 @@ header `X-Condominium-Id`.
 {
   "date": "2026-10-10",
   "timeZone": "America/Sao_Paulo",
+  "reservationMode": "FIXED",
   "reservationDurationMinutes": 120,
   "openWindows": [{ "startAt": "2026-10-10T13:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],
   "freeWindows": [{ "startAt": "2026-10-10T17:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],

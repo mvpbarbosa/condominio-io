@@ -103,14 +103,15 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 ### 2.5 Espaços
 
-- **Space**(id, condominiumId, name, type/category, capacity, guestLimit, approvalRequired, reservationDuration, minimumAdvance, maximumAdvance, cancellationPolicy(jsonb), reservationLimit, fee?, status, createdAt)
+- **Space**(id, condominiumId, name, type/category, capacity, guestLimit, approvalRequired, reservationMode[FIXED|FULL_PERIOD], reservationDuration?, minimumAdvance, maximumAdvance, cancellationPolicy(jsonb), reservationLimit, fee?, status, createdAt)
 - **SpaceSchedule**(id, spaceId, weekday[0-6], startTime, endTime)
 - **SpaceScheduleException**(id, spaceId, date, isClosed, startTime?, endTime?)
 - **SpaceBlock**(id, spaceId, startAt, endAt, reason, createdBy)
 
-  Horários da grade e das exceções são hora local do condomínio, de `00:00` a `24:00`, sem
-  atravessar a meia-noite. A grade semanal é substituída inteira e não aceita faixas sobrepostas no
-  mesmo dia; exceção é uma por data e fecha o dia ou troca o horário dele. Regras do espaço são
+  Horários da grade e das exceções são hora local do condomínio, de `00:00` a `24:00`; fim antes
+  do início termina no dia seguinte, e a faixa pertence ao dia em que começa (ADR-0033). A grade
+  semanal é substituída inteira e não aceita faixas sobrepostas, nem a que passa da meia-noite com
+  a do dia seguinte; exceção é uma por data e fecha o dia ou troca o horário dele. Regras do espaço são
   validadas em conjunto (VO SpaceRules): limite de convidados não passa da capacidade, antecedência
   máxima não fica abaixo da mínima. Bloqueio não pode cobrir reserva ativa (ADR-0013).
 
@@ -120,8 +121,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **ReservationGuest**(id, reservationId, name, phone?)
 - **ReservationVisitorVehicle**(id, reservationId, plate(VO), model?)
 
-  A reserva ocupa exatamente um horário da grade do espaço (parte da abertura do dia em passos de
-  `reservationDuration`). Pendente tem `expiresAt` (padrão 24 horas, nunca depois do início) e
+  A reserva ocupa exatamente um horário da grade do espaço: no modo `FIXED`, um bloco a partir da
+  abertura em passos de `reservationDuration`; no `FULL_PERIOD` ("dia inteiro"), a faixa de
+  funcionamento inteira do dia (ADR-0033). Pendente tem `expiresAt` (padrão 24 horas, nunca depois do início) e
   expira para `EXPIRED`, liberando o horário. `guestCount` é o número de convidados listados. Placa
   é o VO LicensePlate, antiga ou Mercosul, sem repetição na mesma reserva (ADR-0014).
 
@@ -192,7 +194,8 @@ comportamento, não por "estética DDD"):
 
 - **SpaceCapacityPolicy** — valida `guestCount <= space.capacity` e `<= space.guestLimit`.
 - **ReservationAdvancePolicy**: valida `minimumAdvance <= (startAt - now) <= maximumAdvance`. A conta vive em `shared/domain/advance-window.ts` (`isWithinAdvance`), usada pela disponibilidade e pela reserva.
-- **ReservationDurationPolicy**: a reserva tem exatamente `reservationDuration`.
+- **ReservationDurationPolicy**: no modo `FIXED`, a reserva tem exatamente `reservationDuration`;
+  no `FULL_PERIOD` não se aplica, e a grade confere a faixa exata (ADR-0033).
 - **ReservationLimitPolicy**: no máximo `reservationLimit` reservas da unidade no espaço dentro do mês local da reserva, contando `PENDING`, `CONFIRMED` e `COMPLETED`; sem limite configurado, não restringe (RN-038, ADR-0014).
 - **ReservationCancellationPolicy**: o solicitante cancela se `allowCancellation` e se ainda faltam ao menos `minimumCancellationAdvance` minutos; quem tem `reservation.approve` cancela sempre.
 - **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
@@ -203,7 +206,7 @@ comportamento, não por "estética DDD"):
 
 ## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
 
-- **SpaceIsOpenAtSpecification(space, dateRange)**: combina SpaceSchedule + SpaceScheduleException + SpaceBlock. Implementada como `Space.isOpenFor(period, timeZone)`: o período cabe inteiro numa janela aberta do dia local em que começa.
+- **SpaceIsOpenAtSpecification(space, dateRange)**: combina SpaceSchedule + SpaceScheduleException + SpaceBlock. Implementada como `Space.isOpenFor(period, timeZone)`: o período cabe inteiro numa janela aberta do dia local em que começa ou do anterior, cuja faixa pode passar da meia-noite.
 - **NoConflictingReservationSpecification(space, dateRange)** — não existe outra reserva `PENDING`/`CONFIRMED` sobrepondo o período (ver §7 concorrência).
 - **PersonHasActiveResidencySpecification(person)**: a pessoa tem vínculo de ocupação ativo na data de referência.
 - **MembershipHasPermissionSpecification(membership, permissionKey)**.

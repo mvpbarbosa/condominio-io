@@ -7,7 +7,7 @@ import {
   SpaceStatus,
   type WeeklyScheduleEntry,
 } from '../../domain/entities/space';
-import type { CancellationPolicy } from '../../domain/value-objects/space-rules';
+import type { CancellationPolicy, ReservationMode } from '../../domain/value-objects/space-rules';
 
 export interface SpaceScheduleRow {
   id: string;
@@ -41,7 +41,8 @@ export interface SpaceRow {
   capacity: number;
   guestLimit: number;
   approvalRequired: boolean;
-  reservationDuration: number;
+  reservationMode: string;
+  reservationDuration: number | null;
   minimumAdvance: number;
   maximumAdvance: number;
   cancellationPolicy: unknown;
@@ -99,7 +100,8 @@ export function toSpace(row: SpaceRow): Space {
       capacity: row.capacity,
       guestLimit: row.guestLimit,
       approvalRequired: row.approvalRequired,
-      reservationDuration: row.reservationDuration,
+      reservationMode: row.reservationMode as ReservationMode,
+      reservationDuration: row.reservationDuration ?? undefined,
       minimumAdvance: row.minimumAdvance,
       maximumAdvance: row.maximumAdvance,
       cancellationPolicy: toCancellationPolicy(row.cancellationPolicy),

@@ -65,10 +65,24 @@ describe('TimeRange', () => {
     expect(hours.startTime).toBe('08:30');
   });
 
-  it('recusa formato inválido, além de 24:00 e fim antes do início', () => {
+  it('recusa formato inválido, além de 24:00, início às 24:00 e fim igual ao início', () => {
     expect(() => TimeRange.create('8:00', '10:00')).toThrow(InvalidValueError);
     expect(() => TimeRange.create('08:00', '24:30')).toThrow(InvalidValueError);
-    expect(() => TimeRange.create('22:00', '08:00')).toThrow(InvalidValueError);
+    expect(() => TimeRange.create('24:00', '02:00')).toThrow(InvalidValueError);
+    expect(() => TimeRange.create('10:00', '10:00')).toThrow(InvalidValueError);
+  });
+
+  it('fim antes do início termina no dia seguinte, e 00:00 no fim é a meia-noite do dia', () => {
+    const night = TimeRange.create('12:00', '02:00');
+
+    expect(night.crossesMidnight).toBe(true);
+    expect(night.endMinutes).toBe(26 * 60);
+    expect(night.durationMinutes).toBe(14 * 60);
+    expect(night.endTime).toBe('02:00');
+
+    const untilMidnight = TimeRange.create('18:00', '00:00');
+    expect(untilMidnight.crossesMidnight).toBe(false);
+    expect(untilMidnight.endTime).toBe('24:00');
   });
 
   it('detecta sobreposição entre faixas do mesmo dia', () => {
