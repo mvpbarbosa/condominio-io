@@ -1,11 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge, Card, LoadingState, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
-import { useCommunication, usePublishCommunication } from '@/lib/api/community';
+import {
+  useCommunication,
+  useMarkResourceRead,
+  usePublishCommunication,
+} from '@/lib/api/community';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
 
@@ -21,6 +26,12 @@ export function CommunicationDetailView({ id }: { id: string }) {
   const communication = useCommunication(condominiumId, id);
   const publish = usePublishCommunication(condominiumId);
   const confirm = useConfirm();
+  const { mutate: markRead } = useMarkResourceRead();
+  const published = communication.data?.status === 'PUBLISHED';
+
+  useEffect(() => {
+    if (published) markRead(id);
+  }, [published, id, markRead]);
 
   if (communication.isPending) return <LoadingState />;
   if (!communication.data) {

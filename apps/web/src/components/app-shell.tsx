@@ -153,7 +153,7 @@ export function visibleNavItems(
   );
 }
 
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLink({ item, pathname, count }: { item: NavItem; pathname: string; count?: number }) {
   const { href, label, icon: Icon } = item;
   const active = pathname === href || pathname.startsWith(`${href}/`);
   return (
@@ -167,6 +167,12 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     >
       <Icon className="h-4 w-4" />
       {label}
+      {count ? (
+        <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-semibold leading-5 text-primary-foreground">
+          <span aria-hidden>{count > 99 ? '99+' : count}</span>
+          <span className="sr-only">, {count} não lida(s)</span>
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -193,6 +199,7 @@ function UnreadBell() {
 function Navigation() {
   const pathname = usePathname();
   const { can, canOnPlatform, membership } = useCondominium();
+  const { data: unread = 0 } = useUnreadCount();
   const items = visibleNavItems(NAV_ITEMS, {
     can,
     canOnPlatform,
@@ -208,7 +215,12 @@ function Navigation() {
         {items
           .filter((item) => item.group === 'main')
           .map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} />
+            <NavLink
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              count={item.href === '/notificacoes' ? unread : undefined}
+            />
           ))}
         {groups.map((group) => (
           <Fragment key={group}>
