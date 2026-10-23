@@ -40,6 +40,22 @@ export class BlockNotFoundError extends DomainError {
   }
 }
 
+export class UnitBlockRequiredError extends DomainError {
+  readonly code = 'UNIT_BLOCK_REQUIRED';
+
+  constructor() {
+    super('This condominium has blocks: the unit must belong to one');
+  }
+}
+
+export class UnitNotFoundError extends DomainError {
+  readonly code = 'UNIT_NOT_FOUND';
+
+  constructor() {
+    super('Unit not found in this condominium');
+  }
+}
+
 export class UnitIdentifierTakenError extends DomainError {
   readonly code = 'UNIT_IDENTIFIER_TAKEN';
 

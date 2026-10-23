@@ -8,9 +8,11 @@ import { UNIT_REPOSITORY } from './application/ports/unit.repository';
 import { CreateBlockUseCase } from './application/use-cases/create-block.use-case';
 import { CreateCondominiumUseCase } from './application/use-cases/create-condominium.use-case';
 import { CreateUnitUseCase } from './application/use-cases/create-unit.use-case';
+import { CreateUnitsInBulkUseCase } from './application/use-cases/create-units-in-bulk.use-case';
 import { GetCondominiumUseCase } from './application/use-cases/get-condominium.use-case';
 import { ListBlocksUseCase } from './application/use-cases/list-blocks.use-case';
 import { ListUnitsUseCase } from './application/use-cases/list-units.use-case';
+import { MoveUnitUseCase } from './application/use-cases/move-unit.use-case';
 import { IdentityRoleProvisioner } from './infrastructure/identity-role-provisioner';
 import { PrismaBlockRepository } from './infrastructure/prisma/prisma-block.repository';
 import { PrismaCondominiumRepository } from './infrastructure/prisma/prisma-condominium.repository';
@@ -28,6 +30,8 @@ import { CondominiumsController } from './presentation/controllers/condominiums.
     CreateBlockUseCase,
     ListBlocksUseCase,
     CreateUnitUseCase,
+    CreateUnitsInBulkUseCase,
+    MoveUnitUseCase,
     ListUnitsUseCase,
     { provide: CONDOMINIUM_REPOSITORY, useClass: PrismaCondominiumRepository },
     { provide: BLOCK_REPOSITORY, useClass: PrismaBlockRepository },

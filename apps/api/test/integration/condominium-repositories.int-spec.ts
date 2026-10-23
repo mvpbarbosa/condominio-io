@@ -3,7 +3,10 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EnvironmentVariables } from '../../src/core/config/env.validation';
 import { PrismaTransactionRunner } from '../../src/core/database/prisma-transaction-runner';
 import { PrismaService } from '../../src/core/database/prisma.service';
+import { CreateBlockUseCase } from '../../src/modules/condominium/application/use-cases/create-block.use-case';
 import { CreateCondominiumUseCase } from '../../src/modules/condominium/application/use-cases/create-condominium.use-case';
+import { CreateUnitUseCase } from '../../src/modules/condominium/application/use-cases/create-unit.use-case';
+import { CreateUnitsInBulkUseCase } from '../../src/modules/condominium/application/use-cases/create-units-in-bulk.use-case';
 import { Block } from '../../src/modules/condominium/domain/entities/block';
 import { Unit } from '../../src/modules/condominium/domain/entities/unit';
 import { IdentityRoleProvisioner } from '../../src/modules/condominium/infrastructure/identity-role-provisioner';
@@ -37,6 +40,10 @@ const createCondominium = new CreateCondominiumUseCase(
   provisioner,
   transaction,
 );
+
+const createBlock = new CreateBlockUseCase(blocks, units, transaction);
+const createUnit = new CreateUnitUseCase(units, blocks, transaction);
+const createUnits = new CreateUnitsInBulkUseCase(units, blocks, transaction);
 
 const ADDRESS = {
   street: 'Rua das Palmeiras',
@@ -215,5 +222,81 @@ describe('condomínio no Postgres', () => {
     const listed = await blocks.findByCondominium(first.id);
 
     expect(listed.map((block) => block.name)).toEqual(['Torre A', 'Torre B']);
+  });
+
+  it('o primeiro bloco recebe as unidades sem bloco, e depois delas nenhuma nasce sem bloco', async () => {
+    const tenantId = await createTenant('l');
+    const condominium = await createCondominium.execute(command(tenantId));
+    const other = await createCondominium.execute(command(tenantId, '11444777000161'));
+    await createUnit.execute({ condominiumId: condominium.id, identifier: '101' });
+    await createUnit.execute({ condominiumId: condominium.id, identifier: '102' });
+    await createUnit.execute({ condominiumId: other.id, identifier: '101' });
+
+    const first = await createBlock.execute({ condominiumId: condominium.id, name: 'Torre A' });
+    const second = await createBlock.execute({ condominiumId: condominium.id, name: 'Torre B' });
+
+    expect(first.adoptedUnits).toBe(2);
+    expect(second.adoptedUnits).toBe(0);
+    expect(await prisma.unit.count({ where: { condominiumId: other.id, blockId: null } })).toBe(1);
+    await expect(
+      createUnit.execute({ condominiumId: condominium.id, identifier: '103' }),
+    ).rejects.toMatchObject({ code: 'UNIT_BLOCK_REQUIRED' });
+  });
+
+  it('unidade sem bloco criada junto com o primeiro bloco nunca fica sem bloco', async () => {
+    const tenantId = await createTenant('m');
+    const condominium = await createCondominium.execute(command(tenantId));
+
+    const results = await Promise.allSettled([
+      createBlock.execute({ condominiumId: condominium.id, name: 'Torre A' }),
+      ...['101', '102', '103', '104'].map((identifier) =>
+        createUnit.execute({ condominiumId: condominium.id, identifier }),
+      ),
+    ]);
+
+    expect(results[0].status).toBe('fulfilled');
+    const orphans = await prisma.unit.count({
+      where: { condominiumId: condominium.id, blockId: null },
+    });
+    expect(orphans).toBe(0);
+    for (const result of results.slice(1)) {
+      if (result.status === 'rejected') {
+        expect(result.reason).toMatchObject({ code: 'UNIT_BLOCK_REQUIRED' });
+      }
+    }
+  });
+
+  it('lote cria a grade em vários blocos numa transação e pula o que já existe', async () => {
+    const tenantId = await createTenant('n');
+    const condominium = await createCondominium.execute(command(tenantId));
+    const towerA = await createBlock.execute({ condominiumId: condominium.id, name: 'Torre A' });
+    const towerB = await createBlock.execute({ condominiumId: condominium.id, name: 'Torre B' });
+    await createUnit.execute({
+      condominiumId: condominium.id,
+      identifier: '101',
+      blockId: towerA.block.id,
+    });
+
+    const result = await createUnits.execute({
+      condominiumId: condominium.id,
+      blockIds: [towerA.block.id, towerB.block.id],
+      identifiers: ['101', '102', '201', '202'],
+    });
+
+    expect(result.created).toHaveLength(7);
+    expect(result.skipped).toEqual([{ blockId: towerA.block.id, identifier: '101' }]);
+    expect(await prisma.unit.count({ where: { condominiumId: condominium.id } })).toBe(8);
+    expect(await units.findIdentifiers(condominium.id, towerB.block.id, ['101', '999'])).toEqual([
+      '101',
+    ]);
+
+    await expect(
+      createUnits.execute({
+        condominiumId: condominium.id,
+        blockIds: [towerB.block.id, '00000000-0000-4000-8000-000000000000'],
+        identifiers: ['301'],
+      }),
+    ).rejects.toMatchObject({ code: 'BLOCK_NOT_FOUND' });
+    expect(await prisma.unit.count({ where: { condominiumId: condominium.id } })).toBe(8);
   });
 });

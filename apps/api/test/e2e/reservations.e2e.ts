@@ -99,6 +99,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Reservas', () => {
   let condominiumId: string;
+  let blockId: string;
   let otherCondominiumId: string;
   let moradorUnitId: string;
   let otherUnitId: string;
@@ -109,6 +110,7 @@ test.describe('Reservas', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       otherCondominiumId = fixtures.otherCondominiumId;
       moradorPersonId = fixtures.personId;
     } finally {
@@ -121,7 +123,7 @@ test.describe('Reservas', () => {
     const unitFor = async (identifier: string): Promise<string> => {
       const response = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
         headers: authHeaders(sindico),
-        data: { identifier },
+        data: { identifier, blockId },
       });
       expect(response.status()).toBe(201);
       return ((await response.json()) as { id: string }).id;

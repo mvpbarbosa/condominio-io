@@ -70,10 +70,13 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   (VO Cnpj) e único por tenant; `settings` segue opaco, com default `{}`, até existir a primeira
   chave de configuração (ADR-0011). `timezone` é fuso IANA (VO TimeZone, padrão
   `America/Sao_Paulo`) e é o que interpreta toda hora local do condomínio (ADR-0013).
-- **Block**(id, condominiumId, name) — opcional, Unit não depende dele.
+- **Block**(id, condominiumId, name): opcional para o condomínio, mas, a partir do primeiro bloco,
+  toda Unit fica em um (`UNIT_BLOCK_REQUIRED`). O primeiro bloco recebe as unidades que estavam sem
+  bloco, e a unidade muda de bloco sem mudar de id (ADR-0029).
 - **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
   O identificador repete entre blocos diferentes, nunca dentro do mesmo bloco, e as unidades sem
-  bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004).
+  bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004). A estrutura
+  pode ser criada em lote, a mesma lista em vários blocos, pulando o que já existe.
 
 ### 2.3 Pessoas ↔ Unidades
 

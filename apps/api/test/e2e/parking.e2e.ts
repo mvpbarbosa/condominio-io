@@ -22,6 +22,7 @@ test.describe.configure({ mode: 'serial' });
 test.describe('Garagem', () => {
   const run = tag();
   let condominiumId: string;
+  let blockId: string;
   let moradorUnitId: string;
   let otherUnitId: string;
 
@@ -31,6 +32,7 @@ test.describe('Garagem', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       moradorPersonId = fixtures.personId;
     } finally {
       await prisma.$disconnect();
@@ -40,7 +42,7 @@ test.describe('Garagem', () => {
     const unit = (identifier: string) =>
       request.post(`/api/v1/condominiums/${condominiumId}/units`, {
         headers: authHeaders(sindico),
-        data: { identifier },
+        data: { identifier, blockId },
       });
     moradorUnitId = ((await (await unit(`GA${run}`)).json()) as { id: string }).id;
     otherUnitId = ((await (await unit(`GB${run}`)).json()) as { id: string }).id;

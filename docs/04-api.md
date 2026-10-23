@@ -174,14 +174,16 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 
 ## Condomínio / Estrutura
 
-| Método | Rota                       | Permissão                         |
-| ------ | -------------------------- | --------------------------------- |
-| POST   | `/condominiums`            | `platform.tenant.manage`          |
-| GET    | `/condominiums/:id`        | membership no condomínio          |
-| POST   | `/condominiums/:id/blocks` | `condominium.manage`              |
-| GET    | `/condominiums/:id/blocks` | `unit.read`                       |
-| POST   | `/condominiums/:id/units`  | `condominium.manage`              |
-| GET    | `/condominiums/:id/units`  | `unit.read` (paginado, `blockId`) |
+| Método | Rota                              | Permissão                         |
+| ------ | --------------------------------- | --------------------------------- |
+| POST   | `/condominiums`                   | `platform.tenant.manage`          |
+| GET    | `/condominiums/:id`               | membership no condomínio          |
+| POST   | `/condominiums/:id/blocks`        | `condominium.manage`              |
+| GET    | `/condominiums/:id/blocks`        | `unit.read`                       |
+| POST   | `/condominiums/:id/units`         | `condominium.manage`              |
+| POST   | `/condominiums/:id/units/bulk`    | `condominium.manage`              |
+| PATCH  | `/condominiums/:id/units/:unitId` | `condominium.manage`              |
+| GET    | `/condominiums/:id/units`         | `unit.read` (paginado, `blockId`) |
 
 Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 
@@ -199,6 +201,16 @@ Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 - Bloco com nome repetido responde 409 `BLOCK_NAME_TAKEN`; unidade com identificador repetido no
   mesmo bloco responde 409 `UNIT_IDENTIFIER_TAKEN`; bloco de outro condomínio responde 404
   `BLOCK_NOT_FOUND`. O identificador é normalizado em maiúsculas.
+- Com bloco no condomínio, unidade sem `blockId` responde 422 `UNIT_BLOCK_REQUIRED`. Criar o
+  primeiro bloco passa para ele as unidades que estavam sem bloco e responde `adoptedUnits` com a
+  quantidade (ADR-0029).
+- `POST /units/bulk` recebe `identifiers` (até 1000, repetidas contam uma vez), `blockIds` e
+  `type?`, e cria a mesma lista em cada bloco numa transação; responde 201 com `created` e
+  `skipped` (as que já existiam no bloco). Bloco de outro condomínio derruba o lote inteiro com
+  404 `BLOCK_NOT_FOUND`.
+- `PATCH /units/:unitId` com `{ blockId }` muda a unidade de bloco sem mudar o id; identificação
+  já usada no destino responde 409 `UNIT_IDENTIFIER_TAKEN`, e unidade de outro condomínio, 404
+  `UNIT_NOT_FOUND`.
 
 ## Pessoas
 

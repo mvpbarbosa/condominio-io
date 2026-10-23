@@ -5,6 +5,10 @@ import type { UnitFilter, UnitRepository } from '../../application/ports/unit.re
 import type { Unit } from '../../domain/entities/unit';
 import { toUnit } from '../persistence-mappers/condominium.mappers';
 
+export function structureLockKey(condominiumId: string): string {
+  return `condominium-structure:${condominiumId}`;
+}
+
 @Injectable()
 export class PrismaUnitRepository implements UnitRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -24,6 +28,32 @@ export class PrismaUnitRepository implements UnitRepository {
       select: { id: true },
     });
     return found !== null;
+  }
+
+  async findIdentifiers(
+    condominiumId: string,
+    blockId: string | undefined,
+    identifiers: string[],
+  ): Promise<string[]> {
+    const rows = await this.prisma.client().unit.findMany({
+      where: { condominiumId, blockId: blockId ?? null, identifier: { in: identifiers } },
+      select: { identifier: true },
+    });
+    return rows.map((row) => row.identifier);
+  }
+
+  // Como a trava de reserva do ADR-0018: solta no commit ou no rollback.
+  async lockStructure(condominiumId: string): Promise<void> {
+    await this.prisma.client()
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${structureLockKey(condominiumId)}, 0))`;
+  }
+
+  async assignUnitsWithoutBlock(condominiumId: string, blockId: string): Promise<number> {
+    const result = await this.prisma.client().unit.updateMany({
+      where: { condominiumId, blockId: null },
+      data: { blockId },
+    });
+    return result.count;
   }
 
   async findPage(filter: UnitFilter, page: PageRequest): Promise<Page<Unit>> {
@@ -60,6 +90,20 @@ export class PrismaUnitRepository implements UnitRepository {
         status,
       },
       update: { identifier: unit.identifier, blockId: unit.blockId ?? null, type, status },
+    });
+  }
+
+  async saveMany(units: Unit[]): Promise<void> {
+    if (units.length === 0) return;
+    await this.prisma.client().unit.createMany({
+      data: units.map((unit) => ({
+        id: unit.id,
+        condominiumId: unit.condominiumId,
+        blockId: unit.blockId ?? null,
+        identifier: unit.identifier,
+        type: unit.type,
+        status: unit.status,
+      })),
     });
   }
 }

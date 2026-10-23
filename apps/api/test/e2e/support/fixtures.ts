@@ -28,6 +28,8 @@ export const E2E_SYSTEM_ROLE_NAME = 'papel-do-sistema';
 export const E2E_PLATFORM_TENANT_NAME = 'Tenant E2E Plataforma';
 export const E2E_PLATFORM_EMAIL = 'plataforma-e2e@condominio.io';
 export const E2E_CONDOMINIUM_NAME = 'Residencial E2E';
+// Condomínio com bloco não aceita unidade sem bloco (ADR-0029): toda unidade de teste fica neste.
+export const E2E_BLOCK_NAME = 'Bloco E2E';
 export const E2E_ONBOARDING_PREFIX = 'E2E Onboarding';
 export const E2E_PLAN_PREFIX = 'Plano E2E';
 export const E2E_ADDRESS = {
@@ -43,6 +45,7 @@ export interface AuthFixtures {
   tenantId: string;
   platformUserId: string;
   condominiumId: string;
+  blockId: string;
   personId: string;
   userId: string;
   moradorRoleId: string;
@@ -179,6 +182,9 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
       address: E2E_ADDRESS,
     },
   });
+  const block = await prisma.block.create({
+    data: { condominiumId: condominium.id, name: E2E_BLOCK_NAME },
+  });
 
   const moradorRoleId = await createRole(
     prisma,
@@ -246,6 +252,7 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     tenantId: tenant.id,
     platformUserId,
     condominiumId: condominium.id,
+    blockId: block.id,
     personId: morador.personId,
     userId: morador.userId,
     moradorRoleId,
@@ -303,6 +310,9 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
   const otherCondominium = await prisma.condominium.findFirstOrThrow({
     where: { tenantId: otherTenant.id },
   });
+  const block = await prisma.block.findFirstOrThrow({
+    where: { condominiumId: condominium.id, name: E2E_BLOCK_NAME },
+  });
   const user = await prisma.user.findUniqueOrThrow({ where: { email: E2E_EMAIL } });
   const platformUser = await prisma.user.findUniqueOrThrow({
     where: { email: E2E_PLATFORM_EMAIL },
@@ -315,6 +325,7 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     tenantId: tenant.id,
     platformUserId: platformUser.id,
     condominiumId: condominium.id,
+    blockId: block.id,
     personId: user.personId,
     userId: user.id,
     moradorRoleId: await roleId(SYSTEM_ROLES.morador),
