@@ -624,9 +624,26 @@ model Communication {
 
   condominium Condominium             @relation(fields: [condominiumId], references: [id])
   audiences   CommunicationAudience[]
+  images      CommunicationImage[]
 
   @@index([condominiumId])
   @@map("communications")
+}
+
+// Imagem anexada ao comunicado, guardada em base64 junto dele (ADR-0032). Só entra e sai enquanto
+// o comunicado é rascunho; tipo e tamanho também são conferidos por CHECK na migration.
+model CommunicationImage {
+  id              String   @id @default(uuid())
+  communicationId String   @map("communication_id")
+  contentType     String   @map("content_type")
+  data            String
+  sizeBytes       Int      @map("size_bytes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  communication Communication @relation(fields: [communicationId], references: [id])
+
+  @@index([communicationId])
+  @@map("communication_images")
 }
 
 model CommunicationAudience {

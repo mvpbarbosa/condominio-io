@@ -370,13 +370,16 @@ o header `X-Condominium-Id`; "admin" aqui é quem tem `reservation.approve`.
 
 ## Comunicados
 
-| Método | Rota                          | Permissão                |
-| ------ | ----------------------------- | ------------------------ |
-| POST   | `/communications`             | `communication.create`   |
-| PATCH  | `/communications/:id`         | `communication.create`   |
-| POST   | `/communications/:id/publish` | `communication.publish`  |
-| GET    | `/communications`             | membership no condomínio |
-| GET    | `/communications/:id`         | membership no condomínio |
+| Método | Rota                                  | Permissão                |
+| ------ | ------------------------------------- | ------------------------ |
+| POST   | `/communications`                     | `communication.create`   |
+| PATCH  | `/communications/:id`                 | `communication.create`   |
+| POST   | `/communications/:id/publish`         | `communication.publish`  |
+| GET    | `/communications`                     | membership no condomínio |
+| GET    | `/communications/:id`                 | membership no condomínio |
+| POST   | `/communications/:id/images`          | `communication.create`   |
+| GET    | `/communications/:id/images`          | membership no condomínio |
+| DELETE | `/communications/:id/images/:imageId` | `communication.create`   |
 
 Detalhes e motivos em [ADR-0016](adr/0016-comunicados-e-publico-alvo.md). Todas as rotas usam o
 header `X-Condominium-Id`.
@@ -389,6 +392,15 @@ header `X-Condominium-Id`.
 - A resposta traz `status` `DRAFT` ou `PUBLISHED`. Quem tem `communication.create` lista todos,
   inclusive rascunhos; os demais listam só o publicado que os alcança, e fora disso o comunicado
   responde 404 `COMMUNICATION_NOT_FOUND`.
+- `POST /communications/:id/images` recebe o arquivo no corpo, em binário, com `Content-Type`
+  `image/jpeg`, `image/png` ou `image/webp`, até 1 MB, e responde 201 com `{ id, contentType,
+sizeBytes, createdAt }`. Tipo fora da lista, conteúdo que não é do tipo informado (SVG ou HTML
+  com nome de imagem) ou tamanho acima do limite respondem 400 `COMMUNICATION_IMAGE_INVALID`; a
+  sexta imagem, 409 `COMMUNICATION_IMAGE_LIMIT`. Só o rascunho recebe ou perde imagem: publicado
+  responde 409 `COMMUNICATION_ALREADY_PUBLISHED` (ADR-0032).
+- `GET /communications/:id/images` devolve as imagens na ordem em que entraram, cada uma com
+  `dataUrl` (`data:<tipo>;base64,...`), para quem vê o comunicado. `DELETE` responde 204; imagem de
+  outro comunicado, 404 `COMMUNICATION_IMAGE_NOT_FOUND`.
 
 ## Notificações
 

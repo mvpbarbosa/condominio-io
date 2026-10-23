@@ -90,3 +90,11 @@ Só dados, sem mudança de schema. O papel padrão `administrador` de cada condo
 permissões do condomínio, e o `sindico` padrão perde `role.manage` apenas onde já há administrador
 ativo com usuário ativo, para nenhum condomínio ficar sem quem gere papéis (RN-065). Papel criado
 pelo próprio condomínio não é tocado (ADR-0030).
+
+## 20261023150000_communication_images
+
+`communication_images` guarda as imagens anexadas ao comunicado, com o arquivo em base64 em `data`,
+como foi decidido para o produto (ADR-0032). Os CHECK de tipo (JPEG, PNG ou WebP) e de tamanho (até
+1 MB, e o base64 até o comprimento que 1 MB gera) repetem no banco o limite do domínio, para uma
+gravação fora da API não guardar SVG nem arquivo maior. Sem `tenant_id`: a imagem pertence ao
+comunicado, que já é do condomínio.

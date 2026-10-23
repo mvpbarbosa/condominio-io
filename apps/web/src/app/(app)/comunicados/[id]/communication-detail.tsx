@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { CommunicationImages } from './communication-images';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge, Card, LoadingState, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
@@ -68,6 +69,11 @@ export function CommunicationDetailView({ id }: { id: string }) {
             : `Publicado em ${formatDateTime(item.publishedAt ?? item.createdAt, timeZone)}`}
         </p>
         <p className="whitespace-pre-line leading-relaxed">{item.body}</p>
+        <CommunicationImages
+          condominiumId={condominiumId}
+          communicationId={item.id}
+          editable={draft && can('communication.create')}
+        />
       </Card>
 
       {draft && can('communication.create') ? (

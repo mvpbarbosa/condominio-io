@@ -25,8 +25,9 @@ de imagens (`/_next/image`), que fica exposto mesmo sem nenhuma tela usar `next/
    encontrada (`connection()`), porque página estática não recebe nonce.
 2. **HSTS em produção** (`max-age` de dois anos, com subdomínios), junto dos cabeçalhos que já
    existiam.
-3. **Proxy do BFF:** caminho com `.` ou `..` responde 404 sem chamar a API, e corpo acima de 1 MB
-   responde 413 `PAYLOAD_TOO_LARGE`, lido em partes e interrompido no limite.
+3. **Proxy do BFF:** caminho com `.` ou `..` responde 404 sem chamar a API, e corpo acima de 3 MB
+   (era 1 MB até a imagem de comunicado, ADR-0032) responde 413 `PAYLOAD_TOO_LARGE`, lido em
+   partes e interrompido no limite.
 4. **Next 16.4.2** e o otimizador de imagens desligado (`images.unoptimized`), que nenhuma tela usa.
 
 ## Alternativas consideradas

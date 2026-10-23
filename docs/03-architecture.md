@@ -93,7 +93,7 @@ cookies `httpOnly` e repassa as chamadas para a API ([ADR-0023](adr/0023-fronten
 Quando a API não responde, o BFF devolve 503 `API_UNAVAILABLE` sem encerrar a sessão; máscaras,
 avisos de sucesso e os estados de carregando, falhou e vazio seguem o
 [ADR-0026](adr/0026-feedback-de-tela-erros-mascaras-e-avisos.md). As páginas saem com CSP de nonce
-por requisição (`apps/web/src/proxy.ts`), e o proxy recusa `..` no caminho e corpo acima de 1 MB
+por requisição (`apps/web/src/proxy.ts`), e o proxy recusa `..` no caminho e corpo acima de 3 MB
 ([ADR-0027](adr/0027-csp-com-nonce-e-limites-do-bff.md)).
 Backend: Node.js 24 LTS, NestJS 11, TypeScript 5.9, Prisma 7, PostgreSQL 17, Redis 7, BullMQ.
 API: REST, versionada (`/api/v1`), documentada via OpenAPI/Swagger.

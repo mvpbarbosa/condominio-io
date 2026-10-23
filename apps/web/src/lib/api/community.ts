@@ -76,6 +76,46 @@ export function useSaveCommunication(condominiumId: string | undefined) {
   });
 }
 
+export interface CommunicationImage {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  createdAt: string;
+}
+
+export function useCommunicationImages(condominiumId: string | undefined, id: string) {
+  return useQuery({
+    queryKey: ['communications', condominiumId, id, 'images'],
+    enabled: Boolean(condominiumId),
+    queryFn: () => api<CommunicationImage[]>(`communications/${id}/images`, { condominiumId }),
+  });
+}
+
+export function useCommunicationImageActions(condominiumId: string | undefined, id: string) {
+  const client = useQueryClient();
+  const refresh = () =>
+    client.invalidateQueries({ queryKey: ['communications', condominiumId, id, 'images'] });
+  return {
+    add: useMutation({
+      mutationFn: (image: Blob) =>
+        api<Omit<CommunicationImage, 'dataUrl'>>(`communications/${id}/images`, {
+          method: 'POST',
+          condominiumId,
+          rawBody: image,
+        }),
+      onSuccess: refresh,
+      meta: { success: 'Imagem anexada.' },
+    }),
+    remove: useMutation({
+      mutationFn: (imageId: string) =>
+        api<void>(`communications/${id}/images/${imageId}`, { method: 'DELETE', condominiumId }),
+      onSuccess: refresh,
+      meta: { success: 'Imagem retirada do rascunho.' },
+    }),
+  };
+}
+
 export function usePublishCommunication(condominiumId: string | undefined) {
   const client = useQueryClient();
   return useMutation({

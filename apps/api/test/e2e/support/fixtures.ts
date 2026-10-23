@@ -93,6 +93,7 @@ async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise
   await prisma.spaceScheduleException.deleteMany({ where: { space: inTenant } });
   await prisma.spaceSchedule.deleteMany({ where: { space: inTenant } });
   await prisma.space.deleteMany({ where: inTenant });
+  await prisma.communicationImage.deleteMany({ where: { communication: inTenant } });
   await prisma.communicationAudience.deleteMany({ where: { communication: inTenant } });
   await prisma.communication.deleteMany({ where: inTenant });
   await prisma.personUnit.deleteMany({ where: { person: { tenantId } } });

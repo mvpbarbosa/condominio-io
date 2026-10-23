@@ -37,6 +37,7 @@ como `Substituído por ADR-XXXX`).
 | [0029](0029-unidade-em-bloco-e-estrutura-em-lote.md)       | Unidade em bloco e estrutura criada em lote         | Aceito |
 | [0030](0030-administrador-acima-do-sindico.md)             | O administrador tem mais permissões que o síndico   | Aceito |
 | [0031](0031-cpf-obrigatorio-no-acesso-e-cadastro-unico.md) | CPF obrigatório no acesso e cadastro único          | Aceito |
+| [0032](0032-imagens-de-comunicado-em-base64.md)            | Imagens de comunicado em base64 no banco            | Aceito |
 
 ## Template
 

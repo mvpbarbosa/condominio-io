@@ -129,6 +129,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 - **Communication**(id, condominiumId, title, body, publishedAt?, createdBy)
 - **CommunicationAudience**(id, communicationId, scope[CONDOMINIUM|BLOCK|UNIT|USERS], targetId?)
+- **CommunicationImage**(id, communicationId, contentType[JPEG|PNG|WebP], data[base64], sizeBytes,
+  createdAt): até 5 por comunicado, de até 1 MB, com o conteúdo conferido pela assinatura do
+  arquivo. Faz parte do que se publica: só entra e sai no rascunho (ADR-0032).
 
   Rascunho é editável inteiro; publicado é definitivo. Público vazio é recusado, condomínio
   inteiro absorve os outros destinos e todo alvo pertence ao condomínio do comunicado. O alcance do

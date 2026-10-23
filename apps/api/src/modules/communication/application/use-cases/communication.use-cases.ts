@@ -4,11 +4,19 @@ import {
   DOMAIN_EVENT_PUBLISHER,
   type DomainEventPublisher,
 } from '../../../../shared/application/domain-event-publisher';
+import {
+  TRANSACTION_RUNNER,
+  type TransactionRunner,
+} from '../../../../shared/application/transaction-runner';
 import { CLOCK, type Clock } from '../../../identity/application/ports/clock';
 import { communicationReaches } from '../../domain/audience-reach.specification';
 import { type Audience, Communication } from '../../domain/entities/communication';
 import { AudienceTargetNotFoundError, CommunicationNotFoundError } from '../../domain/errors';
 import { AUDIENCE_DIRECTORY, type AudienceDirectory } from '../ports/audience-directory';
+import {
+  COMMUNICATION_IMAGE_REPOSITORY,
+  type CommunicationImageRepository,
+} from '../ports/communication-image.repository';
 import {
   COMMUNICATION_REPOSITORY,
   type CommunicationRepository,
@@ -99,21 +107,29 @@ export class EditCommunicationUseCase {
 export class PublishCommunicationUseCase {
   constructor(
     @Inject(COMMUNICATION_REPOSITORY) private readonly communications: CommunicationRepository,
+    @Inject(COMMUNICATION_IMAGE_REPOSITORY) private readonly images: CommunicationImageRepository,
+    @Inject(TRANSACTION_RUNNER) private readonly transaction: TransactionRunner,
     @Inject(DOMAIN_EVENT_PUBLISHER) private readonly events: DomainEventPublisher,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  // A trava das imagens: o que sai publicado são as imagens daquele instante, sem uma entrando
+  // ou saindo no meio.
   async execute(command: {
     condominiumId: string;
     communicationId: string;
   }): Promise<Communication> {
-    const communication = await loadCommunication(
-      this.communications,
-      command.communicationId,
-      command.condominiumId,
-    );
-    communication.publish(this.clock.now());
-    await this.communications.save(communication);
+    const communication = await this.transaction.run(async () => {
+      await this.images.lockCommunication(command.communicationId);
+      const draft = await loadCommunication(
+        this.communications,
+        command.communicationId,
+        command.condominiumId,
+      );
+      draft.publish(this.clock.now());
+      await this.communications.save(draft);
+      return draft;
+    });
     await this.events.publishAll(communication.pullDomainEvents());
     return communication;
   }

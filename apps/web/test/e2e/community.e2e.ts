@@ -11,6 +11,9 @@ import { apiSession, apiUrl, confirmDialog, signedIn } from './support/flows';
 const run = `${Date.now() % 1_000_000}`;
 const TITLE = `Aviso Web ${run}`;
 const UNIT_IDENTIFIER = `WV${run}`;
+// PNG de 1 pixel: decodifica no navegador, então passa pelo preparo da imagem como uma foto real.
+const PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 // Os passos dependem um do outro: o comunicado publicado é o que gera a notificação lida depois.
 test.describe.configure({ mode: 'serial' });
@@ -66,6 +69,12 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
 
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
     await expect(page.getByText('Rascunho')).toBeVisible();
+    await page.getByLabel('Escolher imagens').setInputFiles({
+      name: 'aviso.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(PIXEL_PNG, 'base64'),
+    });
+    await expect(page.getByRole('img', { name: 'Imagem 1 do comunicado' })).toBeVisible();
     await page.getByRole('button', { name: 'Publicar' }).click();
     await page.getByRole('button', { name: 'Publicar agora' }).click();
     await expect(page.getByText(/Publicado em/)).toBeVisible();
@@ -102,6 +111,8 @@ test.describe('Comunicados, notificações e veículos no navegador', () => {
     await page.getByRole('link', { name: new RegExp(TITLE) }).click();
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
     await expect(page.getByText('A água será desligada amanhã das 9h às 12h.')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Imagem 1 do comunicado' })).toBeVisible();
+    await expect(page.getByLabel('Escolher imagens')).toHaveCount(0);
 
     await expect(nav.getByRole('link', { name: 'Notificações', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sem notificações novas' })).toBeVisible();
