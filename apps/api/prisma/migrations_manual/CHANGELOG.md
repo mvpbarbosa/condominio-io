@@ -75,3 +75,11 @@ porque cadastrar a mesma placa duas vezes na mesma unidade é sempre erro de dig
 repetido, e o índice barra também a corrida entre dois cadastros simultâneos. A mesma placa em
 outra unidade continua permitida: carro compartilhado entre duas unidades existe. A vaga ganhou
 `updated_at`, porque a unidade dela muda depois da criação, e índice por unidade (ADR-0022).
+
+## 20261022120000_password_reset
+
+`password_reset_tokens` guarda o pedido de recuperação de acesso por email: só o hash do token,
+único para a busca pelo link, a validade e o momento do uso. Não tem `tenant_id` pelo mesmo motivo
+de `refresh_tokens`: pertence ao usuário, que já é de um tenant, e nenhuma consulta parte do tenant.
+O uso e o pedido novo preenchem `used_at` em vez de apagar a linha, para o histórico de pedidos
+ficar consultável na investigação de abuso (ADR-0028).

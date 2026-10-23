@@ -39,6 +39,10 @@ export class PlatformInvitationsController {
     @Body() body: InviteManagerDto,
   ): Promise<CreatedInvitationResponseDto> {
     const result = await this.inviteManager.execute({ condominiumId, ...body });
-    return { ...toInvitationResponse(result.invitation), token: result.token };
+    return {
+      ...toInvitationResponse(result.invitation),
+      token: result.token,
+      emailSent: result.emailSent,
+    };
   }
 }

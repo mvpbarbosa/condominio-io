@@ -34,6 +34,28 @@ export class LoginDto {
   password!: string;
 }
 
+export class RequestPasswordResetDto {
+  @ApiProperty({ example: 'morador@condominio.io' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(254)
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Token do link enviado por email' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(512)
+  token!: string;
+
+  @ApiProperty({ minLength: MIN_PASSWORD_LENGTH, maxLength: MAX_PASSWORD_LENGTH })
+  @IsString()
+  @MinLength(MIN_PASSWORD_LENGTH)
+  @MaxLength(MAX_PASSWORD_LENGTH)
+  password!: string;
+}
+
 export class RefreshSessionDto {
   @ApiProperty({ description: 'Refresh token recebido no login' })
   @IsString()
