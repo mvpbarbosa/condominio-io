@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge, Card, LoadingState, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
@@ -20,7 +20,7 @@ export function CommunicationDetailView({ id }: { id: string }) {
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const communication = useCommunication(condominiumId, id);
   const publish = usePublishCommunication(condominiumId);
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
 
   if (communication.isPending) return <LoadingState />;
   if (!communication.data) {
@@ -68,19 +68,22 @@ export function CommunicationDetailView({ id }: { id: string }) {
             Editar
           </Link>
           {can('communication.publish') ? (
-            confirming ? (
-              <>
-                <span className="text-sm">Depois de publicado, o comunicado não muda mais.</span>
-                <Button loading={publish.isPending} onClick={() => publish.mutate(item.id)}>
-                  Publicar agora
-                </Button>
-                <Button variant="secondary" onClick={() => setConfirming(false)}>
-                  Não
-                </Button>
-              </>
-            ) : (
-              <Button onClick={() => setConfirming(true)}>Publicar</Button>
-            )
+            <Button
+              loading={publish.isPending}
+              onClick={() =>
+                void confirm({
+                  title: 'Publicar o comunicado?',
+                  description:
+                    'Quem está no público recebe a notificação, e depois de publicado o comunicado não muda mais.',
+                  confirmLabel: 'Publicar agora',
+                  tone: 'primary',
+                }).then((confirmed) => {
+                  if (confirmed) publish.mutate(item.id);
+                })
+              }
+            >
+              Publicar
+            </Button>
           ) : null}
         </div>
       ) : null}

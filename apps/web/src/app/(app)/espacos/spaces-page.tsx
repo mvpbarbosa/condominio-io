@@ -2,8 +2,8 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { useSpaceActions } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
@@ -35,7 +35,7 @@ function SpaceRow({
   busy: boolean;
   onStatus: (status: 'ACTIVE' | 'INACTIVE') => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const active = space.status === 'ACTIVE';
 
   return (
@@ -56,31 +56,22 @@ function SpaceRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Ativo' : 'Inativo'}</Badge>
-        {canUpdate && confirming ? (
-          <>
-            <span className="text-sm">Novas reservas deixam de ser aceitas. Desativar?</span>
-            <Button
-              size="sm"
-              variant="destructive"
-              loading={busy}
-              onClick={() => {
-                onStatus('INACTIVE');
-                setConfirming(false);
-              }}
-            >
-              Sim
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-              Não
-            </Button>
-          </>
-        ) : canUpdate ? (
+        {canUpdate ? (
           active ? (
             <Button
               size="sm"
               variant="secondary"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
+              loading={busy}
+              onClick={() =>
+                void confirm({
+                  title: `Desativar ${space.name}?`,
+                  description:
+                    'Novas reservas deixam de ser aceitas. As reservas já feitas continuam valendo.',
+                  confirmLabel: 'Desativar',
+                }).then((confirmed) => {
+                  if (confirmed) onStatus('INACTIVE');
+                })
+              }
             >
               Desativar
             </Button>

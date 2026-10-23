@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { type UnitOption, UnitLinkForm } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Checkbox } from '@/components/ui/form';
 import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { roleLabel } from '@/lib/admin-labels';
@@ -88,7 +89,7 @@ function MemberRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const active = member.status === 'ACTIVE';
 
   return (
@@ -110,25 +111,7 @@ function MemberRow({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={active ? 'success' : 'danger'}>{active ? 'Ativo' : 'Suspenso'}</Badge>
-          {confirming ? (
-            <>
-              <span className="text-sm">Suspender o acesso de {firstName(member.fullName)}?</span>
-              <Button
-                size="sm"
-                variant="destructive"
-                loading={busy}
-                onClick={() => {
-                  onStatus('suspend');
-                  setConfirming(false);
-                }}
-              >
-                Sim
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-                Não
-              </Button>
-            </>
-          ) : (
+          {
             <>
               {!editing ? (
                 <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -146,7 +129,16 @@ function MemberRow({
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => setConfirming(true)}
+                  onClick={() =>
+                    void confirm({
+                      title: `Suspender o acesso de ${firstName(member.fullName)}?`,
+                      description:
+                        'A pessoa deixa de entrar neste condomínio até ser reativada. Os papéis e o histórico continuam.',
+                      confirmLabel: 'Suspender',
+                    }).then((confirmed) => {
+                      if (confirmed) onStatus('suspend');
+                    })
+                  }
                 >
                   Suspender
                 </Button>
@@ -157,7 +149,7 @@ function MemberRow({
                 </Button>
               ) : null}
             </>
-          )}
+          }
         </div>
       </div>
       {editing ? (

@@ -5,7 +5,7 @@ import {
   E2E_PLAN_PREFIX,
   E2E_PLATFORM_EMAIL,
 } from '../../../api/test/e2e/support/fixtures';
-import { signIn, signedIn } from './support/flows';
+import { confirmDialog, signedIn, signIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 // Os prefixos são os que o seed apaga no começo de cada execução.
@@ -152,7 +152,7 @@ test.describe('Plataforma no navegador', () => {
   test('suspender o cliente tira o acesso de quem é dele', async ({ page, browser }) => {
     await openClient(page);
     await page.getByRole('button', { name: 'Suspender' }).click();
-    await page.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Suspender');
     await expect(page.getByText('Suspenso', { exact: true })).toBeVisible();
 
     const manager = await browser.newContext();

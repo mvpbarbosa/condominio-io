@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import { type UnitOption, UnitLinkForm, UnitRelationFields } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Checkbox, Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
@@ -37,7 +38,7 @@ function ResidentRow({
   onUnlink: () => void;
   onLink: (unitId: string, relationType: RelationType) => Promise<boolean>;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const [linking, setLinking] = useState(false);
   const unit = resident.blockName
     ? `${resident.blockName} · ${resident.unitIdentifier}`
@@ -58,34 +59,27 @@ function ResidentRow({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {open ? null : <Badge>Encerrado em {formatDateOnly(resident.endDate as string)}</Badge>}
-          {canUpdate && open && confirming ? (
-            <>
-              <span className="text-sm">
-                Encerrar o vínculo de {firstName(resident.fullName)} com a unidade {unit}?
-              </span>
-              <Button
-                size="sm"
-                variant="destructive"
-                loading={busy}
-                onClick={() => {
-                  onUnlink();
-                  setConfirming(false);
-                }}
-              >
-                Sim
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-                Não
-              </Button>
-            </>
-          ) : canUpdate && open ? (
+          {canUpdate && open ? (
             <>
               {!linking ? (
                 <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
                   Vincular a outra unidade
                 </Button>
               ) : null}
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busy}
+                onClick={() =>
+                  void confirm({
+                    title: 'Encerrar vínculo?',
+                    description: `${firstName(resident.fullName)} deixa de estar ligado(a) à unidade ${unit}. O vínculo continua no histórico.`,
+                    confirmLabel: 'Encerrar vínculo',
+                  }).then((confirmed) => {
+                    if (confirmed) onUnlink();
+                  })
+                }
+              >
                 Encerrar vínculo
               </Button>
             </>

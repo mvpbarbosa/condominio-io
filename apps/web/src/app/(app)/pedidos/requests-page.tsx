@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, Input } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
@@ -110,8 +111,25 @@ function RequestRow({
   busy: boolean;
   onReview: (decision: 'approve' | 'reject') => void;
 }) {
-  const [confirming, setConfirming] = useState<'approve' | 'reject'>();
+  const confirm = useConfirm();
   const status = REQUEST_STATUS[request.status];
+  const review = (decision: 'approve' | 'reject') =>
+    void confirm(
+      decision === 'approve'
+        ? {
+            title: 'Aprovar o pedido?',
+            description: 'A alteração é aplicada ao cadastro da pessoa na hora.',
+            confirmLabel: 'Aprovar',
+            tone: 'primary',
+          }
+        : {
+            title: 'Recusar o pedido?',
+            description: 'O cadastro continua como está, e quem pediu vê a recusa.',
+            confirmLabel: 'Recusar',
+          },
+    ).then((confirmed) => {
+      if (confirmed) onReview(decision);
+    });
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -131,41 +149,14 @@ function RequestRow({
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
         {canReview && request.status === 'PENDING' ? (
-          confirming ? (
-            <>
-              <span className="text-sm">
-                {confirming === 'approve' ? 'Aprovar e aplicar a alteração?' : 'Recusar o pedido?'}
-              </span>
-              <Button
-                size="sm"
-                variant={confirming === 'approve' ? 'primary' : 'destructive'}
-                loading={busy}
-                onClick={() => {
-                  onReview(confirming);
-                  setConfirming(undefined);
-                }}
-              >
-                Sim
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(undefined)}>
-                Não
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button size="sm" disabled={busy} onClick={() => setConfirming('approve')}>
-                Aprovar
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => setConfirming('reject')}
-              >
-                Recusar
-              </Button>
-            </>
-          )
+          <>
+            <Button size="sm" loading={busy} onClick={() => review('approve')}>
+              Aprovar
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => review('reject')}>
+              Recusar
+            </Button>
+          </>
         ) : null}
       </div>
     </li>

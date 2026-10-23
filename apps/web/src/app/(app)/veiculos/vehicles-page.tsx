@@ -3,6 +3,7 @@
 import { Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
@@ -21,7 +22,7 @@ function VehicleRow({
   busy: boolean;
   onRemove: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-2.5">
       <div>
@@ -30,36 +31,24 @@ function VehicleRow({
           {[vehicle.model, vehicle.color].filter(Boolean).join(' · ') || 'Sem descrição'}
         </p>
       </div>
-      {confirming ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">Remover este veículo?</span>
-          <Button
-            size="sm"
-            variant="destructive"
-            loading={busy}
-            onClick={() => {
-              onRemove();
-              setConfirming(false);
-            }}
-          >
-            Sim
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-            Não
-          </Button>
-        </div>
-      ) : (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          aria-label={`Remover ${vehicle.plate}`}
-          onClick={() => setConfirming(true)}
-        >
-          <Trash2 aria-hidden className="h-4 w-4" />
-          Remover
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        loading={busy}
+        aria-label={`Remover ${vehicle.plate}`}
+        onClick={() =>
+          void confirm({
+            title: `Remover o veículo ${vehicle.plate}?`,
+            description: 'Ele sai da lista da unidade. Para voltar, é preciso cadastrar de novo.',
+            confirmLabel: 'Remover',
+          }).then((confirmed) => {
+            if (confirmed) onRemove();
+          })
+        }
+      >
+        {busy ? null : <Trash2 aria-hidden className="h-4 w-4" />}
+        Remover
+      </Button>
     </li>
   );
 }

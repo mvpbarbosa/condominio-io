@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import {
@@ -19,10 +20,28 @@ import { actionsFor, filterFor, type ReservationTab } from '@/lib/reservation-ac
 import { formatPeriod, RESERVATION_STATUS } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const ACTION_LABELS: Record<ReservationAction, { label: string; confirm: string }> = {
-  approve: { label: 'Aprovar', confirm: 'Confirmar aprovação?' },
-  reject: { label: 'Recusar', confirm: 'Confirmar recusa?' },
-  cancel: { label: 'Cancelar', confirm: 'Confirmar cancelamento?' },
+const ACTION_LABELS: Record<
+  ReservationAction,
+  { label: string; title: string; description: string; confirm: string }
+> = {
+  approve: {
+    label: 'Aprovar',
+    title: 'Aprovar a reserva?',
+    description: 'A reserva fica confirmada e quem pediu recebe o aviso.',
+    confirm: 'Aprovar',
+  },
+  reject: {
+    label: 'Recusar',
+    title: 'Recusar a reserva?',
+    description: 'O horário volta a ficar livre e quem pediu recebe o aviso.',
+    confirm: 'Recusar',
+  },
+  cancel: {
+    label: 'Cancelar',
+    title: 'Cancelar a reserva?',
+    description: 'O horário volta a ficar livre. Isso não pode ser desfeito.',
+    confirm: 'Cancelar reserva',
+  },
 };
 
 function ReservationRow({
@@ -42,7 +61,7 @@ function ReservationRow({
   onAction: (action: ReservationAction) => void;
   busy: boolean;
 }) {
-  const [confirming, setConfirming] = useState<ReservationAction>();
+  const confirm = useConfirm();
   const status = RESERVATION_STATUS[reservation.status];
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -56,37 +75,27 @@ function ReservationRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
-        {confirming ? (
-          <>
-            <span className="text-sm">{ACTION_LABELS[confirming].confirm}</span>
-            <Button
-              size="sm"
-              variant={confirming === 'approve' ? 'primary' : 'destructive'}
-              loading={busy}
-              onClick={() => {
-                onAction(confirming);
-                setConfirming(undefined);
-              }}
-            >
-              Sim
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConfirming(undefined)}>
-              Não
-            </Button>
-          </>
-        ) : (
-          actions.map((action) => (
-            <Button
-              key={action}
-              size="sm"
-              variant={action === 'approve' ? 'primary' : 'secondary'}
-              disabled={busy}
-              onClick={() => setConfirming(action)}
-            >
-              {ACTION_LABELS[action].label}
-            </Button>
-          ))
-        )}
+        {actions.map((action) => (
+          <Button
+            key={action}
+            size="sm"
+            variant={action === 'approve' ? 'primary' : 'secondary'}
+            disabled={busy}
+            onClick={() =>
+              void confirm({
+                title: ACTION_LABELS[action].title,
+                description: `${spaceName}, ${formatPeriod(reservation.startAt, reservation.endAt, timeZone)}. ${ACTION_LABELS[action].description}`,
+                confirmLabel: ACTION_LABELS[action].confirm,
+                cancelLabel: 'Voltar',
+                tone: action === 'approve' ? 'primary' : 'destructive',
+              }).then((confirmed) => {
+                if (confirmed) onAction(action);
+              })
+            }
+          >
+            {ACTION_LABELS[action].label}
+          </Button>
+        ))}
       </div>
     </li>
   );
