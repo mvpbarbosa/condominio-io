@@ -5,6 +5,7 @@ import {
   E2E_PLAN_PREFIX,
   E2E_PLATFORM_EMAIL,
 } from '../../../api/test/e2e/support/fixtures';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 import { confirmDialog, signedIn, signIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
@@ -12,7 +13,7 @@ const run = `${Date.now() % 1_000_000}`;
 const PLAN = `${E2E_PLAN_PREFIX} Web ${run}`;
 const CLIENT = `${E2E_ONBOARDING_PREFIX} Web ${run}`;
 const CONDOMINIUM = `Residencial Web ${run}`;
-const MANAGER = `Síndica Web ${run}`;
+const MANAGER = `Administradora Web ${run}`;
 const MANAGER_EMAIL = `sindica-web-${run}@condominio.io`;
 const MANAGER_PASSWORD = 'senha-da-sindica-1';
 
@@ -114,7 +115,7 @@ test.describe('Plataforma no navegador', () => {
     ).toBeVisible();
   });
 
-  test('E2E-01: o síndico convidado pela plataforma entra no condomínio novo', async ({
+  test('E2E-01: o administrador convidado pela plataforma entra no condomínio novo', async ({
     page,
     browser,
   }) => {
@@ -123,11 +124,12 @@ test.describe('Plataforma no navegador', () => {
       .getByRole('list', { name: 'Condomínios do cliente' })
       .getByRole('listitem')
       .filter({ hasText: CONDOMINIUM });
-    await condominium.getByRole('button', { name: 'Convidar síndico' }).click();
-    await condominium.getByLabel('Nome do síndico').fill(MANAGER);
-    await condominium.getByLabel('Email do síndico').fill(MANAGER_EMAIL);
+    await condominium.getByRole('button', { name: 'Convidar administrador' }).click();
+    await condominium.getByLabel('Nome do administrador').fill(MANAGER);
+    await condominium.getByLabel('Email do administrador').fill(MANAGER_EMAIL);
+    await condominium.getByLabel('CPF do administrador').fill(uniqueCpf());
     await condominium.getByRole('button', { name: 'Enviar convite' }).click();
-    const link = await condominium.getByLabel('Link do convite do síndico').inputValue();
+    const link = await condominium.getByLabel('Link do convite do administrador').inputValue();
 
     const manager = await browser.newContext();
     try {
@@ -137,7 +139,7 @@ test.describe('Plataforma no navegador', () => {
       await managerPage.getByLabel('Repita a senha').fill(MANAGER_PASSWORD);
       await managerPage.getByRole('button', { name: 'Ativar acesso' }).click();
 
-      await expect(managerPage.getByRole('heading', { name: 'Olá, Síndica' })).toBeVisible();
+      await expect(managerPage.getByRole('heading', { name: 'Olá, Administradora' })).toBeVisible();
       await expect(managerPage.getByRole('main').getByText(CONDOMINIUM)).toBeVisible();
       await expect(
         managerPage

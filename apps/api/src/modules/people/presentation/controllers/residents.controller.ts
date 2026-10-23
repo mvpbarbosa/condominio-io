@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -14,6 +16,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -34,6 +37,7 @@ import { PermissionsGuard } from '../../../identity/presentation/guards/permissi
 import { RequirePermissions } from '../../../identity/presentation/require-permissions.decorator';
 import type { ResidentRow } from '../../application/ports/resident-query';
 import { CreateResidentUseCase } from '../../application/use-cases/create-resident.use-case';
+import { FindResidentByCpfUseCase } from '../../application/use-cases/find-resident-by-cpf.use-case';
 import { LinkPersonToUnitUseCase } from '../../application/use-cases/link-person-to-unit.use-case';
 import { ListResidentsUseCase } from '../../application/use-cases/list-residents.use-case';
 import { UnlinkPersonFromUnitUseCase } from '../../application/use-cases/unlink-person-from-unit.use-case';
@@ -43,7 +47,9 @@ import {
   CreateResidentDto,
   LinkUnitDto,
   ListResidentsQueryDto,
+  LookupResidentDto,
   PaginatedResidentsResponseDto,
+  ResidentMatchResponseDto,
   PersonUnitResponseDto,
   ResidentResponseDto,
   UnlinkUnitDto,
@@ -82,6 +88,7 @@ export class ResidentsController {
     private readonly listResidents: ListResidentsUseCase,
     private readonly linkPersonToUnit: LinkPersonToUnitUseCase,
     private readonly unlinkPersonFromUnit: UnlinkPersonFromUnitUseCase,
+    private readonly findResidentByCpf: FindResidentByCpfUseCase,
   ) {}
 
   @Post()
@@ -106,6 +113,25 @@ export class ResidentsController {
       startDate: fromDateOnly(body.startDate),
     });
     return toLinkResponse(result.link);
+  }
+
+  // POST para o CPF ir no corpo, e não na URL, que fica em log de proxy e de navegador.
+  @Post('lookup')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PERMISSIONS.residentCreate)
+  @ApiOperation({ summary: 'Procura pelo CPF quem tem vínculo aberto neste condomínio' })
+  @ApiOkResponse({ type: ResidentMatchResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  lookup(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Body() body: LookupResidentDto,
+  ): Promise<ResidentMatchResponseDto> {
+    return this.findResidentByCpf.execute({
+      tenantId: user.tenantId,
+      condominiumId: condominium.condominiumId,
+      cpf: body.cpf,
+    });
   }
 
   @Get()

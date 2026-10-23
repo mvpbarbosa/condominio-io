@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPrisma, E2E_EMAIL, E2E_SINDICO_EMAIL, loadAuthFixtures } from './support/fixtures';
 import { authHeaders, login } from './support/session';
+import { uniqueCpf } from './support/cpf';
 
 interface InvitationBody {
   id: string;
@@ -116,7 +117,7 @@ test.describe('Convite e primeiro acesso', () => {
 
     const response = await request.post('/api/v1/invitations', {
       headers: authHeaders(morador, condominiumId),
-      data: { fullName: 'Não Deveria', email: guestEmail('sem-permissao') },
+      data: { fullName: 'Não Deveria', email: guestEmail('sem-permissao'), cpf: uniqueCpf() },
     });
 
     expect(response.status()).toBe(403);
@@ -127,7 +128,7 @@ test.describe('Convite e primeiro acesso', () => {
 
     const response = await request.post('/api/v1/invitations', {
       headers: authHeaders(sindico),
-      data: { fullName: 'Sem Contexto', email: guestEmail('sem-contexto') },
+      data: { fullName: 'Sem Contexto', email: guestEmail('sem-contexto'), cpf: uniqueCpf() },
     });
 
     expect(response.status()).toBe(400);
@@ -138,7 +139,7 @@ test.describe('Convite e primeiro acesso', () => {
 
     const response = await request.post('/api/v1/invitations', {
       headers: authHeaders(sindico, condominiumId),
-      data: { fullName: 'Morador Repetido', email: E2E_EMAIL },
+      data: { fullName: 'Morador Repetido', email: E2E_EMAIL, cpf: uniqueCpf() },
     });
 
     expect(response.status()).toBe(409);
@@ -160,7 +161,7 @@ test.describe('Convite e primeiro acesso', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const created = await request.post('/api/v1/invitations', {
       headers: authHeaders(sindico, condominiumId),
-      data: { fullName: 'Convidado Senha', email: guestEmail('senha') },
+      data: { fullName: 'Convidado Senha', email: guestEmail('senha'), cpf: uniqueCpf() },
     });
     const invitation = (await created.json()) as InvitationBody;
 
@@ -177,7 +178,7 @@ test.describe('Convite e primeiro acesso', () => {
     const headers = authHeaders(sindico, condominiumId);
     const created = await request.post('/api/v1/invitations', {
       headers,
-      data: { fullName: 'Convidado Expirado', email: guestEmail('expirado') },
+      data: { fullName: 'Convidado Expirado', email: guestEmail('expirado'), cpf: uniqueCpf() },
     });
     const invitation = (await created.json()) as InvitationBody;
 

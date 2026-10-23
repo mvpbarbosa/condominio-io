@@ -1,8 +1,9 @@
 'use client';
 
-import { Copy } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { type CreatedInvite, InvitationNotice } from '@/components/invitation-notice';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
@@ -13,68 +14,22 @@ import {
   useInvitations,
   useRoles,
 } from '@/lib/api/admin';
-import { errorMessage } from '@/lib/api/client';
+import { ApiError, errorMessage } from '@/lib/api/client';
 import { useBlocks } from '@/lib/api/community';
-import { type RelationType, useResidentActions, useUnitRows } from '@/lib/api/people';
+import {
+  type RelationType,
+  type ResidentMatch,
+  useResidentActions,
+  useResidentLookup,
+  useUnitRows,
+} from '@/lib/api/people';
 import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
-import { formatDateTime } from '@/lib/format';
+import { firstName, formatDateTime } from '@/lib/format';
 import { isValidCpf, maskCpf, onlyDigits } from '@/lib/masks';
-import { RELATION_TYPES } from '@/lib/people-labels';
+import { RELATION_TYPES, relationLabel } from '@/lib/people-labels';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface Created {
-  name: string;
-  email: string;
-  link: string;
-  emailSent: boolean;
-  linkFailure?: string;
-}
-
-function SharedLink({ created }: { created: Created }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(created.link);
-      setCopied(true);
-    } catch {
-      // Sem acesso à área de transferência: o campo segue selecionável para copiar à mão.
-      setCopied(false);
-    }
-  };
-
-  return (
-    <Alert tone="success">
-      <div className="flex flex-col gap-3">
-        <p>
-          {created.emailSent
-            ? `Convite criado para ${created.name} e enviado para ${created.email}. Se o email não chegar, envie o link abaixo: ele só aparece agora.`
-            : `Convite criado para ${created.name}. Envie o link abaixo para a pessoa definir a senha: ele só aparece agora.`}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            aria-label="Link do convite"
-            readOnly
-            value={created.link}
-            className="min-w-0 flex-1 font-mono text-xs"
-            onFocus={(event) => event.target.select()}
-          />
-          <Button variant="secondary" onClick={() => void copy()}>
-            <Copy aria-hidden className="h-4 w-4" />
-            {copied ? 'Copiado' : 'Copiar link'}
-          </Button>
-        </div>
-        {created.linkFailure ? (
-          <p className="text-destructive">
-            A unidade não foi vinculada: {created.linkFailure} Depois do aceite, vincule em Membros.
-          </p>
-        ) : null}
-      </div>
-    </Alert>
-  );
-}
 
 export function InvitationsPage() {
   const { membership, can } = useCondominium();
@@ -83,12 +38,15 @@ export function InvitationsPage() {
   // Convidar já com papel é atribuir papel, que a API só aceita de quem tem role.manage.
   const assignsRoles = can('role.manage');
   const linksUnits = can('resident.update');
+  const looksUp = can('resident.create');
   const invitations = useInvitations(condominiumId);
   const roles = useRoles(condominiumId, assignsRoles);
-  const blocks = useBlocks(condominiumId, linksUnits);
+  const blocks = useBlocks(condominiumId, linksUnits || looksUp);
   const units = useUnitRows(condominiumId, linksUnits);
   const invite = useCreateInvitation(condominiumId);
+  const { mutateAsync: lookupResident } = useResidentLookup(condominiumId);
   const { link } = useResidentActions(condominiumId);
+  const confirm = useConfirm();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -98,12 +56,42 @@ export function InvitationsPage() {
   const [relationType, setRelationType] = useState<RelationType>('RESIDENT');
   const [errors, setErrors] = useState<{ fullName?: string; email?: string; cpf?: string }>({});
   const [failure, setFailure] = useState<string>();
-  const [created, setCreated] = useState<Created>();
+  const [created, setCreated] = useState<CreatedInvite>();
+  // Resultado da busca para o CPF que está no campo: null é "sem cadastro neste condomínio".
+  const [lookup, setLookup] = useState<{ cpf: string; match: ResidentMatch | null }>();
 
+  const cpfDigits = onlyDigits(cpf);
+  const match = lookup?.cpf === cpfDigits ? lookup.match : undefined;
   const defaultRoleId = roles.data?.find((role) => role.name === 'morador')?.id ?? '';
   const chosenRoleId = roleId || defaultRoleId;
   const roleNames = new Map(roles.data?.map((role) => [role.id, roleLabel(role.name)]));
   const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
+  const matchUnits = match
+    ? match.units
+        .map((unit) => `${unitLabel(unit, blockNames)} (${relationLabel(unit.relationType)})`)
+        .join(', ')
+    : '';
+
+  // Com o CPF completo, procura quem já está em Moradores e completa o nome, para o acesso cair
+  // nesse cadastro em vez de criar outra pessoa.
+  useEffect(() => {
+    if (!looksUp || !isValidCpf(cpfDigits)) return;
+    let current = true;
+    lookupResident(cpfDigits)
+      .then((found) => {
+        if (!current) return;
+        setLookup({ cpf: cpfDigits, match: found });
+        setFullName(found.fullName);
+      })
+      .catch((error: unknown) => {
+        if (current && error instanceof ApiError && error.status === 404) {
+          setLookup({ cpf: cpfDigits, match: null });
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [cpfDigits, looksUp, lookupResident]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -111,17 +99,35 @@ export function InvitationsPage() {
     const next = {
       fullName: fullName.trim().length < 2 ? 'Informe o nome completo.' : undefined,
       email: EMAIL.test(email.trim()) ? undefined : 'Informe um email válido.',
-      cpf: cpf && !isValidCpf(cpf) ? 'CPF inválido. Confira os números.' : undefined,
+      cpf: !cpf
+        ? 'Informe o CPF: todo acesso ao app tem CPF.'
+        : isValidCpf(cpf)
+          ? undefined
+          : 'CPF inválido. Confira os números.',
     };
     setErrors(next);
     if (next.fullName || next.email || next.cpf) return;
+
+    // Papel de gestão dado por engano é acesso demais: a escolha é confirmada antes do envio.
+    const role = roles.data?.find((item) => item.id === chosenRoleId);
+    if (assignsRoles && role && role.name !== 'morador') {
+      const confirmed = await confirm({
+        title: `Convidar ${firstName(fullName.trim())} como ${roleLabel(role.name)}?`,
+        description: match
+          ? `${match.fullName} já está em Moradores (${matchUnits}). Com este papel, a pessoa também passa a gerir o condomínio. Para quem só mora aqui, escolha Morador.`
+          : 'O papel define o que a pessoa pode fazer no condomínio. Para quem só mora aqui, escolha Morador.',
+        confirmLabel: 'Convidar',
+        tone: 'primary',
+      });
+      if (!confirmed) return;
+    }
 
     let invitation: CreatedInvitation;
     try {
       invitation = await invite.mutateAsync({
         fullName: fullName.trim(),
         email: email.trim(),
-        ...(cpf ? { cpf: onlyDigits(cpf) } : {}),
+        cpf: cpfDigits,
         ...(assignsRoles && chosenRoleId ? { roleId: chosenRoleId } : {}),
       });
     } catch (error) {
@@ -156,35 +162,29 @@ export function InvitationsPage() {
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">Convites</h1>
 
-      {created ? <SharedLink key={created.link} created={created} /> : null}
+      {created ? <InvitationNotice key={created.link} created={created} /> : null}
 
       <Card>
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
-          <CardTitle>Convidar pessoa</CardTitle>
+          <div>
+            <CardTitle>Convidar pessoa</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Para quem mora aqui, o jeito mais simples é informar o email no cadastro em Moradores:
+              o convite sai junto, como morador. Aqui é para dar acesso a quem já está cadastrado ou
+              a quem vai ajudar a gerir o condomínio.
+            </p>
+          </div>
           {failure ? <Alert tone="error">{failure}</Alert> : null}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nome completo" htmlFor="invite-name" error={errors.fullName}>
-              <Input
-                id="invite-name"
-                value={fullName}
-                aria-invalid={Boolean(errors.fullName)}
-                onChange={(event) => setFullName(event.target.value)}
-              />
-            </Field>
-            <Field label="Email" htmlFor="invite-email" error={errors.email}>
-              <Input
-                id="invite-email"
-                type="email"
-                value={email}
-                aria-invalid={Boolean(errors.email)}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
             <Field
               label="CPF"
               htmlFor="invite-cpf"
               error={errors.cpf}
-              hint="Opcional. Com o CPF de quem já está em Moradores, o acesso fica ligado a esse cadastro."
+              hint={
+                looksUp
+                  ? 'Com o CPF de quem já está em Moradores, o nome se completa e o acesso fica ligado a esse cadastro.'
+                  : 'Obrigatório para todo acesso ao app.'
+              }
             >
               <MaskedInput
                 id="invite-cpf"
@@ -194,6 +194,35 @@ export function InvitationsPage() {
                 value={cpf}
                 aria-invalid={Boolean(errors.cpf)}
                 onValueChange={setCpf}
+              />
+            </Field>
+            <Field label="Nome completo" htmlFor="invite-name" error={errors.fullName}>
+              <Input
+                id="invite-name"
+                value={fullName}
+                aria-invalid={Boolean(errors.fullName)}
+                onChange={(event) => setFullName(event.target.value)}
+              />
+            </Field>
+            {match ? (
+              <div className="sm:col-span-2">
+                <Alert>
+                  Cadastro encontrado: {match.fullName}, {matchUnits}. O convite liga o acesso a
+                  este cadastro.
+                </Alert>
+              </div>
+            ) : match === null ? (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Ninguém com este CPF em Moradores neste condomínio: o convite cria o cadastro.
+              </p>
+            ) : null}
+            <Field label="Email" htmlFor="invite-email" error={errors.email}>
+              <Input
+                id="invite-email"
+                type="email"
+                value={email}
+                aria-invalid={Boolean(errors.email)}
+                onChange={(event) => setEmail(event.target.value)}
               />
             </Field>
             {assignsRoles ? (

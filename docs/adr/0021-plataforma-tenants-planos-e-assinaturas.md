@@ -56,7 +56,8 @@ No máximo uma assinatura não cancelada por tenant: a checagem de aplicação r
 
 `POST /platform/condominiums/:condominiumId/invitations` cria o convite no tenant do condomínio com
 o papel `sindico`, usando o convite com papel do ADR-0020. A plataforma não ganha membership nem
-acesso ao condomínio (RN-071/072): o síndico que aceita é quem passa a administrar.
+acesso ao condomínio (RN-071/072): o síndico que aceita é quem passa a administrar. Desde o
+ADR-0030, quem a plataforma convida é o primeiro administrador.
 
 ### 6. Tudo auditado
 

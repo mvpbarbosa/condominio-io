@@ -31,10 +31,12 @@ import { formatDate } from '@/lib/format';
 import {
   isValidCep,
   isValidCnpj,
+  isValidCpf,
   isValidPhone,
   type Mask,
   maskCep,
   maskCnpj,
+  maskCpf,
   maskPhone,
   maskUf,
   onlyDigits,
@@ -262,6 +264,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
   const [open, setOpen] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [cpf, setCpf] = useState('');
   const [failure, setFailure] = useState<string>();
   const [link, setLink] = useState<string>();
   const [emailedTo, setEmailedTo] = useState<string>();
@@ -274,11 +277,16 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
       setFailure('Informe o nome completo e um email válido.');
       return;
     }
+    if (!isValidCpf(cpf)) {
+      setFailure('Informe um CPF válido: todo acesso ao app tem CPF.');
+      return;
+    }
     try {
       const invitation = await actions.inviteManager.mutateAsync({
         condominiumId,
         fullName: fullName.trim(),
         email: email.trim(),
+        cpf: onlyDigits(cpf),
       });
       setLink(invitationLink(window.location.origin, invitation.token));
       setEmailedTo(invitation.emailSent ? email.trim() : undefined);
@@ -304,12 +312,12 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
           <div className="flex flex-col gap-2">
             <p>
               {emailedTo
-                ? `Convite do síndico criado e enviado para ${emailedTo}. Se o email não chegar, envie o link: ele só aparece agora.`
-                : 'Convite do síndico criado. Envie o link: ele só aparece agora.'}
+                ? `Convite do administrador criado e enviado para ${emailedTo}. Se o email não chegar, envie o link: ele só aparece agora.`
+                : 'Convite do administrador criado. Envie o link: ele só aparece agora.'}
             </p>
             <div className="flex flex-wrap gap-2">
               <Input
-                aria-label="Link do convite do síndico"
+                aria-label="Link do convite do administrador"
                 readOnly
                 value={link}
                 className="min-w-0 flex-1 font-mono text-xs"
@@ -331,7 +339,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
         >
           {failure ? <Alert tone="error">{failure}</Alert> : null}
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Nome do síndico" htmlFor={`manager-name-${condominiumId}`}>
+            <Field label="Nome do administrador" htmlFor={`manager-name-${condominiumId}`}>
               <Input
                 id={`manager-name-${condominiumId}`}
                 className="w-56"
@@ -339,13 +347,24 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
                 onChange={(event) => setFullName(event.target.value)}
               />
             </Field>
-            <Field label="Email do síndico" htmlFor={`manager-email-${condominiumId}`}>
+            <Field label="Email do administrador" htmlFor={`manager-email-${condominiumId}`}>
               <Input
                 id={`manager-email-${condominiumId}`}
                 type="email"
                 className="w-64"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+            <Field label="CPF do administrador" htmlFor={`manager-cpf-${condominiumId}`}>
+              <MaskedInput
+                id={`manager-cpf-${condominiumId}`}
+                inputMode="numeric"
+                placeholder="000.000.000-00"
+                className="w-44"
+                mask={maskCpf}
+                value={cpf}
+                onValueChange={setCpf}
               />
             </Field>
             <Button type="submit" size="sm" loading={actions.inviteManager.isPending}>
@@ -358,7 +377,7 @@ function InviteManager({ condominiumId, actions }: { condominiumId: string; acti
         </form>
       ) : (
         <Button size="sm" variant="secondary" className="self-start" onClick={() => setOpen(true)}>
-          Convidar síndico
+          Convidar administrador
         </Button>
       )}
     </div>

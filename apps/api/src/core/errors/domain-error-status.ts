@@ -64,6 +64,8 @@ const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   AUDIENCE_TARGET_NOT_FOUND: HttpStatus.BAD_REQUEST,
   NOTIFICATION_NOT_FOUND: HttpStatus.NOT_FOUND,
   EMAIL_ALREADY_REGISTERED: HttpStatus.CONFLICT,
+  INVITATION_CPF_MISMATCH: HttpStatus.CONFLICT,
+  PERSON_ALREADY_HAS_ACCESS: HttpStatus.CONFLICT,
   // Convite inválido e convite expirado respondem 400 com codes distintos: a rota é pública e
   // não deve virar oráculo de tokens existentes.
   INVITATION_INVALID: HttpStatus.BAD_REQUEST,

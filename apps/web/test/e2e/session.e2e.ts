@@ -7,6 +7,7 @@ import {
   loadAuthFixtures,
 } from '../../../api/test/e2e/support/fixtures';
 import { apiSession, apiUrl, signIn } from './support/flows';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 
 test.describe('Sessão no navegador', () => {
   test('E2E-01: morador entra e chega ao painel do condomínio', async ({ page }) => {
@@ -78,7 +79,11 @@ test.describe('Sessão no navegador', () => {
     const token = await apiSession(request, E2E_SINDICO_EMAIL);
     const invitation = await request.post(apiUrl('invitations'), {
       headers: { authorization: `Bearer ${token}`, 'x-condominium-id': condominiumId },
-      data: { fullName: 'Convidada Web', email: `convidada-web-${Date.now()}@condominio.io` },
+      data: {
+        fullName: 'Convidada Web',
+        email: `convidada-web-${Date.now()}@condominio.io`,
+        cpf: uniqueCpf(),
+      },
     });
     expect(invitation.status()).toBe(201);
     const { token: invitationToken } = (await invitation.json()) as { token: string };

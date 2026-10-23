@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 import { E2E_EMAIL, E2E_SINDICO_EMAIL } from '../../../api/test/e2e/support/fixtures';
 import { confirmDialog, signedIn } from './support/flows';
 
@@ -46,10 +47,14 @@ test.describe('Administração no navegador', () => {
     await signedIn(page, E2E_SINDICO_EMAIL);
     await openFromMenu(page, 'Convites');
 
+    await page.getByLabel('CPF').fill(uniqueCpf());
     await page.getByLabel('Nome completo').fill(GUEST_NAME);
     await page.getByLabel('Email').fill(GUEST_EMAIL);
     await page.getByLabel('Papel').selectOption({ label: ROLE });
     await page.getByRole('button', { name: 'Convidar' }).click();
+    // Papel além de morador é confirmado antes: é acesso de gestão.
+    await expect(page.getByRole('dialog')).toContainText(`como ${ROLE}`);
+    await confirmDialog(page, 'Convidar');
     const link = await page.getByLabel('Link do convite').inputValue();
     await expect(page.getByRole('main').getByText(GUEST_EMAIL, { exact: true })).toBeVisible();
 

@@ -9,6 +9,7 @@ import {
   E2E_SINDICO_EMAIL,
 } from './support/fixtures';
 import { authHeaders, login, type Session } from './support/session';
+import { uniqueCpf } from './support/cpf';
 
 interface TenantBody {
   id: string;
@@ -115,14 +116,14 @@ test.describe('Plataforma SaaS', () => {
     });
   });
 
-  test('plataforma convida o primeiro síndico, que entra administrando o condomínio', async ({
+  test('plataforma convida o primeiro administrador, que entra gerindo o condomínio', async ({
     request,
   }) => {
     const invitation = await request.post(
       `/api/v1/platform/condominiums/${condominiumId}/invitations`,
       {
         headers: authHeaders(platform),
-        data: { fullName: 'Síndica Onboarding', email: managerEmail },
+        data: { fullName: 'Administradora Onboarding', email: managerEmail, cpf: uniqueCpf() },
       },
     );
     expect(invitation.status()).toBe(201);
@@ -142,7 +143,7 @@ test.describe('Plataforma SaaS', () => {
     const { data } = (await members.json()) as {
       data: { email: string; roles: { name: string }[] }[];
     };
-    expect(data).toMatchObject([{ email: managerEmail, roles: [{ name: 'sindico' }] }]);
+    expect(data).toMatchObject([{ email: managerEmail, roles: [{ name: 'administrador' }] }]);
 
     // A plataforma cria e convida, mas não entra no condomínio (RN-071/072).
     const outsider = await request.get('/api/v1/members', {

@@ -14,6 +14,7 @@ import {
 } from '../../domain/errors';
 import type { PersonView } from '../ports/person-directory';
 import { CreateResidentUseCase } from './create-resident.use-case';
+import { FindResidentByCpfUseCase } from './find-resident-by-cpf.use-case';
 import { LinkPersonToUnitUseCase } from './link-person-to-unit.use-case';
 import { ListResidentsUseCase } from './list-residents.use-case';
 import {
@@ -245,5 +246,59 @@ describe('ListResidentsUseCase', () => {
 
     expect(query.lastFilter?.allowedUnitIds).toBeNull();
     expect(query.lastFilter?.includeEnded).toBe(true);
+  });
+});
+
+describe('FindResidentByCpfUseCase', () => {
+  const lookup = (links: ReturnType<typeof linkFor>[]) =>
+    new FindResidentByCpfUseCase(
+      new InMemoryPersonDirectory(
+        [
+          {
+            id: 'person-1',
+            tenantId: 'tenant-1',
+            fullName: 'Maria da Silva',
+            phone: '+5511987654321',
+          },
+        ],
+        { '39053344705': 'person-1' },
+      ),
+      new InMemoryPersonUnitRepository(links),
+      new InMemoryUnitDirectory(UNITS),
+    );
+  const command = { tenantId: 'tenant-1', condominiumId: 'cond-1', cpf: CPF };
+
+  it('acha pelo CPF quem tem vínculo aberto aqui, só com as unidades deste condomínio', async () => {
+    const ended = linkFor('person-1', 'unit-2', RelationType.Owner);
+    ended.end(new Date('2026-06-01T00:00:00Z'));
+    const useCase = lookup([
+      linkFor('person-1', 'unit-1', RelationType.Resident),
+      ended,
+      linkFor('person-1', 'unit-9', RelationType.Owner),
+    ]);
+
+    expect(await useCase.execute(command)).toEqual({
+      personId: 'person-1',
+      fullName: 'Maria da Silva',
+      phone: '+5511987654321',
+      units: [{ unitId: 'unit-1', identifier: 'unit-1', relationType: RelationType.Resident }],
+    });
+  });
+
+  it('quem só tem vínculo em outro condomínio do tenant responde como inexistente', async () => {
+    const useCase = lookup([linkFor('person-1', 'unit-9', RelationType.Resident)]);
+
+    await expect(useCase.execute(command)).rejects.toBeInstanceOf(ResidentNotFoundError);
+  });
+
+  it('CPF sem cadastro responde como inexistente, e CPF inválido é recusado', async () => {
+    const useCase = lookup([linkFor('person-1', 'unit-1', RelationType.Resident)]);
+
+    await expect(useCase.execute({ ...command, cpf: '529.982.247-25' })).rejects.toBeInstanceOf(
+      ResidentNotFoundError,
+    );
+    await expect(useCase.execute({ ...command, cpf: '123' })).rejects.toBeInstanceOf(
+      InvalidValueError,
+    );
   });
 });

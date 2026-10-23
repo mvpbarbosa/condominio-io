@@ -50,6 +50,7 @@ export interface AuthFixtures {
   userId: string;
   moradorRoleId: string;
   sindicoRoleId: string;
+  administradorRoleId: string;
   systemRoleId: string;
   otherCondominiumId: string;
 }
@@ -198,6 +199,12 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     SYSTEM_ROLES.sindico,
     DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.sindico],
   );
+  const administradorRoleId = await createRole(
+    prisma,
+    condominium.id,
+    SYSTEM_ROLES.administrador,
+    DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.administrador],
+  );
   const systemRoleId = await createRole(
     prisma,
     condominium.id,
@@ -213,12 +220,17 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     fullName: E2E_PERSON_NAME,
     roleId: moradorRoleId,
   });
-  await createAccount(prisma, {
+  // O síndico do E2E também é o administrador do cliente: os testes de papéis e membros precisam
+  // de role.manage, que o síndico sozinho não tem (ADR-0030).
+  const sindico = await createAccount(prisma, {
     tenantId: tenant.id,
     condominiumId: condominium.id,
     email: E2E_SINDICO_EMAIL,
     fullName: 'Síndico E2E',
     roleId: sindicoRoleId,
+  });
+  await prisma.membershipRole.create({
+    data: { membershipId: sindico.membershipId, roleId: administradorRoleId },
   });
   await createAccount(prisma, {
     tenantId: tenant.id,
@@ -257,6 +269,7 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     userId: morador.userId,
     moradorRoleId,
     sindicoRoleId,
+    administradorRoleId,
     systemRoleId,
     otherCondominiumId: otherCondominium.id,
   };
@@ -330,6 +343,7 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     userId: user.id,
     moradorRoleId: await roleId(SYSTEM_ROLES.morador),
     sindicoRoleId: await roleId(SYSTEM_ROLES.sindico),
+    administradorRoleId: await roleId(SYSTEM_ROLES.administrador),
     systemRoleId: await roleId(E2E_SYSTEM_ROLE_NAME),
     otherCondominiumId: otherCondominium.id,
   };

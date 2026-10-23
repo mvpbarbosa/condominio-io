@@ -83,3 +83,10 @@ outra unidade continua permitida: carro compartilhado entre duas unidades existe
 de `refresh_tokens`: pertence ao usuário, que já é de um tenant, e nenhuma consulta parte do tenant.
 O uso e o pedido novo preenchem `used_at` em vez de apagar a linha, para o histórico de pedidos
 ficar consultável na investigação de abuso (ADR-0028).
+
+## 20261023120000_administrador_acima_do_sindico
+
+Só dados, sem mudança de schema. O papel padrão `administrador` de cada condomínio recebe todas as
+permissões do condomínio, e o `sindico` padrão perde `role.manage` apenas onde já há administrador
+ativo com usuário ativo, para nenhum condomínio ficar sem quem gere papéis (RN-065). Papel criado
+pelo próprio condomínio não é tocado (ADR-0030).

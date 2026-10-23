@@ -36,6 +36,8 @@ const MESSAGES: Record<string, string> = {
   BLOCK_NOT_FOUND: 'Este bloco não existe mais. Atualize a página.',
   UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação neste bloco.',
   UNIT_BLOCK_REQUIRED: 'Este condomínio tem blocos: escolha o bloco da unidade.',
+  INVITATION_CPF_MISMATCH: 'Este email já tem um convite pendente com outro CPF.',
+  PERSON_ALREADY_HAS_ACCESS: 'A pessoa com este CPF já tem acesso ao app, com outro email.',
   UNIT_NOT_FOUND: 'Esta unidade não existe mais. Atualize a página.',
   PARKING_SPACE_IDENTIFIER_TAKEN: 'Já existe uma vaga com esta identificação.',
   PARKING_SPACE_NOT_FOUND: 'Esta vaga não existe mais. Atualize a página.',

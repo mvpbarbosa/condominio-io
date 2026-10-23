@@ -7,6 +7,8 @@ import { Person } from '../../domain/entities/person';
 import { UserStatus } from '../../domain/entities/user';
 import {
   EmailAlreadyRegisteredError,
+  InvitationCpfMismatchError,
+  PersonAlreadyHasAccessError,
   RoleAssignmentForbiddenError,
   RoleNotFoundError,
 } from '../../domain/errors';
@@ -69,6 +71,7 @@ const command = {
   condominiumId: 'cond-1',
   fullName: 'Maria da Silva',
   email: 'maria@exemplo.com',
+  cpf: CPF,
 };
 
 describe('CreateInvitationUseCase', () => {
@@ -128,13 +131,48 @@ describe('CreateInvitationUseCase', () => {
     expect(result.invitation.personId).toBe('person-2');
     expect(reinvite.users.saved).toEqual([pending]);
     expect(reinvite.people.saved).toEqual([person]);
+    expect(person.cpfLast4).toBe('4705');
+  });
+
+  it('exige CPF válido em todo convite', async () => {
+    await expect(
+      context.useCase.execute({ ...command, cpf: '123.456.789-00' }),
+    ).rejects.toBeInstanceOf(InvalidValueError);
+    expect(context.invitations.saved).toHaveLength(0);
+  });
+
+  it('reconvite com outro CPF é recusado, sem trocar o CPF de ninguém', async () => {
+    const pending = invitedUser();
+    const person = Person.restore('person-2', {
+      tenantId: 'tenant-1',
+      fullName: 'Convidado',
+      cpfLast4: '1111',
+    });
+    const reinvite = setup({ users: [pending], people: [person] });
+
+    await expect(
+      reinvite.useCase.execute({ ...command, email: 'convidado@condominio.io' }),
+    ).rejects.toBeInstanceOf(InvitationCpfMismatchError);
+    expect(person.cpfLast4).toBe('1111');
+  });
+
+  it('CPF de quem já tem acesso com outro email é recusado', async () => {
+    const person = Person.restore('person-9', { tenantId: 'tenant-1', fullName: 'Maria da Silva' });
+    const withAccess = setup({
+      users: [activeUser({ personId: 'person-9', email: 'maria.antiga@exemplo.com' })],
+    });
+    withAccess.people.registerCpfHash(`cpf:${Cpf.create(CPF).digits}`, person);
+
+    await expect(withAccess.useCase.execute(command)).rejects.toBeInstanceOf(
+      PersonAlreadyHasAccessError,
+    );
   });
 
   it('reaproveita pessoa já cadastrada com o mesmo CPF no tenant', async () => {
     const person = Person.restore('person-9', { tenantId: 'tenant-1', fullName: 'Maria da Silva' });
     context.people.registerCpfHash(`cpf:${Cpf.create(CPF).digits}`, person);
 
-    const result = await context.useCase.execute({ ...command, cpf: CPF });
+    const result = await context.useCase.execute(command);
 
     expect(result.invitation.personId).toBe('person-9');
   });

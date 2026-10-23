@@ -55,6 +55,22 @@ export function useUnitRows(condominiumId: string | undefined, enabled = true) {
   });
 }
 
+export interface ResidentMatch {
+  personId: string;
+  fullName: string;
+  phone?: string;
+  units: { unitId: string; identifier: string; blockId?: string; relationType: RelationType }[];
+}
+
+// Procura em Moradores pelo CPF; 404 é "ninguém com este CPF neste condomínio". É POST para o CPF
+// não ir na URL.
+export function useResidentLookup(condominiumId: string | undefined) {
+  return useMutation({
+    mutationFn: (cpf: string) =>
+      api<ResidentMatch>('residents/lookup', { method: 'POST', condominiumId, body: { cpf } }),
+  });
+}
+
 export interface BulkUnitsResult {
   created: UnitRow[];
   skipped: { blockId?: string; identifier: string }[];
