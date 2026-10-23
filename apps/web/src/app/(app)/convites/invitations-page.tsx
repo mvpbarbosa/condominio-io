@@ -26,7 +26,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Created {
   name: string;
+  email: string;
   link: string;
+  emailSent: boolean;
   linkFailure?: string;
 }
 
@@ -47,8 +49,9 @@ function SharedLink({ created }: { created: Created }) {
     <Alert tone="success">
       <div className="flex flex-col gap-3">
         <p>
-          Convite criado para {created.name}. Envie o link abaixo para a pessoa definir a senha: ele
-          só aparece agora.
+          {created.emailSent
+            ? `Convite criado para ${created.name} e enviado para ${created.email}. Se o email não chegar, envie o link abaixo: ele só aparece agora.`
+            : `Convite criado para ${created.name}. Envie o link abaixo para a pessoa definir a senha: ele só aparece agora.`}
         </p>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -137,6 +140,8 @@ export function InvitationsPage() {
     }
     setCreated({
       name: fullName.trim(),
+      email: email.trim(),
+      emailSent: invitation.emailSent,
       link: invitationLink(window.location.origin, invitation.token),
       linkFailure,
     });
