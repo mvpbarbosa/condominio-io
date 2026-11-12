@@ -40,6 +40,7 @@ como `Substituído por ADR-XXXX`).
 | [0032](0032-imagens-de-comunicado-em-base64.md)               | Imagens de comunicado em base64 no banco            | Aceito |
 | [0033](0033-dia-inteiro-e-horario-que-passa-da-meia-noite.md) | Dia inteiro e horário que passa da meia-noite       | Aceito |
 | [0034](0034-excluir-unidade-sem-historico.md)                 | Excluir só a unidade sem histórico                  | Aceito |
+| [0035](0035-recuperacao-pela-administracao-e-email-local.md)  | Link de nova senha pela administração e email local | Aceito |
 
 ## Template
 

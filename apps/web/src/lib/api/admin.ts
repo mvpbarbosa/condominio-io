@@ -122,6 +122,14 @@ export function useMemberActions(condominiumId: string | undefined) {
       onSuccess: refresh,
       meta: { success: 'Papéis do membro salvos.' },
     }),
+    // O resultado (enviado, ambiente sem email ou links demais) aparece na tela de Membros.
+    sendPasswordReset: useMutation({
+      mutationFn: (membershipId: string) =>
+        api<{ delivery: 'SENT' | 'EMAIL_DISABLED' | 'TOO_MANY_REQUESTS' }>(
+          `members/${membershipId}/password-reset`,
+          { method: 'POST', condominiumId },
+        ),
+    }),
     setStatus: useMutation({
       mutationFn: ({
         membershipId,

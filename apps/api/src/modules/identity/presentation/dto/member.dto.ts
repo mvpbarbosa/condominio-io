@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PageMetaDto, PageQueryDto } from '../../../../core/pagination/page.dto';
+import { PasswordResetDelivery } from '../../application/use-cases/request-password-reset.use-case';
 import { MembershipStatus } from '../../domain/entities/condominium-membership';
 
 const MAX_ROLES_PER_MEMBER = 20;
@@ -61,6 +62,15 @@ export class MemberResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+}
+
+export class MemberPasswordResetResponseDto {
+  @ApiProperty({
+    enum: PasswordResetDelivery,
+    description:
+      'SENT: o link saiu por email; EMAIL_DISABLED: o ambiente não envia email; TOO_MANY_REQUESTS: a conta já recebeu 3 links na última hora',
+  })
+  delivery!: PasswordResetDelivery;
 }
 
 export class PaginatedMembersResponseDto {

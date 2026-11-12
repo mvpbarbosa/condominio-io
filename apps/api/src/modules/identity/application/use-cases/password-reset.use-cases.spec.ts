@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidValueError } from '../../../../shared/domain/domain-error';
+import { CondominiumMembership } from '../../domain/entities/condominium-membership';
 import { RefreshToken } from '../../domain/entities/refresh-token';
-import { PasswordResetInvalidError, TenantAccessBlockedError } from '../../domain/errors';
+import {
+  MemberNotFoundError,
+  PasswordResetInvalidError,
+  PasswordResetNotAllowedError,
+  TenantAccessBlockedError,
+} from '../../domain/errors';
 import { PasswordChanged } from '../../domain/events/password-changed.event';
 import {
   activeUser,
@@ -9,6 +15,7 @@ import {
   FakePasswordHasher,
   FakeTenantAccess,
   FixedClock,
+  InMemoryMembershipRepository,
   InMemoryPersonRepository,
   InMemoryRefreshTokenRepository,
   InMemoryUserRepository,
@@ -27,32 +34,54 @@ import {
 } from './password-reset.fixtures';
 import {
   MAX_RESET_REQUESTS_PER_HOUR,
+  PasswordResetDelivery,
+  PasswordResetIssuer,
   RequestPasswordResetUseCase,
 } from './request-password-reset.use-case';
 import { ResetPasswordUseCase } from './reset-password.use-case';
+import { SendMemberPasswordResetUseCase } from './send-member-password-reset.use-case';
 
 const NOW = new Date('2026-10-22T12:00:00Z');
 const MINUTE = 60_000;
 
-function setup(options: { blockedTenants?: string[] } = {}) {
+// Uma lista nova por teste: suspender um membro não pode vazar para o teste seguinte.
+function members(): CondominiumMembership[] {
+  return [
+    CondominiumMembership.create({ id: 'm-ativo', userId: 'user-1', condominiumId: 'cond-1' }),
+    CondominiumMembership.create({
+      id: 'm-convidado',
+      userId: 'user-invited',
+      condominiumId: 'cond-1',
+    }),
+  ];
+}
+
+function setup(options: { blockedTenants?: string[]; mailEnabled?: boolean } = {}) {
   const user = activeUser();
   const users = new InMemoryUserRepository([user, invitedUser()]);
   const resets = new InMemoryPasswordResetRepository();
   const tokens = new SequentialPasswordResetTokenGenerator();
-  const mail = new RecordingMailSender();
+  const mail = new RecordingMailSender(options.mailEnabled ?? true);
   const clock = new FixedClock(NOW);
   const tenants = new FakeTenantAccess(options.blockedTenants ?? []);
   const refreshTokens = new InMemoryRefreshTokenRepository();
   const events = new RecordingEventPublisher();
-  const request = new RequestPasswordResetUseCase(
-    users,
+  const memberships = new InMemoryMembershipRepository(members());
+  const issuer = new PasswordResetIssuer(
     new InMemoryPersonRepository([samplePerson()]),
     resets,
     tokens,
     PASSWORD_RESET_TEST_OPTIONS,
     TEST_APP_LINKS,
     mail,
-    tenants,
+    clock,
+  );
+  const request = new RequestPasswordResetUseCase(users, tenants, issuer);
+  const sendToMember = new SendMemberPasswordResetUseCase(
+    memberships,
+    users,
+    issuer,
+    events,
     clock,
   );
   const reset = new ResetPasswordUseCase(
@@ -69,7 +98,19 @@ function setup(options: { blockedTenants?: string[] } = {}) {
     tenants,
     clock,
   );
-  return { user, users, resets, mail, clock, refreshTokens, events, request, reset };
+  return {
+    user,
+    users,
+    resets,
+    mail,
+    clock,
+    refreshTokens,
+    events,
+    memberships,
+    request,
+    reset,
+    sendToMember,
+  };
 }
 
 function tokenFrom(text: string | undefined): string {
@@ -140,6 +181,64 @@ describe('RequestPasswordResetUseCase', () => {
     await expect(setup().request.execute({ email: 'sem-arroba' })).rejects.toBeInstanceOf(
       InvalidValueError,
     );
+  });
+});
+
+describe('disponibilidade da recuperação', () => {
+  it('sem email configurado, a recuperação não está disponível', () => {
+    expect(setup().request.available).toBe(true);
+    expect(setup({ mailEnabled: false }).request.available).toBe(false);
+  });
+});
+
+describe('SendMemberPasswordResetUseCase', () => {
+  const command = { tenantId: 'tenant-1', condominiumId: 'cond-1', membershipId: 'm-ativo' };
+
+  it('manda ao membro o mesmo link do "Esqueci minha senha" e registra o envio', async () => {
+    const context = setup();
+
+    expect(await context.sendToMember.execute(command)).toBe(PasswordResetDelivery.Sent);
+
+    expect(context.mail.sent.map((message) => message.to)).toEqual(['morador@condominio.io']);
+    expect(context.resets.resets).toHaveLength(1);
+    expect(context.events.published).toMatchObject([
+      {
+        name: 'identity.membership.password-reset-sent',
+        membershipId: 'm-ativo',
+        condominiumId: 'cond-1',
+        userId: 'user-1',
+      },
+    ]);
+  });
+
+  it('diz quando o ambiente não envia email ou a conta já recebeu links demais', async () => {
+    const disabled = setup({ mailEnabled: false });
+    expect(await disabled.sendToMember.execute(command)).toBe(PasswordResetDelivery.EmailDisabled);
+    expect(disabled.events.published).toHaveLength(0);
+
+    const busy = setup();
+    for (let index = 0; index < MAX_RESET_REQUESTS_PER_HOUR; index += 1) {
+      await busy.request.execute({ email: 'morador@condominio.io' });
+    }
+    expect(await busy.sendToMember.execute(command)).toBe(PasswordResetDelivery.TooManyRequests);
+    expect(busy.mail.sent).toHaveLength(MAX_RESET_REQUESTS_PER_HOUR);
+  });
+
+  it('convidado sem senha e membro suspenso não recebem; membro de fora responde 404', async () => {
+    const context = setup();
+
+    await expect(
+      context.sendToMember.execute({ ...command, membershipId: 'm-convidado' }),
+    ).rejects.toBeInstanceOf(PasswordResetNotAllowedError);
+    const active = await context.memberships.findByIdForCondominium('m-ativo', 'cond-1');
+    active?.suspend(NOW);
+    await expect(context.sendToMember.execute(command)).rejects.toBeInstanceOf(
+      PasswordResetNotAllowedError,
+    );
+    await expect(
+      context.sendToMember.execute({ ...command, condominiumId: 'cond-2' }),
+    ).rejects.toBeInstanceOf(MemberNotFoundError);
+    expect(context.mail.sent).toHaveLength(0);
   });
 });
 

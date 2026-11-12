@@ -42,6 +42,14 @@ export class RequestPasswordResetDto {
   email!: string;
 }
 
+export class PasswordResetAvailabilityDto {
+  @ApiProperty({
+    example: true,
+    description: 'Falso quando o ambiente não envia email: não há como recuperar a senha por ele',
+  })
+  available!: boolean;
+}
+
 export class ResetPasswordDto {
   @ApiProperty({ description: 'Token do link enviado por email' })
   @IsString()

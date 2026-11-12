@@ -128,6 +128,15 @@ export class AdministrativeCapacityError extends DomainError {
   }
 }
 
+// Convidado ainda sem senha ou membro suspenso: a administração não manda link de nova senha.
+export class PasswordResetNotAllowedError extends DomainError {
+  readonly code = 'PASSWORD_RESET_NOT_ALLOWED';
+
+  constructor() {
+    super('Member has no active access with a password to reset');
+  }
+}
+
 export class MemberNotFoundError extends DomainError {
   readonly code = 'MEMBER_NOT_FOUND';
 
