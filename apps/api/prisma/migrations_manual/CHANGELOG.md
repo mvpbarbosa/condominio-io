@@ -83,3 +83,27 @@ outra unidade continua permitida: carro compartilhado entre duas unidades existe
 de `refresh_tokens`: pertence ao usuário, que já é de um tenant, e nenhuma consulta parte do tenant.
 O uso e o pedido novo preenchem `used_at` em vez de apagar a linha, para o histórico de pedidos
 ficar consultável na investigação de abuso (ADR-0028).
+
+## 20261023120000_administrador_acima_do_sindico
+
+Só dados, sem mudança de schema. O papel padrão `administrador` de cada condomínio recebe todas as
+permissões do condomínio, e o `sindico` padrão perde `role.manage` apenas onde já há administrador
+ativo com usuário ativo, para nenhum condomínio ficar sem quem gere papéis (RN-065). Papel criado
+pelo próprio condomínio não é tocado (ADR-0030).
+
+## 20261023150000_communication_images
+
+`communication_images` guarda as imagens anexadas ao comunicado, com o arquivo em base64 em `data`,
+como foi decidido para o produto (ADR-0032). Os CHECK de tipo (JPEG, PNG ou WebP) e de tamanho (até
+1 MB, e o base64 até o comprimento que 1 MB gera) repetem no banco o limite do domínio, para uma
+gravação fora da API não guardar SVG nem arquivo maior. Sem `tenant_id`: a imagem pertence ao
+comunicado, que já é do condomínio.
+
+## 20261023180000_space_reservation_mode
+
+`spaces.reservation_mode` separa a reserva em blocos (`FIXED`, com `reservation_duration`) da
+reserva do dia inteiro (`FULL_PERIOD`, sem duração: cada faixa de funcionamento do dia é uma reserva
+só). O espaço com duração de 1440 minutos, que era o "Dia inteiro" e só oferecia horário com a faixa
+de 00:00 a 24:00, passa a `FULL_PERIOD`. O CHECK amarra modo e duração (ADR-0033). A grade e as
+exceções continuam em texto `HH:MM`; o fim antes do início, que agora termina no dia seguinte, não
+precisou de coluna nova.

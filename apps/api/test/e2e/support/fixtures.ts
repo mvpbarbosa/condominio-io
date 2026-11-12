@@ -28,6 +28,8 @@ export const E2E_SYSTEM_ROLE_NAME = 'papel-do-sistema';
 export const E2E_PLATFORM_TENANT_NAME = 'Tenant E2E Plataforma';
 export const E2E_PLATFORM_EMAIL = 'plataforma-e2e@condominio.io';
 export const E2E_CONDOMINIUM_NAME = 'Residencial E2E';
+// Condomínio com bloco não aceita unidade sem bloco (ADR-0029): toda unidade de teste fica neste.
+export const E2E_BLOCK_NAME = 'Bloco E2E';
 export const E2E_ONBOARDING_PREFIX = 'E2E Onboarding';
 export const E2E_PLAN_PREFIX = 'Plano E2E';
 export const E2E_ADDRESS = {
@@ -43,10 +45,12 @@ export interface AuthFixtures {
   tenantId: string;
   platformUserId: string;
   condominiumId: string;
+  blockId: string;
   personId: string;
   userId: string;
   moradorRoleId: string;
   sindicoRoleId: string;
+  administradorRoleId: string;
   systemRoleId: string;
   otherCondominiumId: string;
 }
@@ -89,6 +93,7 @@ async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise
   await prisma.spaceScheduleException.deleteMany({ where: { space: inTenant } });
   await prisma.spaceSchedule.deleteMany({ where: { space: inTenant } });
   await prisma.space.deleteMany({ where: inTenant });
+  await prisma.communicationImage.deleteMany({ where: { communication: inTenant } });
   await prisma.communicationAudience.deleteMany({ where: { communication: inTenant } });
   await prisma.communication.deleteMany({ where: inTenant });
   await prisma.personUnit.deleteMany({ where: { person: { tenantId } } });
@@ -179,6 +184,9 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
       address: E2E_ADDRESS,
     },
   });
+  const block = await prisma.block.create({
+    data: { condominiumId: condominium.id, name: E2E_BLOCK_NAME },
+  });
 
   const moradorRoleId = await createRole(
     prisma,
@@ -191,6 +199,12 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     condominium.id,
     SYSTEM_ROLES.sindico,
     DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.sindico],
+  );
+  const administradorRoleId = await createRole(
+    prisma,
+    condominium.id,
+    SYSTEM_ROLES.administrador,
+    DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.administrador],
   );
   const systemRoleId = await createRole(
     prisma,
@@ -207,12 +221,17 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     fullName: E2E_PERSON_NAME,
     roleId: moradorRoleId,
   });
-  await createAccount(prisma, {
+  // O síndico do E2E também é o administrador do cliente: os testes de papéis e membros precisam
+  // de role.manage, que o síndico sozinho não tem (ADR-0030).
+  const sindico = await createAccount(prisma, {
     tenantId: tenant.id,
     condominiumId: condominium.id,
     email: E2E_SINDICO_EMAIL,
     fullName: 'Síndico E2E',
     roleId: sindicoRoleId,
+  });
+  await prisma.membershipRole.create({
+    data: { membershipId: sindico.membershipId, roleId: administradorRoleId },
   });
   await createAccount(prisma, {
     tenantId: tenant.id,
@@ -246,10 +265,12 @@ export async function seedAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     tenantId: tenant.id,
     platformUserId,
     condominiumId: condominium.id,
+    blockId: block.id,
     personId: morador.personId,
     userId: morador.userId,
     moradorRoleId,
     sindicoRoleId,
+    administradorRoleId,
     systemRoleId,
     otherCondominiumId: otherCondominium.id,
   };
@@ -303,6 +324,9 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
   const otherCondominium = await prisma.condominium.findFirstOrThrow({
     where: { tenantId: otherTenant.id },
   });
+  const block = await prisma.block.findFirstOrThrow({
+    where: { condominiumId: condominium.id, name: E2E_BLOCK_NAME },
+  });
   const user = await prisma.user.findUniqueOrThrow({ where: { email: E2E_EMAIL } });
   const platformUser = await prisma.user.findUniqueOrThrow({
     where: { email: E2E_PLATFORM_EMAIL },
@@ -315,10 +339,12 @@ export async function loadAuthFixtures(prisma: PrismaClient): Promise<AuthFixtur
     tenantId: tenant.id,
     platformUserId: platformUser.id,
     condominiumId: condominium.id,
+    blockId: block.id,
     personId: user.personId,
     userId: user.id,
     moradorRoleId: await roleId(SYSTEM_ROLES.morador),
     sindicoRoleId: await roleId(SYSTEM_ROLES.sindico),
+    administradorRoleId: await roleId(SYSTEM_ROLES.administrador),
     systemRoleId: await roleId(E2E_SYSTEM_ROLE_NAME),
     otherCondominiumId: otherCondominium.id,
   };

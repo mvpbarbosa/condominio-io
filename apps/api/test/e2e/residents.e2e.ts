@@ -48,11 +48,12 @@ async function createUnit(
   request: APIRequestContext,
   session: Session,
   condominiumId: string,
+  blockId: string,
   identifier: string,
 ): Promise<string> {
   const response = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
     headers: authHeaders(session),
-    data: { identifier },
+    data: { identifier, blockId },
   });
   expect(response.status()).toBe(201);
   return ((await response.json()) as { id: string }).id;
@@ -67,6 +68,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Moradores, vínculos e pedidos', () => {
   let condominiumId: string;
+  let blockId: string;
   let moradorPersonId: string;
 
   test.beforeAll(async () => {
@@ -74,6 +76,7 @@ test.describe('Moradores, vínculos e pedidos', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       moradorPersonId = fixtures.personId;
     } finally {
       await prisma.$disconnect();
@@ -85,7 +88,7 @@ test.describe('Moradores, vínculos e pedidos', () => {
   }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const headers = authHeaders(sindico, condominiumId);
-    const unitId = await createUnit(request, sindico, condominiumId, `${tag()}-A`);
+    const unitId = await createUnit(request, sindico, condominiumId, blockId, `${tag()}-A`);
 
     const created = await request.post('/api/v1/residents', {
       headers,
@@ -132,8 +135,8 @@ test.describe('Moradores, vínculos e pedidos', () => {
   }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const headers = authHeaders(sindico, condominiumId);
-    const first = await createUnit(request, sindico, condominiumId, `${tag()}-B1`);
-    const second = await createUnit(request, sindico, condominiumId, `${tag()}-B2`);
+    const first = await createUnit(request, sindico, condominiumId, blockId, `${tag()}-B1`);
+    const second = await createUnit(request, sindico, condominiumId, blockId, `${tag()}-B2`);
 
     const resident = await request.post('/api/v1/residents', {
       headers,
@@ -172,8 +175,8 @@ test.describe('Moradores, vínculos e pedidos', () => {
   }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const sindicoHeaders = authHeaders(sindico, condominiumId);
-    const ownUnit = await createUnit(request, sindico, condominiumId, `${tag()}-C1`);
-    const otherUnit = await createUnit(request, sindico, condominiumId, `${tag()}-C2`);
+    const ownUnit = await createUnit(request, sindico, condominiumId, blockId, `${tag()}-C1`);
+    const otherUnit = await createUnit(request, sindico, condominiumId, blockId, `${tag()}-C2`);
 
     const linked = await request.post(`/api/v1/residents/${moradorPersonId}/link-unit`, {
       headers: sindicoHeaders,

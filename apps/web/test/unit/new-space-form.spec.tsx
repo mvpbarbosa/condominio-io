@@ -72,7 +72,9 @@ describe('NewSpaceForm', () => {
     renderForm();
 
     await fillRequired(user);
-    expect(screen.getByText('3 horário(s) de 4 horas')).toBeInTheDocument();
+    expect(
+      screen.getByText('Horários: 10:00 às 14:00, 14:00 às 18:00, 18:00 às 22:00'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: /precisa de aprovação/ }));
     await user.click(screen.getByRole('button', { name: 'Criar espaço' }));
 

@@ -68,6 +68,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'people.person-unit.linked': 'Vínculo com unidade aberto',
   'people.person-unit.unlinked': 'Vínculo com unidade encerrado',
   'communication.published': 'Comunicado publicado',
+  'condominium.unit.deleted': 'Unidade excluída',
+  'identity.membership.password-reset-sent': 'Link de nova senha enviado',
   'parking.space.created': 'Vaga criada',
   'parking.space.assigned': 'Vaga ligada a unidade',
   'parking.vehicle.registered': 'Veículo cadastrado',
@@ -86,6 +88,7 @@ export const AUDIT_RESOURCES = [
   { value: 'person-unit', label: 'Vínculos com unidades' },
   { value: 'request', label: 'Pedidos' },
   { value: 'communication', label: 'Comunicados' },
+  { value: 'unit', label: 'Unidades' },
   { value: 'parking-space', label: 'Vagas' },
   { value: 'vehicle', label: 'Veículos' },
 ];

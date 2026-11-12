@@ -15,6 +15,7 @@ const RULES: ReservationRules = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: false,
+  reservationMode: 'FIXED',
   reservationDuration: 240,
   minimumAdvance: 60,
   maximumAdvance: 1440,
@@ -85,6 +86,13 @@ describe('ReservationDurationPolicy', () => {
 
     expect(violation(() => assertReservationDuration(RULES, exact))).toBeUndefined();
     expect(violation(() => assertReservationDuration(RULES, shorter))).toBe('duration');
+  });
+
+  it('no dia inteiro, a duração é a da faixa, e quem confere é a grade', () => {
+    const fullPeriod = { ...RULES, reservationMode: 'FULL_PERIOD' as const };
+    const night = DateRange.create(minutesFromNow(60), minutesFromNow(60 + 14 * 60));
+
+    expect(violation(() => assertReservationDuration(fullPeriod, night))).toBeUndefined();
   });
 });
 

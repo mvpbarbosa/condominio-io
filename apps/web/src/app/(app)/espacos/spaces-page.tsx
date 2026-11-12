@@ -2,14 +2,14 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { useSpaceActions } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
 import { type Space, useSpaces } from '@/lib/api/reservations';
 import { useCondominium } from '@/lib/condominium-context';
-import { durationLabel, spaceTypeLabel, WEEKDAYS } from '@/lib/space-form';
+import { crossesMidnight, reservationLength, spaceTypeLabel, WEEKDAYS } from '@/lib/space-form';
 
 function scheduleSummary(space: Space): string {
   if (space.schedule.length === 0) return 'Sem horário de funcionamento';
@@ -18,9 +18,12 @@ function scheduleSummary(space: Space): string {
       (left, right) =>
         left.weekday - right.weekday || left.startTime.localeCompare(right.startTime),
     )
-    .map(
-      (entry) => `${WEEKDAYS[entry.weekday]?.slice(0, 3)} ${entry.startTime} às ${entry.endTime}`,
-    )
+    .map((entry) => {
+      const day = WEEKDAYS[entry.weekday]?.slice(0, 3);
+      if (entry.startTime === '00:00' && entry.endTime === '24:00') return `${day} o dia todo`;
+      const next = crossesMidnight(entry.startTime, entry.endTime) ? ' do dia seguinte' : '';
+      return `${day} ${entry.startTime} às ${entry.endTime}${next}`;
+    })
     .join(' · ');
 }
 
@@ -35,7 +38,7 @@ function SpaceRow({
   busy: boolean;
   onStatus: (status: 'ACTIVE' | 'INACTIVE') => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const active = space.status === 'ACTIVE';
 
   return (
@@ -49,38 +52,32 @@ function SpaceRow({
         </Link>
         <p className="text-sm text-muted-foreground">
           {spaceTypeLabel(space.type)} · até {space.capacity} pessoas · {space.guestLimit}{' '}
-          convidado(s) · reservas de {durationLabel(space.reservationDuration).toLowerCase()} ·{' '}
-          {space.approvalRequired ? 'com aprovação' : 'confirma na hora'}
+          convidado(s) ·{' '}
+          {space.reservationMode === 'FULL_PERIOD'
+            ? 'reserva do dia inteiro'
+            : `reservas de ${reservationLength(space).toLowerCase()}`}{' '}
+          · {space.approvalRequired ? 'com aprovação' : 'confirma na hora'}
         </p>
         <p className="text-sm text-muted-foreground">{scheduleSummary(space)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Ativo' : 'Inativo'}</Badge>
-        {canUpdate && confirming ? (
-          <>
-            <span className="text-sm">Novas reservas deixam de ser aceitas. Desativar?</span>
-            <Button
-              size="sm"
-              variant="destructive"
-              loading={busy}
-              onClick={() => {
-                onStatus('INACTIVE');
-                setConfirming(false);
-              }}
-            >
-              Sim
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-              Não
-            </Button>
-          </>
-        ) : canUpdate ? (
+        {canUpdate ? (
           active ? (
             <Button
               size="sm"
               variant="secondary"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
+              loading={busy}
+              onClick={() =>
+                void confirm({
+                  title: `Desativar ${space.name}?`,
+                  description:
+                    'Novas reservas deixam de ser aceitas. As reservas já feitas continuam valendo.',
+                  confirmLabel: 'Desativar',
+                }).then((confirmed) => {
+                  if (confirmed) onStatus('INACTIVE');
+                })
+              }
             >
               Desativar
             </Button>

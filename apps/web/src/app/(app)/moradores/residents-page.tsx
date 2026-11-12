@@ -1,11 +1,15 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
+import { type CreatedInvite, InvitationNotice } from '@/components/invitation-notice';
 import { type UnitOption, UnitLinkForm, UnitRelationFields } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Checkbox, Field, Input, Select } from '@/components/ui/form';
 import { MaskedInput } from '@/components/ui/masked-input';
 import { Alert, Badge, Card, CardTitle, ListStatus, RetryAlert } from '@/components/ui/surface';
+import { invitationLink } from '@/lib/admin-labels';
+import { useCreateInvitation } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/api/client';
 import { useBlocks } from '@/lib/api/community';
 import {
@@ -37,7 +41,7 @@ function ResidentRow({
   onUnlink: () => void;
   onLink: (unitId: string, relationType: RelationType) => Promise<boolean>;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const [linking, setLinking] = useState(false);
   const unit = resident.blockName
     ? `${resident.blockName} · ${resident.unitIdentifier}`
@@ -58,34 +62,27 @@ function ResidentRow({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {open ? null : <Badge>Encerrado em {formatDateOnly(resident.endDate as string)}</Badge>}
-          {canUpdate && open && confirming ? (
-            <>
-              <span className="text-sm">
-                Encerrar o vínculo de {firstName(resident.fullName)} com a unidade {unit}?
-              </span>
-              <Button
-                size="sm"
-                variant="destructive"
-                loading={busy}
-                onClick={() => {
-                  onUnlink();
-                  setConfirming(false);
-                }}
-              >
-                Sim
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-                Não
-              </Button>
-            </>
-          ) : canUpdate && open ? (
+          {canUpdate && open ? (
             <>
               {!linking ? (
                 <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
                   Vincular a outra unidade
                 </Button>
               ) : null}
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busy}
+                onClick={() =>
+                  void confirm({
+                    title: 'Encerrar vínculo?',
+                    description: `${firstName(resident.fullName)} deixa de estar ligado(a) à unidade ${unit}. O vínculo continua no histórico.`,
+                    confirmLabel: 'Encerrar vínculo',
+                  }).then((confirmed) => {
+                    if (confirmed) onUnlink();
+                  })
+                }
+              >
                 Encerrar vínculo
               </Button>
             </>
@@ -105,19 +102,27 @@ function ResidentRow({
   );
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface ResidentRegistration {
+  fullName: string;
+  unitId: string;
+  relationType: RelationType;
+  cpf?: string;
+  phone?: string;
+  // Com email, o convite sai junto, sem papel: quem é cadastrado aqui entra como morador.
+  email?: string;
+}
+
 function RegisterResident({
   options,
+  invites,
   onRegister,
   busy,
 }: {
   options: UnitOption[];
-  onRegister: (input: {
-    fullName: string;
-    unitId: string;
-    relationType: RelationType;
-    cpf?: string;
-    phone?: string;
-  }) => Promise<boolean>;
+  invites: boolean;
+  onRegister: (input: ResidentRegistration) => Promise<boolean>;
   busy: boolean;
 }) {
   const [fullName, setFullName] = useState('');
@@ -125,17 +130,25 @@ function RegisterResident({
   const [relationType, setRelationType] = useState<RelationType>('RESIDENT');
   const [cpf, setCpf] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [missing, setMissing] = useState<string>();
-  const [errors, setErrors] = useState<{ cpf?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ cpf?: string; phone?: string; email?: string }>({});
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const trimmedEmail = email.trim();
     const next = {
-      cpf: cpf && !isValidCpf(cpf) ? 'CPF inválido. Confira os números.' : undefined,
+      cpf:
+        cpf && !isValidCpf(cpf)
+          ? 'CPF inválido. Confira os números.'
+          : trimmedEmail && !cpf
+            ? 'Para enviar o convite de acesso, informe o CPF.'
+            : undefined,
       phone:
         phone && !isValidPhone(phone)
           ? 'Informe o telefone com DDD, como (11) 91234-5678.'
           : undefined,
+      email: trimmedEmail && !EMAIL.test(trimmedEmail) ? 'Informe um email válido.' : undefined,
     };
     setErrors(next);
     if (fullName.trim().length < 2 || !unitId) {
@@ -143,18 +156,20 @@ function RegisterResident({
       return;
     }
     setMissing(undefined);
-    if (next.cpf || next.phone) return;
+    if (next.cpf || next.phone || next.email) return;
     const registered = await onRegister({
       fullName: fullName.trim(),
       unitId,
       relationType,
       cpf: cpf ? onlyDigits(cpf) : undefined,
       phone: phone ? onlyDigits(phone) : undefined,
+      email: invites && trimmedEmail ? trimmedEmail : undefined,
     });
     if (registered) {
       setFullName('');
       setCpf('');
       setPhone('');
+      setEmail('');
     }
   };
 
@@ -164,8 +179,9 @@ function RegisterResident({
         <div>
           <CardTitle>Cadastrar morador</CardTitle>
           <p className="text-sm text-muted-foreground">
-            O cadastro não dá acesso ao app. Para isso, convide a pessoa em Convites com o mesmo
-            CPF, e o acesso fica ligado a este cadastro.
+            {invites
+              ? 'Com o email, o convite de acesso ao app sai junto, como morador, ligado a este cadastro. Sem email, a pessoa fica só no cadastro.'
+              : 'O cadastro não dá acesso ao app; quem convida é a administração, com o mesmo CPF.'}
           </p>
         </div>
         {missing ? <Alert tone="error">{missing}</Alert> : null}
@@ -185,7 +201,12 @@ function RegisterResident({
             onUnit={setUnitId}
             onRelation={setRelationType}
           />
-          <Field label="CPF" htmlFor="resident-cpf" hint="Opcional." error={errors.cpf}>
+          <Field
+            label="CPF"
+            htmlFor="resident-cpf"
+            hint={invites ? 'Obrigatório para enviar o convite.' : 'Opcional.'}
+            error={errors.cpf}
+          >
             <MaskedInput
               id="resident-cpf"
               inputMode="numeric"
@@ -208,6 +229,22 @@ function RegisterResident({
               onValueChange={setPhone}
             />
           </Field>
+          {invites ? (
+            <Field
+              label="Email para acesso ao app"
+              htmlFor="resident-email"
+              hint="Opcional. Recebe o convite para criar a senha."
+              error={errors.email}
+            >
+              <Input
+                id="resident-email"
+                type="email"
+                value={email}
+                aria-invalid={Boolean(errors.email)}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+          ) : null}
         </div>
         <Button type="submit" className="self-start" loading={busy}>
           {busy ? 'Cadastrando...' : 'Cadastrar'}
@@ -229,7 +266,9 @@ export function ResidentsPage() {
     includeEnded,
   });
   const { register, link, unlink } = useResidentActions(condominiumId);
+  const invite = useCreateInvitation(condominiumId);
   const [failure, setFailure] = useState<string>();
+  const [created, setCreated] = useState<CreatedInvite>();
 
   const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
   const options = (units.data ?? []).map((unit) => ({
@@ -246,6 +285,32 @@ export function ResidentsPage() {
       setFailure(errorMessage(error, 'Não foi possível salvar.'));
       return false;
     }
+  };
+
+  // O cadastro vale mesmo se o convite falhar: a pessoa fica em Moradores, e o convite pode ser
+  // refeito em Convites com o mesmo CPF.
+  const registerAndInvite = async ({ email, ...resident }: ResidentRegistration) => {
+    setCreated(undefined);
+    const registered = await run(() => register.mutateAsync(resident));
+    if (!registered || !email || !resident.cpf) return registered;
+    try {
+      const invitation = await invite.mutateAsync({
+        fullName: resident.fullName,
+        email,
+        cpf: resident.cpf,
+      });
+      setCreated({
+        name: resident.fullName,
+        email,
+        emailSent: invitation.emailSent,
+        link: invitationLink(window.location.origin, invitation.token),
+      });
+    } catch (error) {
+      setFailure(
+        `Morador cadastrado, mas o convite não saiu: ${errorMessage(error)} Refaça em Convites com o mesmo CPF.`,
+      );
+    }
+    return true;
   };
 
   const page = residents.data;
@@ -278,6 +343,7 @@ export function ResidentsPage() {
       </div>
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
+      {created ? <InvitationNotice key={created.link} created={created} /> : null}
       {residents.error ? (
         <RetryAlert
           message={errorMessage(residents.error)}
@@ -331,8 +397,9 @@ export function ResidentsPage() {
       {can('resident.create') ? (
         <RegisterResident
           options={options}
-          busy={register.isPending}
-          onRegister={(input) => run(() => register.mutateAsync(input))}
+          invites={can('identity.invite')}
+          busy={register.isPending || invite.isPending}
+          onRegister={registerAndInvite}
         />
       ) : null}
     </div>

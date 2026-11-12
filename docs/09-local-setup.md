@@ -18,7 +18,7 @@ git clone <url-do-repositorio> condominio-io
 cd condominio-io
 npm ci                      # instala dependências, gera o Prisma Client e ativa os git hooks
 cp apps/api/.env.example apps/api/.env
-docker compose up -d        # Postgres 17 (5432), Redis 7 (6379) e Jaeger (16686, OTLP 4318)
+docker compose up -d        # Postgres 17 (5432), Redis 7 (6379), Jaeger (16686) e Mailpit (8025)
 npm run prisma:migrate:deploy --workspace @condominio/api
 npm run prisma:seed --workspace @condominio/api   # permissões, tenant e papel da plataforma
 ```
@@ -88,16 +88,14 @@ configuração inválida.
 
 ## Email local
 
-Sem `SMTP_HOST`, nada é enviado: o convite segue com o link na tela, e em desenvolvimento o texto
-de cada email, com o link, aparece no log da API. Para ver os emails como chegam, suba a caixa local
-e aponte a API para ela:
+O `docker compose up -d` sobe também o Mailpit, uma caixa de email local, e o `.env.example` da API
+já aponta o SMTP para ele (`SMTP_HOST=localhost`, `SMTP_PORT=1025`). Convites e links de nova senha
+aparecem em http://localhost:8025, e "Esqueci minha senha" funciona sem configurar provedor. Quem
+já tinha um `.env` copia essas duas linhas do `.env.example`.
 
-```bash
-docker compose --profile mail up -d
-```
-
-No `.env` da API, `SMTP_HOST=localhost` e `SMTP_PORT=1025`; os emails aparecem em
-http://localhost:8025. Em produção, qualquer provedor com SMTP serve (ADR-0028).
+Sem `SMTP_HOST`, nada é enviado: o convite segue com o link na tela, "Esqueci minha senha" avisa que
+a recuperação não está ligada, e em desenvolvimento o texto de cada email aparece no log da API. Em
+produção, qualquer provedor com SMTP serve (ADR-0028, ADR-0035).
 
 ## Rodando o frontend
 

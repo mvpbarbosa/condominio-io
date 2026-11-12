@@ -28,7 +28,11 @@ import { TENANT_ACCESS } from './application/ports/tenant-access';
 import { USER_REPOSITORY } from './application/ports/user.repository';
 import { AcceptInvitationUseCase } from './application/use-cases/accept-invitation.use-case';
 import { CreateInvitationUseCase } from './application/use-cases/create-invitation.use-case';
-import { RequestPasswordResetUseCase } from './application/use-cases/request-password-reset.use-case';
+import {
+  PasswordResetIssuer,
+  RequestPasswordResetUseCase,
+} from './application/use-cases/request-password-reset.use-case';
+import { SendMemberPasswordResetUseCase } from './application/use-cases/send-member-password-reset.use-case';
 import { ResetPasswordUseCase } from './application/use-cases/reset-password.use-case';
 import { CreateRoleUseCase } from './application/use-cases/create-role.use-case';
 import { ListInvitationsUseCase } from './application/use-cases/list-invitations.use-case';
@@ -88,7 +92,9 @@ import { PlatformPermissionsGuard } from './presentation/guards/platform-permiss
     LogoutUseCase,
     GetMeUseCase,
     ChangePasswordUseCase,
+    PasswordResetIssuer,
     RequestPasswordResetUseCase,
+    SendMemberPasswordResetUseCase,
     ResetPasswordUseCase,
     CreateRoleUseCase,
     UpdateRolePermissionsUseCase,

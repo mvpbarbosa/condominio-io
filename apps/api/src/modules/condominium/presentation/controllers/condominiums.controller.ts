@@ -1,9 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -13,6 +17,8 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -32,19 +38,29 @@ import { RequirePermissions } from '../../../identity/presentation/require-permi
 import { CreateBlockUseCase } from '../../application/use-cases/create-block.use-case';
 import { CreateCondominiumUseCase } from '../../application/use-cases/create-condominium.use-case';
 import { CreateUnitUseCase } from '../../application/use-cases/create-unit.use-case';
+import { CreateUnitsInBulkUseCase } from '../../application/use-cases/create-units-in-bulk.use-case';
+import { DeleteUnitsUseCase } from '../../application/use-cases/delete-units.use-case';
 import { GetCondominiumUseCase } from '../../application/use-cases/get-condominium.use-case';
 import { ListBlocksUseCase } from '../../application/use-cases/list-blocks.use-case';
 import { ListUnitsUseCase } from '../../application/use-cases/list-units.use-case';
+import { MoveUnitUseCase } from '../../application/use-cases/move-unit.use-case';
 import type { Block } from '../../domain/entities/block';
 import type { Condominium } from '../../domain/entities/condominium';
 import type { Unit } from '../../domain/entities/unit';
+import { UnitInUseError } from '../../domain/errors';
 import {
   BlockResponseDto,
+  BulkUnitsResponseDto,
   CondominiumResponseDto,
   CreateBlockDto,
   CreateCondominiumDto,
+  CreatedBlockResponseDto,
   CreateUnitDto,
+  CreateUnitsInBulkDto,
+  DeleteUnitsDto,
+  DeleteUnitsResponseDto,
   ListUnitsQueryDto,
+  MoveUnitDto,
   PaginatedUnitsResponseDto,
   UnitResponseDto,
 } from '../dto/condominium.dto';
@@ -91,6 +107,9 @@ export class CondominiumsController {
     private readonly createBlock: CreateBlockUseCase,
     private readonly listBlocks: ListBlocksUseCase,
     private readonly createUnit: CreateUnitUseCase,
+    private readonly createUnitsInBulk: CreateUnitsInBulkUseCase,
+    private readonly moveUnit: MoveUnitUseCase,
+    private readonly deleteUnitsUseCase: DeleteUnitsUseCase,
     private readonly listUnits: ListUnitsUseCase,
   ) {}
 
@@ -129,18 +148,20 @@ export class CondominiumsController {
   @Post(':condominiumId/blocks')
   @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.condominiumManage)
-  @ApiOperation({ summary: 'Cria bloco no condomínio' })
-  @ApiCreatedResponse({ type: BlockResponseDto })
+  @ApiOperation({
+    summary: 'Cria bloco no condomínio; o primeiro recebe as unidades que estavam sem bloco',
+  })
+  @ApiCreatedResponse({ type: CreatedBlockResponseDto })
   @ApiConflictResponse({ type: ErrorResponseDto })
   async addBlock(
     @CurrentCondominium() condominium: CondominiumAccess,
     @Body() body: CreateBlockDto,
-  ): Promise<BlockResponseDto> {
-    const block = await this.createBlock.execute({
+  ): Promise<CreatedBlockResponseDto> {
+    const { block, adoptedUnits } = await this.createBlock.execute({
       condominiumId: condominium.condominiumId,
       name: body.name,
     });
-    return toBlockResponse(block);
+    return { ...toBlockResponse(block), adoptedUnits };
   }
 
   @Get(':condominiumId/blocks')
@@ -168,6 +189,83 @@ export class CondominiumsController {
       identifier: body.identifier,
       blockId: body.blockId,
       type: body.type,
+    });
+    return toUnitResponse(unit);
+  }
+
+  @Post(':condominiumId/units/bulk')
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({ summary: 'Cria várias unidades de uma vez, em um ou mais blocos' })
+  @ApiCreatedResponse({ type: BulkUnitsResponseDto })
+  async addUnits(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Body() body: CreateUnitsInBulkDto,
+  ): Promise<BulkUnitsResponseDto> {
+    const result = await this.createUnitsInBulk.execute({
+      condominiumId: condominium.condominiumId,
+      blockIds: body.blockIds ?? [],
+      identifiers: body.identifiers,
+      type: body.type,
+    });
+    return { created: result.created.map(toUnitResponse), skipped: result.skipped };
+  }
+
+  @Post(':condominiumId/units/delete')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({
+    summary: 'Apaga unidades sem histórico; as que têm uso ficam, com o motivo',
+  })
+  @ApiOkResponse({ type: DeleteUnitsResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  async deleteUnits(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Body() body: DeleteUnitsDto,
+  ): Promise<DeleteUnitsResponseDto> {
+    const result = await this.deleteUnitsUseCase.execute({
+      condominiumId: condominium.condominiumId,
+      unitIds: body.unitIds,
+    });
+    return { deleted: result.deleted.map((unit) => unit.id), kept: result.kept };
+  }
+
+  @Delete(':condominiumId/units/:unitId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({ summary: 'Apaga a unidade criada por engano' })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  async deleteUnit(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
+  ): Promise<void> {
+    const result = await this.deleteUnitsUseCase.execute({
+      condominiumId: condominium.condominiumId,
+      unitIds: [unitId],
+    });
+    if (result.kept.length > 0) throw new UnitInUseError();
+  }
+
+  @Patch(':condominiumId/units/:unitId')
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({ summary: 'Muda a unidade de bloco' })
+  @ApiOkResponse({ type: UnitResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  async changeUnitBlock(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
+    @Body() body: MoveUnitDto,
+  ): Promise<UnitResponseDto> {
+    const unit = await this.moveUnit.execute({
+      condominiumId: condominium.condominiumId,
+      unitId,
+      blockId: body.blockId,
     });
     return toUnitResponse(unit);
   }

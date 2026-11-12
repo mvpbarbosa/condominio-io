@@ -4,7 +4,10 @@ import type { EnvironmentVariables } from '../../src/core/config/env.validation'
 import { PrismaService } from '../../src/core/database/prisma.service';
 import { PrismaAuthorizationRepository } from '../../src/modules/identity/infrastructure/prisma/prisma-authorization.repository';
 import { Space } from '../../src/modules/space/domain/entities/space';
-import type { SpaceRules } from '../../src/modules/space/domain/value-objects/space-rules';
+import {
+  ReservationMode,
+  type SpaceRules,
+} from '../../src/modules/space/domain/value-objects/space-rules';
 import { PrismaReservationOccupancy } from '../../src/modules/space/infrastructure/prisma/prisma-reservation-occupancy';
 import { PrismaSpaceRepository } from '../../src/modules/space/infrastructure/prisma/prisma-space.repository';
 import { DateRange } from '../../src/shared/domain/value-objects/date-range';
@@ -23,6 +26,7 @@ const RULES: SpaceRules = {
   capacity: 40,
   guestLimit: 30,
   approvalRequired: true,
+  reservationMode: ReservationMode.Fixed,
   reservationDuration: 240,
   minimumAdvance: 60,
   maximumAdvance: 86_400,
@@ -115,6 +119,55 @@ describe('espaços no Postgres', () => {
       [FUTURE_DAY, '09:00'],
     ]);
     expect(found?.blocks[0].range.startAt).toEqual(startAt);
+  });
+
+  it('grava o dia inteiro sem duração e a faixa que passa da meia-noite', async () => {
+    const context = await seed('dia-inteiro');
+    const space = Space.create({
+      condominiumId: context.condominiumId,
+      name: 'Salão da noite',
+      type: 'party_hall',
+      rules: { ...RULES, reservationMode: ReservationMode.FullPeriod },
+    });
+    space.replaceSchedule([{ weekday: 6, startTime: '12:00', endTime: '02:00' }]);
+    await spaces.save(space);
+
+    const found = await spaces.findByIdForCondominium(space.id, context.condominiumId);
+
+    expect(found?.rules.reservationMode).toBe(ReservationMode.FullPeriod);
+    expect(found?.rules.reservationDuration).toBeUndefined();
+    expect(found?.schedule[0].range.crossesMidnight).toBe(true);
+    expect(found?.schedule[0].range.endTime).toBe('02:00');
+    const row = await prisma.space.findUniqueOrThrow({ where: { id: space.id } });
+    expect(row.reservationDuration).toBeNull();
+  });
+
+  it('o banco amarra o modo à duração: bloco com duração, dia inteiro sem', async () => {
+    const context = await seed('modo');
+    const base = {
+      condominiumId: context.condominiumId,
+      type: 'court',
+      capacity: 10,
+      guestLimit: 0,
+      minimumAdvance: 0,
+      maximumAdvance: 60,
+    };
+
+    await expect(
+      prisma.space.create({
+        data: { ...base, name: 'Sem duração', reservationMode: 'FIXED', reservationDuration: null },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.space.create({
+        data: {
+          ...base,
+          name: 'Com duração',
+          reservationMode: 'FULL_PERIOD',
+          reservationDuration: 60,
+        },
+      }),
+    ).rejects.toThrow();
   });
 
   it('substitui a grade e atualiza a exceção do mesmo dia sem duplicar', async () => {

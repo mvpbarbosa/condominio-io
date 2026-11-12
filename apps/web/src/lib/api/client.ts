@@ -34,7 +34,17 @@ const MESSAGES: Record<string, string> = {
     'Há reservas ativas nesse período. Cancele essas reservas antes de bloquear o espaço.',
   BLOCK_NAME_TAKEN: 'Já existe um bloco com este nome.',
   BLOCK_NOT_FOUND: 'Este bloco não existe mais. Atualize a página.',
-  UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação.',
+  UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação neste bloco.',
+  UNIT_BLOCK_REQUIRED: 'Este condomínio tem blocos: escolha o bloco da unidade.',
+  PASSWORD_RESET_NOT_ALLOWED:
+    'Esta pessoa não tem acesso ativo com senha: quem ainda não aceitou o convite entra pelo convite.',
+  UNIT_IN_USE:
+    'A unidade já tem histórico (moradores, reservas, veículos, vaga ou comunicados) e não pode ser excluída.',
+  COMMUNICATION_IMAGE_INVALID: 'A imagem não foi aceita: use JPEG, PNG ou WebP de até 1 MB.',
+  COMMUNICATION_IMAGE_LIMIT: 'O comunicado já tem o máximo de 5 imagens.',
+  COMMUNICATION_IMAGE_NOT_FOUND: 'Esta imagem já foi retirada. Atualize a página.',
+  INVITATION_CPF_MISMATCH: 'Este email já tem um convite pendente com outro CPF.',
+  PERSON_ALREADY_HAS_ACCESS: 'A pessoa com este CPF já tem acesso ao app, com outro email.',
   UNIT_NOT_FOUND: 'Esta unidade não existe mais. Atualize a página.',
   PARKING_SPACE_IDENTIFIER_TAKEN: 'Já existe uma vaga com esta identificação.',
   PARKING_SPACE_NOT_FOUND: 'Esta vaga não existe mais. Atualize a página.',
@@ -163,6 +173,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  // Arquivo enviado como está, com o próprio tipo no Content-Type (imagem de comunicado).
+  rawBody?: Blob;
   condominiumId?: string;
   query?: Record<string, string | number | boolean | undefined>;
 }
@@ -187,10 +199,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const response = await send(`/api/proxy/${path.replace(/^\//, '')}${suffix}`, {
     method: options.method ?? 'GET',
     headers: {
-      ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(options.rawBody
+        ? { 'content-type': options.rawBody.type }
+        : options.body === undefined
+          ? {}
+          : { 'content-type': 'application/json' }),
       ...(options.condominiumId ? { 'x-condominium-id': options.condominiumId } : {}),
     },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body:
+      options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
   });
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;

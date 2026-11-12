@@ -5,7 +5,9 @@ import { RequestContext } from '../../../core/context/request-context';
 import { PrismaService } from '../../../core/database/prisma.service';
 import type { DomainEvent } from '../../../shared/domain/domain-event';
 import type { CommunicationPublished } from '../../communication/domain/events/communication-published.event';
+import type { UnitDeleted } from '../../condominium/domain/events/unit-deleted.event';
 import type { InvitationAccepted } from '../../identity/domain/events/invitation-accepted.event';
+import type { MemberPasswordResetSent } from '../../identity/domain/events/member-password-reset-sent.event';
 import type { MembershipReactivated } from '../../identity/domain/events/membership-reactivated.event';
 import type { MembershipRolesChanged } from '../../identity/domain/events/membership-roles-changed.event';
 import type { MembershipSuspended } from '../../identity/domain/events/membership-suspended.event';
@@ -114,6 +116,16 @@ export class AuditEventsListener {
 
   // A senha é do usuário, não de um condomínio: a entrada fica no tenant dele, sem antes nem
   // depois, porque nada da senha vai para a trilha.
+  @OnEvent('identity.membership.password-reset-sent')
+  onMemberPasswordResetSent(event: MemberPasswordResetSent): Promise<void> {
+    return this.record(event, () => ({
+      condominiumId: event.condominiumId,
+      resource: 'membership',
+      resourceId: event.membershipId,
+      after: { userId: event.userId },
+    }));
+  }
+
   @OnEvent('identity.user.password-changed')
   onPasswordChanged(event: PasswordChanged): Promise<void> {
     return this.record(event, () => ({
@@ -165,6 +177,16 @@ export class AuditEventsListener {
       resourceId: event.subscriptionId,
       before: event.before ? { ...event.before } : undefined,
       after: { ...event.after },
+    }));
+  }
+
+  @OnEvent('condominium.unit.deleted')
+  onUnitDeleted(event: UnitDeleted): Promise<void> {
+    return this.record(event, () => ({
+      condominiumId: event.condominiumId,
+      resource: 'unit',
+      resourceId: event.unitId,
+      before: { identifier: event.identifier, blockId: event.blockId ?? null },
     }));
   }
 

@@ -94,7 +94,7 @@ export function useInvitations(condominiumId: string | undefined) {
 export function useCreateInvitation(condominiumId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { fullName: string; email: string; cpf?: string; roleId?: string }) =>
+    mutationFn: (input: { fullName: string; email: string; cpf: string; roleId?: string }) =>
       api<CreatedInvitation>('invitations', { method: 'POST', condominiumId, body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['invitations', condominiumId] }),
   });
@@ -121,6 +121,14 @@ export function useMemberActions(condominiumId: string | undefined) {
         }),
       onSuccess: refresh,
       meta: { success: 'Papéis do membro salvos.' },
+    }),
+    // O resultado (enviado, ambiente sem email ou links demais) aparece na tela de Membros.
+    sendPasswordReset: useMutation({
+      mutationFn: (membershipId: string) =>
+        api<{ delivery: 'SENT' | 'EMAIL_DISABLED' | 'TOO_MANY_REQUESTS' }>(
+          `members/${membershipId}/password-reset`,
+          { method: 'POST', condominiumId },
+        ),
     }),
     setStatus: useMutation({
       mutationFn: ({

@@ -109,7 +109,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   DTO de query por handler. Ver ADR-0011.
 - Regra de reserva é policy pura em `reservation/domain/policies/`, uma por arquivo, lendo só a
   configuração do espaço; violação é `ReservationPolicyViolationError` com regra e campo (422).
-  Reserva ocupa exatamente um horário da grade (`Space.offersSlot`). Ver ADR-0014 e a skill
+  Reserva ocupa exatamente um horário da grade (`Space.offersSlot`): bloco da duração no modo
+  `FIXED`, a faixa inteira no `FULL_PERIOD`, e faixa com fim antes do início termina no dia
+  seguinte (ADR-0033). Ver ADR-0014 e a skill
   `condominio-reservation-policy`. Toda gravação em `reservations` passa por
   `PrismaReservationRepository.save`, que pega a trava de transação do espaço antes de escrever.
   Ver ADR-0018.
@@ -121,6 +123,16 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
 - Mudança que pode tirar `role.manage` de alguém (papéis do membro, suspensão, permissões do papel)
   roda em transação, pega `MembershipRepository.lockAdministration` e passa por
   `assertAdministrativeCapacity` (RN-065). Ver ADR-0020.
+- Papéis padrão: o administrador tem todas as permissões do condomínio e o síndico todas menos
+  `role.manage`; a plataforma convida o primeiro administrador. Todo convite exige CPF, e o CPF
+  decide a pessoa (um acesso por pessoa). Ver ADR-0030 e ADR-0031.
+- Estrutura: condomínio com bloco não tem unidade sem bloco, e o primeiro bloco recebe as que
+  existiam. Criar bloco ou unidade e mudar unidade de bloco pegam `UnitRepository.lockStructure` na
+  transação. Ver ADR-0029. Unidade só é excluída sem histórico (vínculo, reserva, veículo, vaga ou
+  comunicado), e a chave estrangeira segura a corrida. Ver ADR-0034.
+- Imagem de comunicado: chega em binário em `POST /communications/:id/images` (só os tipos de
+  imagem têm parser binário), é conferida pela assinatura do arquivo, fica em base64 em
+  `communication_images` e só muda no rascunho, sob a trava do comunicado. Ver ADR-0032.
 - Garagem: vaga é estrutura do condomínio (`condominium.manage` cria e liga, `unit.read` lê);
   veículo segue o vínculo aberto com a unidade, e quem tem `resident.update` gere os de todas as
   unidades. Ver ADR-0022.
@@ -136,7 +148,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   Ver ADR-0011 e ADR-0012.
 - Email sai pela porta `MAIL_SENDER` (`shared/application/mail-sender.ts`), nunca pelo `nodemailer`
   direto; sem `SMTP_HOST` nada é enviado. Link em email aponta para `APP_URL` e leva token opaco
-  guardado só como hash. Ver ADR-0028.
+  guardado só como hash. Ver ADR-0028. Link de nova senha sai sempre por `PasswordResetIssuer`
+  (pedido da pessoa ou da administração, mesmo limite por conta); a administração nunca vê link nem
+  senha. Ver ADR-0035.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados

@@ -4,7 +4,10 @@ import type { EnvironmentVariables } from '../../src/core/config/env.validation'
 import { PrismaService } from '../../src/core/database/prisma.service';
 import { FixedClock } from '../../src/modules/identity/application/use-cases/identity.fixtures';
 import { ALL_PERMISSION_KEYS, PERMISSIONS } from '../../src/modules/identity/domain/permissions';
-import { FanOutNotificationUseCase } from '../../src/modules/notification/application/notification.use-cases';
+import {
+  FanOutNotificationUseCase,
+  MarkResourceNotificationsReadUseCase,
+} from '../../src/modules/notification/application/notification.use-cases';
 import { NotificationType } from '../../src/modules/notification/domain/notification';
 import { PrismaNotificationRepository } from '../../src/modules/notification/infrastructure/prisma-notification.repository';
 import { PrismaRecipientDirectory } from '../../src/modules/notification/infrastructure/prisma-recipient.directory';
@@ -211,6 +214,35 @@ describe('notificações no Postgres', () => {
       { page: 1, limit: 20 },
     );
     expect(unread.meta.total).toBe(0);
+  });
+
+  it('abrir o comunicado lê a notificação dele, sem tocar nas outras nem nas de outro usuário', async () => {
+    const context = await seed();
+    const opened = await communication(context, 'CONDOMINIUM', null);
+    const other = await communication(context, 'CONDOMINIUM', null);
+    for (const resourceId of [opened, other]) {
+      await fanOut.execute({
+        type: NotificationType.CommunicationPublished,
+        resourceId,
+        condominiumId: context.condominiumId,
+      });
+    }
+    const markResource = new MarkResourceNotificationsReadUseCase(
+      repository,
+      new FixedClock(new Date('2026-09-29T13:00:00Z')),
+    );
+
+    expect(await markResource.execute(context.residentId, opened)).toBe(1);
+    expect(await markResource.execute(context.residentId, opened)).toBe(0);
+    const unread = await prisma.notification.findMany({
+      where: { readAt: null },
+      select: { userId: true, sourceKey: true },
+    });
+    expect(unread).toHaveLength(3);
+    expect(unread).not.toContainEqual({
+      userId: context.residentId,
+      sourceKey: `communication.published:${opened}`,
+    });
   });
 
   it('não encontra destinatário de recurso de outro condomínio', async () => {

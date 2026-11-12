@@ -29,6 +29,7 @@ export class SpaceCatalogAdapter implements ReservableSpaceCatalog {
         capacity: rules.capacity,
         guestLimit: rules.guestLimit,
         approvalRequired: rules.approvalRequired,
+        reservationMode: rules.reservationMode,
         reservationDuration: rules.reservationDuration,
         minimumAdvance: rules.minimumAdvance,
         maximumAdvance: rules.maximumAdvance,

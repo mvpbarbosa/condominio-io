@@ -37,7 +37,7 @@ function renewalFailed(result: { status: number; error: unknown }): NextResponse
 
 // Bem acima do que a API aceita: o limite só impede o servidor do Next de guardar um corpo enorme
 // na memória antes de a API recusar.
-const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BODY_BYTES = 3 * 1024 * 1024;
 
 // "." e ".." seriam resolvidos pelo fetch e levariam a chamada para fora de /api/v1.
 function isSafePath(path: string[]): boolean {

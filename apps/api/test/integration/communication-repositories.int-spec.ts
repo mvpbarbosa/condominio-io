@@ -1,14 +1,18 @@
 import type { ConfigService } from '@nestjs/config';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EnvironmentVariables } from '../../src/core/config/env.validation';
+import { PrismaTransactionRunner } from '../../src/core/database/prisma-transaction-runner';
 import { PrismaService } from '../../src/core/database/prisma.service';
+import { AddCommunicationImageUseCase } from '../../src/modules/communication/application/use-cases/communication-image.use-cases';
 import {
   type Audience,
   AudienceScope,
   Communication,
 } from '../../src/modules/communication/domain/entities/communication';
 import { PrismaAudienceDirectory } from '../../src/modules/communication/infrastructure/prisma/prisma-audience.directory';
+import { PrismaCommunicationImageRepository } from '../../src/modules/communication/infrastructure/prisma/prisma-communication-image.repository';
 import { PrismaCommunicationRepository } from '../../src/modules/communication/infrastructure/prisma/prisma-communication.repository';
+import { FixedClock } from '../../src/modules/identity/application/use-cases/identity.fixtures';
 import { TEST_DATABASE_URL, truncateAllTables } from './support/database';
 
 const config = {
@@ -18,6 +22,14 @@ const config = {
 const prisma = new PrismaService(config);
 const communications = new PrismaCommunicationRepository(prisma);
 const audiences = new PrismaAudienceDirectory(prisma);
+const images = new PrismaCommunicationImageRepository(prisma);
+const addImage = new AddCommunicationImageUseCase(
+  communications,
+  images,
+  new PrismaTransactionRunner(prisma),
+  new FixedClock(new Date('2026-09-29T12:00:00Z')),
+);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
 
 interface Context {
   condominiumId: string;
@@ -198,5 +210,63 @@ describe('comunicados no Postgres', () => {
     expect(
       await prisma.communicationAudience.count({ where: { communicationId: created.id } }),
     ).toBe(2);
+  });
+
+  it('imagens: cinco no máximo mesmo com envios simultâneos, guardadas em base64', async () => {
+    const context = await seed();
+    const draft = Communication.draft({
+      condominiumId: context.condominiumId,
+      title: 'Aviso com foto',
+      body: 'Texto',
+      audiences: [{ scope: AudienceScope.Condominium }],
+      createdBy: context.residentUserId,
+    });
+    await communications.save(draft);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 7 }, () =>
+        addImage.execute({
+          condominiumId: context.condominiumId,
+          communicationId: draft.id,
+          contentType: 'image/png',
+          bytes: PNG,
+        }),
+      ),
+    );
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(5);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        expect(result.reason).toMatchObject({ code: 'COMMUNICATION_IMAGE_LIMIT' });
+      }
+    }
+    const stored = await images.findForCommunication(draft.id);
+    expect(stored).toHaveLength(5);
+    expect(Buffer.from(stored[0].data, 'base64')).toEqual(Buffer.from(PNG));
+    expect(stored[0].dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+
+    expect(await images.delete(stored[0].id, context.condominiumId)).toBe(false);
+    expect(await images.delete(stored[0].id, draft.id)).toBe(true);
+    expect(await images.countForCommunication(draft.id)).toBe(4);
+  });
+
+  it('o banco recusa tipo fora da lista e tamanho acima de 1 MB', async () => {
+    const context = await seed();
+    const draft = Communication.draft({
+      condominiumId: context.condominiumId,
+      title: 'Aviso',
+      body: 'Texto',
+      audiences: [{ scope: AudienceScope.Condominium }],
+      createdBy: context.residentUserId,
+    });
+    await communications.save(draft);
+    const insert = (contentType: string, sizeBytes: number) =>
+      prisma.communicationImage.create({
+        data: { communicationId: draft.id, contentType, data: 'AAAA', sizeBytes },
+      });
+
+    await expect(insert('image/svg+xml', 3)).rejects.toThrow();
+    await expect(insert('image/png', 1_048_577)).rejects.toThrow();
+    await expect(insert('image/png', 3)).resolves.toBeDefined();
   });
 });

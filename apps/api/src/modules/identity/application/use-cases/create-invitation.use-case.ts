@@ -17,6 +17,8 @@ import { Person } from '../../domain/entities/person';
 import { User, UserStatus } from '../../domain/entities/user';
 import {
   EmailAlreadyRegisteredError,
+  InvitationCpfMismatchError,
+  PersonAlreadyHasAccessError,
   RoleAssignmentForbiddenError,
   RoleNotFoundError,
 } from '../../domain/errors';
@@ -43,7 +45,8 @@ export interface CreateInvitationCommand {
   fullName: string;
   email: string;
   phone?: string;
-  cpf?: string;
+  // Todo acesso tem CPF; só o admin da plataforma, criado por comando, fica sem (ADR-0031).
+  cpf: string;
   channel?: InvitationChannel;
   context?: string;
   // Papel que o aceite concede; sem ele, o convidado entra como morador.
@@ -82,7 +85,7 @@ export class CreateInvitationUseCase {
   async execute(command: CreateInvitationCommand): Promise<CreateInvitationResult> {
     const email = Email.create(command.email);
     const phone = command.phone ? Phone.create(command.phone) : undefined;
-    const cpf = command.cpf ? Cpf.create(command.cpf) : undefined;
+    const cpf = Cpf.create(command.cpf);
     const channel = command.channel ?? InvitationChannel.Email;
 
     if (channel === InvitationChannel.Phone && !phone) {
@@ -99,7 +102,7 @@ export class CreateInvitationUseCase {
     }
 
     const now = this.clock.now();
-    const cpfHash = cpf ? this.cpfHasher.hash(cpf) : undefined;
+    const cpfHash = this.cpfHasher.hash(cpf);
     const person = await this.resolvePerson(command, { cpf, cpfHash, phone, existingUser });
     const user =
       existingUser ?? User.invite({ tenantId: command.tenantId, personId: person.id, email });
@@ -165,25 +168,37 @@ export class CreateInvitationUseCase {
   private async resolvePerson(
     command: CreateInvitationCommand,
     context: {
-      cpf?: Cpf;
-      cpfHash?: string;
+      cpf: Cpf;
+      cpfHash: string;
       phone?: Phone;
       existingUser: User | null;
     },
   ): Promise<Person> {
-    // Reconvite reaproveita a pessoa do acesso pendente, senão o CPF já cadastrado, para não
-    // duplicar identidade física no tenant (RN-007).
+    const owner = await this.people.findByCpfHashForTenant(context.cpfHash, command.tenantId);
+
+    // Reconvite reaproveita a pessoa do acesso pendente, que precisa ser a dona do CPF: sem CPF
+    // ainda, passa a ter este; com outro, o convite é recusado em vez de trocar o CPF de alguém.
     if (context.existingUser) {
       const person = await this.people.findByIdForTenant(
         context.existingUser.personId,
         command.tenantId,
       );
-      if (person) return person;
+      if (person) {
+        if (owner ? owner.id !== person.id : person.cpfLast4 !== undefined) {
+          throw new InvitationCpfMismatchError();
+        }
+        if (!owner) person.changeCpf(context.cpf);
+        return person;
+      }
     }
 
-    if (context.cpfHash) {
-      const person = await this.people.findByCpfHashForTenant(context.cpfHash, command.tenantId);
-      if (person) return person;
+    // O CPF já cadastrado reaproveita a pessoa, para não duplicar identidade física no tenant
+    // (RN-007), e quem já tem acesso não ganha um segundo com outro email.
+    if (owner) {
+      if (await this.users.findByPersonId(owner.id)) {
+        throw new PersonAlreadyHasAccessError();
+      }
+      return owner;
     }
 
     return Person.create({

@@ -29,3 +29,10 @@ export async function apiSession(request: APIRequestContext, email: string): Pro
 export function apiUrl(path: string): string {
   return `${E2E_API_URL}/${path.replace(/^\//, '')}`;
 }
+
+// Ações que tiram ou mudam algo pedem confirmação num modal; o botão de confirmar repete a ação.
+export async function confirmDialog(page: Page, label: string): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: label, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}

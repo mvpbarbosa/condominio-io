@@ -3,6 +3,7 @@ import { assertDateOnly } from '../../../../shared/domain/local-time';
 import { DateRange } from '../../../../shared/domain/value-objects/date-range';
 import { CLOCK, type Clock } from '../../../identity/application/ports/clock';
 import { SpaceNotFoundError } from '../../domain/errors';
+import type { ReservationMode } from '../../domain/value-objects/space-rules';
 import { isWithinAdvance } from '../../../../shared/domain/advance-window';
 import { RESERVATION_OCCUPANCY, type ReservationOccupancy } from '../ports/reservation-occupancy';
 import { SPACE_REPOSITORY, type SpaceRepository } from '../ports/space.repository';
@@ -17,7 +18,9 @@ export interface GetAvailabilityCommand {
 export interface Availability {
   date: string;
   timeZone: string;
-  reservationDurationMinutes: number;
+  reservationMode: ReservationMode;
+  // Ausente no período inteiro: cada horário tem a duração da faixa do dia.
+  reservationDurationMinutes?: number;
   // Horário de funcionamento do dia, já sem bloqueios.
   openWindows: DateRange[];
   // O que sobra depois das reservas ativas.
@@ -67,6 +70,7 @@ export class GetAvailabilityUseCase {
     return {
       date,
       timeZone: command.timeZone,
+      reservationMode: rules.reservationMode,
       reservationDurationMinutes: rules.reservationDuration,
       openWindows,
       freeWindows,

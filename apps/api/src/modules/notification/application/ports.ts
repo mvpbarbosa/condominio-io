@@ -16,6 +16,7 @@ export interface NotificationRepository {
   // Ignora as que já existem para o mesmo usuário e evento de origem; devolve quantas criou.
   createIgnoringDuplicates(notifications: Notification[]): Promise<number>;
   markAllRead(userId: string, now: Date): Promise<number>;
+  markReadBySource(userId: string, sourceKeys: string[], now: Date): Promise<number>;
 }
 
 export interface NotificationSource {

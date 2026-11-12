@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { type UnitOption, UnitLinkForm } from '@/components/unit-fields';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Checkbox } from '@/components/ui/form';
 import { Alert, Badge, Card, ListStatus, RetryAlert } from '@/components/ui/surface';
 import { roleLabel } from '@/lib/admin-labels';
@@ -13,6 +14,7 @@ import { type RelationType, useResidentActions, useUnitRows } from '@/lib/api/pe
 import { unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
 import { firstName } from '@/lib/format';
+import { showToast } from '@/lib/toast';
 
 function RolesEditor({
   member,
@@ -75,6 +77,7 @@ function MemberRow({
   onSaveRoles,
   onStatus,
   onLinkUnit,
+  onSendPasswordReset,
 }: {
   member: Member;
   isSelf: boolean;
@@ -85,10 +88,11 @@ function MemberRow({
   onSaveRoles: (roleIds: string[]) => Promise<boolean>;
   onStatus: (action: 'suspend' | 'reactivate') => void;
   onLinkUnit: (unitId: string, relationType: RelationType) => Promise<boolean>;
+  onSendPasswordReset: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const active = member.status === 'ACTIVE';
 
   return (
@@ -110,25 +114,7 @@ function MemberRow({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={active ? 'success' : 'danger'}>{active ? 'Ativo' : 'Suspenso'}</Badge>
-          {confirming ? (
-            <>
-              <span className="text-sm">Suspender o acesso de {firstName(member.fullName)}?</span>
-              <Button
-                size="sm"
-                variant="destructive"
-                loading={busy}
-                onClick={() => {
-                  onStatus('suspend');
-                  setConfirming(false);
-                }}
-              >
-                Sim
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-                Não
-              </Button>
-            </>
-          ) : (
+          {
             <>
               {!editing ? (
                 <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -146,7 +132,16 @@ function MemberRow({
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => setConfirming(true)}
+                  onClick={() =>
+                    void confirm({
+                      title: `Suspender o acesso de ${firstName(member.fullName)}?`,
+                      description:
+                        'A pessoa deixa de entrar neste condomínio até ser reativada. Os papéis e o histórico continuam.',
+                      confirmLabel: 'Suspender',
+                    }).then((confirmed) => {
+                      if (confirmed) onStatus('suspend');
+                    })
+                  }
                 >
                   Suspender
                 </Button>
@@ -156,8 +151,28 @@ function MemberRow({
                   Reativar
                 </Button>
               ) : null}
+              {/* Quem ainda não aceitou o convite não tem senha: o caminho é o convite. */}
+              {active && !isSelf && member.userStatus === 'ACTIVE' ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void confirm({
+                      title: `Enviar link de nova senha para ${firstName(member.fullName)}?`,
+                      description: `O link vai para ${member.email}, o mesmo de "Esqueci minha senha". A administração não vê nem escolhe a senha, e o envio fica na auditoria.`,
+                      confirmLabel: 'Enviar link',
+                      tone: 'primary',
+                    }).then((confirmed) => {
+                      if (confirmed) onSendPasswordReset();
+                    })
+                  }
+                >
+                  Enviar link de nova senha
+                </Button>
+              ) : null}
             </>
-          )}
+          }
         </div>
       </div>
       {editing ? (
@@ -194,10 +209,11 @@ export function MembersPage() {
   const roles = useRoles(condominiumId);
   const blocks = useBlocks(condominiumId, linksUnits);
   const units = useUnitRows(condominiumId, linksUnits);
-  const { replaceRoles, setStatus } = useMemberActions(condominiumId);
+  const { replaceRoles, setStatus, sendPasswordReset } = useMemberActions(condominiumId);
   const { link } = useResidentActions(condominiumId);
   const [failure, setFailure] = useState<string>();
   const [linked, setLinked] = useState<string>();
+  const [notice, setNotice] = useState<string>();
 
   const blockNames = new Map(blocks.data?.map((block) => [block.id, block.name]));
   const unitOptions = linksUnits
@@ -234,6 +250,27 @@ export function MembersPage() {
     }
   };
 
+  const sendReset = async (member: Member) => {
+    setFailure(undefined);
+    setNotice(undefined);
+    try {
+      const { delivery } = await sendPasswordReset.mutateAsync(member.membershipId);
+      if (delivery === 'SENT') {
+        showToast(`Link de nova senha enviado para ${member.email}.`);
+      } else if (delivery === 'EMAIL_DISABLED') {
+        setNotice(
+          'Este ambiente ainda não envia email, então o link não saiu. Configure o envio (SMTP) para usar a recuperação de senha.',
+        );
+      } else {
+        setNotice(
+          `${firstName(member.fullName)} já recebeu 3 links na última hora. Peça para conferir a caixa de entrada e o spam, ou tente mais tarde.`,
+        );
+      }
+    } catch (error) {
+      setFailure(errorMessage(error, 'Não foi possível enviar o link.'));
+    }
+  };
+
   const changeStatus = (membershipId: string, action: 'suspend' | 'reactivate') => {
     setFailure(undefined);
     setStatus.mutate({ membershipId, action }, { onError: report });
@@ -251,6 +288,7 @@ export function MembersPage() {
 
       {failure ? <Alert tone="error">{failure}</Alert> : null}
       {linked ? <Alert tone="success">{linked}</Alert> : null}
+      {notice ? <Alert>{notice}</Alert> : null}
       {members.error ? (
         <RetryAlert message={errorMessage(members.error)} onRetry={() => void members.refetch()} />
       ) : null}
@@ -265,11 +303,17 @@ export function MembersPage() {
                   member={member}
                   isSelf={member.userId === me.id}
                   roles={roles.data ?? []}
-                  busy={replaceRoles.isPending || setStatus.isPending || link.isPending}
+                  busy={
+                    replaceRoles.isPending ||
+                    setStatus.isPending ||
+                    link.isPending ||
+                    sendPasswordReset.isPending
+                  }
                   unitOptions={unitOptions}
                   onSaveRoles={(roleIds) => saveRoles(member.membershipId, roleIds)}
                   onStatus={(action) => changeStatus(member.membershipId, action)}
                   onLinkUnit={(unitId, relationType) => linkUnit(member, unitId, relationType)}
+                  onSendPasswordReset={() => void sendReset(member)}
                 />
               ))}
             </ul>

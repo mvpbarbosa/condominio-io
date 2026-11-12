@@ -8,6 +8,7 @@ import { RESIDENT_QUERY } from './application/ports/resident-query';
 import { UNIT_DIRECTORY } from './application/ports/unit-directory';
 import { CreateRequestUseCase } from './application/use-cases/create-request.use-case';
 import { CreateResidentUseCase } from './application/use-cases/create-resident.use-case';
+import { FindResidentByCpfUseCase } from './application/use-cases/find-resident-by-cpf.use-case';
 import { LinkPersonToUnitUseCase } from './application/use-cases/link-person-to-unit.use-case';
 import { ListRequestsUseCase } from './application/use-cases/list-requests.use-case';
 import { ListResidentsUseCase } from './application/use-cases/list-residents.use-case';
@@ -26,6 +27,7 @@ import { ResidentsController } from './presentation/controllers/residents.contro
   controllers: [ResidentsController, RequestsController],
   providers: [
     CreateResidentUseCase,
+    FindResidentByCpfUseCase,
     ListResidentsUseCase,
     LinkPersonToUnitUseCase,
     UnlinkPersonFromUnitUseCase,

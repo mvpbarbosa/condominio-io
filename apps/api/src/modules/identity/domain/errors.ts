@@ -102,12 +102,38 @@ export class EmailAlreadyRegisteredError extends DomainError {
   }
 }
 
+export class InvitationCpfMismatchError extends DomainError {
+  readonly code = 'INVITATION_CPF_MISMATCH';
+
+  constructor() {
+    super('The pending invitation for this email belongs to another CPF');
+  }
+}
+
+// Cada pessoa tem no máximo um acesso (users.person_id é único).
+export class PersonAlreadyHasAccessError extends DomainError {
+  readonly code = 'PERSON_ALREADY_HAS_ACCESS';
+
+  constructor() {
+    super('The person with this CPF already has access with another email');
+  }
+}
+
 // RN-065.
 export class AdministrativeCapacityError extends DomainError {
   readonly code = 'ADMINISTRATIVE_CAPACITY_REQUIRED';
 
   constructor() {
     super('Condominium must keep an active member who manages roles');
+  }
+}
+
+// Convidado ainda sem senha ou membro suspenso: a administração não manda link de nova senha.
+export class PasswordResetNotAllowedError extends DomainError {
+  readonly code = 'PASSWORD_RESET_NOT_ALLOWED';
+
+  constructor() {
+    super('Member has no active access with a password to reset');
   }
 }
 

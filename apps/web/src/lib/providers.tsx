@@ -2,6 +2,7 @@
 
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { Toaster } from '@/components/ui/toaster';
 import { ApiError, isTransient } from './api/client';
 import { showToast } from './toast';
@@ -51,7 +52,7 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      {children}
+      <ConfirmProvider>{children}</ConfirmProvider>
       <Toaster />
     </QueryClientProvider>
   );

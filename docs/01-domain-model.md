@@ -54,7 +54,8 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **UserRole**(userId, roleId) — papéis globais de plataforma, atribuídos direto ao usuário porque
   admin de plataforma não tem membership em condomínio (ADR-0009).
   O catálogo de permissões e os papéis padrão (`sindico`, `administrador`, `morador`) vivem em
-  `identity/domain/permissions.ts` e são criados pelo seed.
+  `identity/domain/permissions.ts` e são criados pelo seed. O administrador tem todas as
+  permissões do condomínio, e o síndico todas menos `role.manage` (ADR-0030).
 - **Invitation**(id, tenantId, condominiumId, personId, email/phone, tokenHash, status[PENDING|ACCEPTED|EXPIRED|CANCELLED], context, roleId?, expiresAt, createdAt, usedAt?)
   Só o hash do token é guardado; o token em texto volta uma única vez para quem convidou
   repassar o link. O aceite ativa o `User`, cria a `CondominiumMembership` com o papel do convite
@@ -70,10 +71,15 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   (VO Cnpj) e único por tenant; `settings` segue opaco, com default `{}`, até existir a primeira
   chave de configuração (ADR-0011). `timezone` é fuso IANA (VO TimeZone, padrão
   `America/Sao_Paulo`) e é o que interpreta toda hora local do condomínio (ADR-0013).
-- **Block**(id, condominiumId, name) — opcional, Unit não depende dele.
+- **Block**(id, condominiumId, name): opcional para o condomínio, mas, a partir do primeiro bloco,
+  toda Unit fica em um (`UNIT_BLOCK_REQUIRED`). O primeiro bloco recebe as unidades que estavam sem
+  bloco, e a unidade muda de bloco sem mudar de id (ADR-0029). Só a unidade sem histórico (nunca teve
+  morador, reserva nem veículo, sem vaga ligada e fora do público de comunicados) pode ser
+  excluída, e a exclusão é auditada (ADR-0034).
 - **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
   O identificador repete entre blocos diferentes, nunca dentro do mesmo bloco, e as unidades sem
-  bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004).
+  bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004). A estrutura
+  pode ser criada em lote, a mesma lista em vários blocos, pulando o que já existe.
 
 ### 2.3 Pessoas ↔ Unidades
 
@@ -99,14 +105,15 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 ### 2.5 Espaços
 
-- **Space**(id, condominiumId, name, type/category, capacity, guestLimit, approvalRequired, reservationDuration, minimumAdvance, maximumAdvance, cancellationPolicy(jsonb), reservationLimit, fee?, status, createdAt)
+- **Space**(id, condominiumId, name, type/category, capacity, guestLimit, approvalRequired, reservationMode[FIXED|FULL_PERIOD], reservationDuration?, minimumAdvance, maximumAdvance, cancellationPolicy(jsonb), reservationLimit, fee?, status, createdAt)
 - **SpaceSchedule**(id, spaceId, weekday[0-6], startTime, endTime)
 - **SpaceScheduleException**(id, spaceId, date, isClosed, startTime?, endTime?)
 - **SpaceBlock**(id, spaceId, startAt, endAt, reason, createdBy)
 
-  Horários da grade e das exceções são hora local do condomínio, de `00:00` a `24:00`, sem
-  atravessar a meia-noite. A grade semanal é substituída inteira e não aceita faixas sobrepostas no
-  mesmo dia; exceção é uma por data e fecha o dia ou troca o horário dele. Regras do espaço são
+  Horários da grade e das exceções são hora local do condomínio, de `00:00` a `24:00`; fim antes
+  do início termina no dia seguinte, e a faixa pertence ao dia em que começa (ADR-0033). A grade
+  semanal é substituída inteira e não aceita faixas sobrepostas, nem a que passa da meia-noite com
+  a do dia seguinte; exceção é uma por data e fecha o dia ou troca o horário dele. Regras do espaço são
   validadas em conjunto (VO SpaceRules): limite de convidados não passa da capacidade, antecedência
   máxima não fica abaixo da mínima. Bloqueio não pode cobrir reserva ativa (ADR-0013).
 
@@ -116,8 +123,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 - **ReservationGuest**(id, reservationId, name, phone?)
 - **ReservationVisitorVehicle**(id, reservationId, plate(VO), model?)
 
-  A reserva ocupa exatamente um horário da grade do espaço (parte da abertura do dia em passos de
-  `reservationDuration`). Pendente tem `expiresAt` (padrão 24 horas, nunca depois do início) e
+  A reserva ocupa exatamente um horário da grade do espaço: no modo `FIXED`, um bloco a partir da
+  abertura em passos de `reservationDuration`; no `FULL_PERIOD` ("dia inteiro"), a faixa de
+  funcionamento inteira do dia (ADR-0033). Pendente tem `expiresAt` (padrão 24 horas, nunca depois do início) e
   expira para `EXPIRED`, liberando o horário. `guestCount` é o número de convidados listados. Placa
   é o VO LicensePlate, antiga ou Mercosul, sem repetição na mesma reserva (ADR-0014).
 
@@ -125,6 +133,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
 
 - **Communication**(id, condominiumId, title, body, publishedAt?, createdBy)
 - **CommunicationAudience**(id, communicationId, scope[CONDOMINIUM|BLOCK|UNIT|USERS], targetId?)
+- **CommunicationImage**(id, communicationId, contentType[JPEG|PNG|WebP], data[base64], sizeBytes,
+  createdAt): até 5 por comunicado, de até 1 MB, com o conteúdo conferido pela assinatura do
+  arquivo. Faz parte do que se publica: só entra e sai no rascunho (ADR-0032).
 
   Rascunho é editável inteiro; publicado é definitivo. Público vazio é recusado, condomínio
   inteiro absorve os outros destinos e todo alvo pertence ao condomínio do comunicado. O alcance do
@@ -185,7 +196,8 @@ comportamento, não por "estética DDD"):
 
 - **SpaceCapacityPolicy** — valida `guestCount <= space.capacity` e `<= space.guestLimit`.
 - **ReservationAdvancePolicy**: valida `minimumAdvance <= (startAt - now) <= maximumAdvance`. A conta vive em `shared/domain/advance-window.ts` (`isWithinAdvance`), usada pela disponibilidade e pela reserva.
-- **ReservationDurationPolicy**: a reserva tem exatamente `reservationDuration`.
+- **ReservationDurationPolicy**: no modo `FIXED`, a reserva tem exatamente `reservationDuration`;
+  no `FULL_PERIOD` não se aplica, e a grade confere a faixa exata (ADR-0033).
 - **ReservationLimitPolicy**: no máximo `reservationLimit` reservas da unidade no espaço dentro do mês local da reserva, contando `PENDING`, `CONFIRMED` e `COMPLETED`; sem limite configurado, não restringe (RN-038, ADR-0014).
 - **ReservationCancellationPolicy**: o solicitante cancela se `allowCancellation` e se ainda faltam ao menos `minimumCancellationAdvance` minutos; quem tem `reservation.approve` cancela sempre.
 - **ApprovalPolicy** — decide se reserva nasce `PENDING` (approvalRequired=true) ou pode ir direto a `CONFIRMED`.
@@ -196,7 +208,7 @@ comportamento, não por "estética DDD"):
 
 ## 5. Specifications (composição de regras, usadas dentro das Policies/Use Cases)
 
-- **SpaceIsOpenAtSpecification(space, dateRange)**: combina SpaceSchedule + SpaceScheduleException + SpaceBlock. Implementada como `Space.isOpenFor(period, timeZone)`: o período cabe inteiro numa janela aberta do dia local em que começa.
+- **SpaceIsOpenAtSpecification(space, dateRange)**: combina SpaceSchedule + SpaceScheduleException + SpaceBlock. Implementada como `Space.isOpenFor(period, timeZone)`: o período cabe inteiro numa janela aberta do dia local em que começa ou do anterior, cuja faixa pode passar da meia-noite.
 - **NoConflictingReservationSpecification(space, dateRange)** — não existe outra reserva `PENDING`/`CONFIRMED` sobrepondo o período (ver §7 concorrência).
 - **PersonHasActiveResidencySpecification(person)**: a pessoa tem vínculo de ocupação ativo na data de referência.
 - **MembershipHasPermissionSpecification(membership, permissionKey)**.

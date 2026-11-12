@@ -17,7 +17,7 @@ import {
 } from '@/lib/api/reservations';
 import { useCondominium } from '@/lib/condominium-context';
 import { focusFirstError } from '@/lib/focus-error';
-import { formatTime } from '@/lib/format';
+import { formatSlot } from '@/lib/format';
 import { isValidPhone, isValidPlate, maskPhone, maskPlate, onlyDigits } from '@/lib/masks';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -185,7 +185,7 @@ export function NewReservationForm() {
           ) : (
             <div role="radiogroup" aria-label="Horários livres" className="flex flex-wrap gap-2">
               {slots.map((slot) => {
-                const label = `${formatTime(slot.startAt, timeZone)} às ${formatTime(slot.endAt, timeZone)}`;
+                const label = formatSlot(slot.startAt, slot.endAt, timeZone);
                 const selected = slotStart === slot.startAt;
                 return (
                   <button

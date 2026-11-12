@@ -24,6 +24,7 @@ import {
 import { ErrorResponseDto } from '../../../../core/errors/error-response.dto';
 import type { CondominiumAccess } from '../../application/ports/authorization.repository';
 import type { MemberView } from '../../application/ports/member-directory';
+import { SendMemberPasswordResetUseCase } from '../../application/use-cases/send-member-password-reset.use-case';
 import {
   ListMembersUseCase,
   ReactivateMemberUseCase,
@@ -31,10 +32,12 @@ import {
   SuspendMemberUseCase,
 } from '../../application/use-cases/manage-members.use-cases';
 import { PERMISSIONS } from '../../domain/permissions';
-import { CONDOMINIUM_HEADER } from '../authenticated-request';
+import { type AuthenticatedUser, CONDOMINIUM_HEADER } from '../authenticated-request';
 import { CurrentCondominium } from '../current-condominium.decorator';
+import { CurrentUser } from '../current-user.decorator';
 import {
   ListMembersQueryDto,
+  MemberPasswordResetResponseDto,
   MemberResponseDto,
   PaginatedMembersResponseDto,
   ReplaceMemberRolesDto,
@@ -62,6 +65,7 @@ export class MembersController {
     private readonly replaceMemberRoles: ReplaceMemberRolesUseCase,
     private readonly suspendMember: SuspendMemberUseCase,
     private readonly reactivateMember: ReactivateMemberUseCase,
+    private readonly sendMemberPasswordReset: SendMemberPasswordResetUseCase,
   ) {}
 
   @Get()
@@ -111,6 +115,27 @@ export class MembersController {
       membershipId: id,
     });
     return toResponse(member);
+  }
+
+  @Post(':id/password-reset')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Manda ao membro o link de nova senha, o mesmo de "Esqueci minha senha"',
+  })
+  @ApiOkResponse({ type: MemberPasswordResetResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  async sendPasswordReset(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<MemberPasswordResetResponseDto> {
+    const delivery = await this.sendMemberPasswordReset.execute({
+      tenantId: user.tenantId,
+      condominiumId: condominium.condominiumId,
+      membershipId: id,
+    });
+    return { delivery };
   }
 
   @Post(':id/reactivate')

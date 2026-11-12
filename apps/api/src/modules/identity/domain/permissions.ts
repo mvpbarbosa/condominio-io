@@ -50,33 +50,17 @@ export const SYSTEM_ROLES = {
 
 export type SystemRoleName = (typeof SYSTEM_ROLES)[keyof typeof SYSTEM_ROLES];
 
-// RN-062: síndico e administrador não são equivalentes. O síndico responde pelo condomínio
-// (configuração, papéis e auditoria); o administrador cuida da operação do dia a dia.
+// RN-062: síndico e administrador não são equivalentes. O administrador responde pelo cliente e
+// tem tudo no condomínio; o síndico cuida da operação, da estrutura e da auditoria, mas quem
+// decide papéis é o administrador (ADR-0030).
 export const DEFAULT_CONDOMINIUM_ROLES: Record<
   Exclude<SystemRoleName, 'platform-admin'>,
   PermissionKey[]
 > = {
-  [SYSTEM_ROLES.sindico]: CONDOMINIUM_PERMISSION_KEYS,
-  [SYSTEM_ROLES.administrador]: [
-    PERMISSIONS.identityInvite,
-    PERMISSIONS.unitRead,
-    PERMISSIONS.residentCreate,
-    PERMISSIONS.residentRead,
-    PERMISSIONS.residentUpdate,
-    PERMISSIONS.requestReview,
-    PERMISSIONS.vehicleCreate,
-    PERMISSIONS.vehicleRead,
-    PERMISSIONS.spaceCreate,
-    PERMISSIONS.spaceUpdate,
-    PERMISSIONS.spaceBlock,
-    PERMISSIONS.spaceRead,
-    PERMISSIONS.reservationRead,
-    PERMISSIONS.reservationApprove,
-    PERMISSIONS.reservationReject,
-    PERMISSIONS.reservationCancel,
-    PERMISSIONS.communicationCreate,
-    PERMISSIONS.communicationPublish,
-  ],
+  [SYSTEM_ROLES.administrador]: CONDOMINIUM_PERMISSION_KEYS,
+  [SYSTEM_ROLES.sindico]: CONDOMINIUM_PERMISSION_KEYS.filter(
+    (key) => key !== PERMISSIONS.roleManage,
+  ),
   [SYSTEM_ROLES.morador]: [
     PERMISSIONS.unitRead,
     PERMISSIONS.residentRead,

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -19,7 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { PageMetaDto, PageQueryDto } from '../../../core/pagination/page.dto';
 import type { AuthenticatedUser } from '../../identity/presentation/authenticated-request';
 import { CurrentUser } from '../../identity/presentation/current-user.decorator';
@@ -28,6 +29,7 @@ import {
   ListMyNotificationsUseCase,
   MarkAllNotificationsReadUseCase,
   MarkNotificationReadUseCase,
+  MarkResourceNotificationsReadUseCase,
 } from '../application/notification.use-cases';
 import { NotificationType, type Notification } from '../domain/notification';
 
@@ -67,6 +69,12 @@ export class PaginatedNotificationsResponseDto {
   meta!: PageMetaDto;
 }
 
+export class MarkResourceReadDto {
+  @ApiProperty({ description: 'Id do comunicado, da reserva ou do pedido aberto na tela' })
+  @IsUUID()
+  resourceId!: string;
+}
+
 export class MarkAllReadResponseDto {
   @ApiProperty({ example: 3 })
   updated!: number;
@@ -94,6 +102,7 @@ export class NotificationsController {
     private readonly listNotifications: ListMyNotificationsUseCase,
     private readonly markRead: MarkNotificationReadUseCase,
     private readonly markAllRead: MarkAllNotificationsReadUseCase,
+    private readonly markResourceRead: MarkResourceNotificationsReadUseCase,
   ) {}
 
   @Get()
@@ -116,6 +125,17 @@ export class NotificationsController {
   @ApiOkResponse({ type: MarkAllReadResponseDto })
   async readAll(@CurrentUser() user: AuthenticatedUser): Promise<MarkAllReadResponseDto> {
     return { updated: await this.markAllRead.execute(user.userId) };
+  }
+
+  @Post('read-by-resource')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Marca como lidas as notificações de um recurso que o usuário abriu' })
+  @ApiOkResponse({ type: MarkAllReadResponseDto })
+  async readByResource(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: MarkResourceReadDto,
+  ): Promise<MarkAllReadResponseDto> {
+    return { updated: await this.markResourceRead.execute(user.userId, body.resourceId) };
   }
 
   @Post(':notificationId/read')

@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
@@ -18,6 +18,7 @@ import { ResetPasswordUseCase } from '../../application/use-cases/reset-password
 import { AUTH_RATE_LIMIT } from '../auth-rate-limit';
 import {
   LoginDto,
+  PasswordResetAvailabilityDto,
   RefreshSessionDto,
   RequestPasswordResetDto,
   ResetPasswordDto,
@@ -69,6 +70,14 @@ export class AuthController {
   @ApiAcceptedResponse({ description: 'Pedido recebido; o email só sai se houver conta ativa' })
   async requestReset(@Body() body: RequestPasswordResetDto): Promise<void> {
     await this.requestPasswordReset.execute({ email: body.email });
+  }
+
+  // Diz se o ambiente envia email, para a tela não prometer um link que não vai chegar.
+  @Get('password-reset')
+  @ApiOperation({ summary: 'Diz se a recuperação de senha por email está disponível' })
+  @ApiOkResponse({ type: PasswordResetAvailabilityDto })
+  availability(): PasswordResetAvailabilityDto {
+    return { available: this.requestPasswordReset.available };
   }
 
   @Post('password-reset/confirm')

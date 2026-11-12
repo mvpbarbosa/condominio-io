@@ -60,6 +60,8 @@ test.describe.configure({ mode: 'serial' });
 test.describe('Condomínio, blocos e unidades', () => {
   let tenantId: string;
   let condominiumId: string;
+  let personId: string;
+  let blockId: string;
   let otherCondominiumId: string;
 
   test.beforeAll(async () => {
@@ -68,6 +70,8 @@ test.describe('Condomínio, blocos e unidades', () => {
       const fixtures = await loadAuthFixtures(prisma);
       tenantId = fixtures.tenantId;
       condominiumId = fixtures.condominiumId;
+      personId = fixtures.personId;
+      blockId = fixtures.blockId;
       otherCondominiumId = fixtures.otherCondominiumId;
     } finally {
       await prisma.$disconnect();
@@ -211,6 +215,128 @@ test.describe('Condomínio, blocos e unidades', () => {
     expect(blocked.status()).toBe(403);
   });
 
+  test('com bloco no condomínio, unidade sem bloco é recusada, e o lote cria a grade', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico);
+    const suffix = Date.now() % 1_000_000;
+
+    const withoutBlock = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
+      headers,
+      data: { identifier: `SB${suffix}` },
+    });
+    expect(withoutBlock.status()).toBe(422);
+    expect(((await withoutBlock.json()) as ErrorBody).code).toBe('UNIT_BLOCK_REQUIRED');
+
+    const towerResponse = await request.post(`/api/v1/condominiums/${condominiumId}/blocks`, {
+      headers,
+      data: { name: `Grade ${suffix}` },
+    });
+    const tower = (await towerResponse.json()) as BlockBody & { adoptedUnits: number };
+    expect(tower.adoptedUnits).toBe(0);
+
+    const identifiers = [`${suffix}1`, `${suffix}2`];
+    const bulk = await request.post(`/api/v1/condominiums/${condominiumId}/units/bulk`, {
+      headers,
+      data: { identifiers, blockIds: [blockId, tower.id] },
+    });
+    expect(bulk.status()).toBe(201);
+    const created = (await bulk.json()) as { created: UnitBody[]; skipped: unknown[] };
+    expect(created.created).toHaveLength(4);
+    expect(created.skipped).toEqual([]);
+
+    const again = await request.post(`/api/v1/condominiums/${condominiumId}/units/bulk`, {
+      headers,
+      data: { identifiers: [...identifiers, `${suffix}3`], blockIds: [tower.id] },
+    });
+    const repeated = (await again.json()) as { created: UnitBody[]; skipped: unknown[] };
+    expect(repeated.created.map((unit) => unit.identifier)).toEqual([`${suffix}3`]);
+    expect(repeated.skipped).toHaveLength(2);
+
+    const moved = await request.patch(
+      `/api/v1/condominiums/${condominiumId}/units/${repeated.created[0].id}`,
+      { headers, data: { blockId } },
+    );
+    expect(moved.status()).toBe(200);
+    expect(((await moved.json()) as UnitBody).blockId).toBe(blockId);
+    const taken = await request.patch(
+      `/api/v1/condominiums/${condominiumId}/units/${created.created[0].id}`,
+      { headers, data: { blockId: tower.id } },
+    );
+    expect(taken.status()).toBe(409);
+    expect(((await taken.json()) as ErrorBody).code).toBe('UNIT_IDENTIFIER_TAKEN');
+
+    const morador = await login(request, E2E_EMAIL);
+    const forbidden = await request.post(`/api/v1/condominiums/${condominiumId}/units/bulk`, {
+      headers: authHeaders(morador),
+      data: { identifiers: ['X1'], blockIds: [blockId] },
+    });
+    expect(forbidden.status()).toBe(403);
+  });
+
+  test('apaga a unidade criada por engano e mantém a que tem morador, com o motivo', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico);
+    const suffix = Date.now() % 1_000_000;
+    const bulk = await request.post(`/api/v1/condominiums/${condominiumId}/units/bulk`, {
+      headers,
+      data: { identifiers: [`X${suffix}1`, `X${suffix}2`], blockIds: [blockId] },
+    });
+    const [mistake, occupied] = ((await bulk.json()) as { created: UnitBody[] }).created;
+    const linked = await request.post(`/api/v1/residents/${personId}/link-unit`, {
+      headers: authHeaders(sindico, condominiumId),
+      data: { unitId: occupied.id, relationType: 'OWNER' },
+    });
+    expect(linked.status()).toBe(201);
+
+    const morador = await login(request, E2E_EMAIL);
+    const forbidden = await request.post(`/api/v1/condominiums/${condominiumId}/units/delete`, {
+      headers: authHeaders(morador),
+      data: { unitIds: [mistake.id] },
+    });
+    expect(forbidden.status()).toBe(403);
+
+    const response = await request.post(`/api/v1/condominiums/${condominiumId}/units/delete`, {
+      headers,
+      data: { unitIds: [mistake.id, occupied.id] },
+    });
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: [mistake.id],
+      kept: [
+        {
+          unitId: occupied.id,
+          identifier: occupied.identifier,
+          blockId,
+          reasons: ['RESIDENTS'],
+        },
+      ],
+    });
+
+    const single = await request.delete(
+      `/api/v1/condominiums/${condominiumId}/units/${occupied.id}`,
+      { headers },
+    );
+    expect(single.status()).toBe(409);
+    expect(((await single.json()) as ErrorBody).code).toBe('UNIT_IN_USE');
+    const gone = await request.delete(`/api/v1/condominiums/${condominiumId}/units/${mistake.id}`, {
+      headers,
+    });
+    expect(gone.status()).toBe(404);
+
+    const trail = await request.get('/api/v1/audit-logs', {
+      headers: authHeaders(sindico, condominiumId),
+      params: { resourceId: mistake.id },
+    });
+    const actions = ((await trail.json()) as { data: { action: string }[] }).data.map(
+      (entry) => entry.action,
+    );
+    expect(actions).toEqual(['condominium.unit.deleted']);
+  });
+
   test('bloco de outro condomínio não pode receber unidade', async ({ request }) => {
     const prisma = createPrisma();
     let foreignBlockId: string;
@@ -240,7 +366,7 @@ test.describe('Condomínio, blocos e unidades', () => {
     for (const suffix of ['3', '1', '2']) {
       const created = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
         headers,
-        data: { identifier: `${prefix}-${suffix}` },
+        data: { identifier: `${prefix}-${suffix}`, blockId },
       });
       expect(created.status()).toBe(201);
     }

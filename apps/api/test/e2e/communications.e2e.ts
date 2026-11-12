@@ -28,6 +28,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Comunicados', () => {
   let condominiumId: string;
+  let blockId: string;
   let otherCondominiumId: string;
   let moradorUnitId: string;
 
@@ -37,6 +38,7 @@ test.describe('Comunicados', () => {
     try {
       const fixtures = await loadAuthFixtures(prisma);
       condominiumId = fixtures.condominiumId;
+      blockId = fixtures.blockId;
       otherCondominiumId = fixtures.otherCondominiumId;
       moradorPersonId = fixtures.personId;
     } finally {
@@ -47,7 +49,7 @@ test.describe('Comunicados', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const unit = await request.post(`/api/v1/condominiums/${condominiumId}/units`, {
       headers: authHeaders(sindico),
-      data: { identifier: `CM${tag()}` },
+      data: { identifier: `CM${tag()}`, blockId },
     });
     moradorUnitId = ((await unit.json()) as { id: string }).id;
     const linked = await request.post(`/api/v1/residents/${moradorPersonId}/link-unit`, {
@@ -108,6 +110,57 @@ test.describe('Comunicados', () => {
     });
     expect(again.status()).toBe(409);
     expect(((await again.json()) as ErrorBody).code).toBe('COMMUNICATION_ALREADY_PUBLISHED');
+  });
+
+  test('imagens: só no rascunho, conferidas pelo conteúdo, e vistas por quem vê o comunicado', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico, condominiumId);
+    const created = await request.post('/api/v1/communications', {
+      headers,
+      data: {
+        title: `Foto da obra ${tag()}`,
+        body: 'Veja como ficou.',
+        audiences: [{ scope: 'UNIT', targetId: moradorUnitId }],
+      },
+    });
+    const draft = (await created.json()) as CommunicationBody;
+    const imagesUrl = `/api/v1/communications/${draft.id}/images`;
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+    const upload = (contentType: string, data: Buffer | string) =>
+      request.post(imagesUrl, { headers: { ...headers, 'content-type': contentType }, data });
+
+    const added = await upload('image/png', png);
+    expect(added.status()).toBe(201);
+    expect(await added.json()).toMatchObject({ contentType: 'image/png', sizeBytes: png.length });
+
+    const svg = await upload('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    expect(svg.status()).toBe(400);
+    expect(((await svg.json()) as ErrorBody).code).toBe('COMMUNICATION_IMAGE_INVALID');
+    const disguised = await upload('image/png', Buffer.from('<html><script></script></html>'));
+    expect(((await disguised.json()) as ErrorBody).code).toBe('COMMUNICATION_IMAGE_INVALID');
+
+    const morador = await login(request, E2E_EMAIL);
+    const moradorHeaders = authHeaders(morador, condominiumId);
+    expect((await request.get(imagesUrl, { headers: moradorHeaders })).status()).toBe(404);
+
+    await request.post(`/api/v1/communications/${draft.id}/publish`, { headers });
+    const seen = await request.get(imagesUrl, { headers: moradorHeaders });
+    expect(seen.status()).toBe(200);
+    const [image] = (await seen.json()) as { id: string; dataUrl: string }[];
+    expect(image.dataUrl).toBe(`data:image/png;base64,${png.toString('base64')}`);
+
+    const late = await upload('image/png', png);
+    expect(late.status()).toBe(409);
+    expect(((await late.json()) as ErrorBody).code).toBe('COMMUNICATION_ALREADY_PUBLISHED');
+    const removed = await request.delete(`${imagesUrl}/${image.id}`, { headers });
+    expect(removed.status()).toBe(409);
+    const byMorador = await request.post(imagesUrl, {
+      headers: { ...moradorHeaders, 'content-type': 'image/png' },
+      data: png,
+    });
+    expect(byMorador.status()).toBe(403);
   });
 
   test('comunicado para o condomínio inteiro alcança qualquer membro', async ({ request }) => {

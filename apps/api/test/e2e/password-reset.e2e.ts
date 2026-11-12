@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import { createPrisma, E2E_SINDICO_EMAIL, loadAuthFixtures } from './support/fixtures';
 import { linkToken, mailsTo, waitForMail } from './support/mail';
 import { authHeaders, login, type Session } from './support/session';
+import { uniqueCpf } from './support/cpf';
 
 interface ErrorBody {
   code: string;
@@ -44,7 +45,7 @@ test.describe('Recuperação de acesso por email', () => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const invitation = await request.post('/api/v1/invitations', {
       headers: authHeaders(sindico, condominiumId),
-      data: { fullName: 'Recupera Acesso E2E', email: EMAIL },
+      data: { fullName: 'Recupera Acesso E2E', email: EMAIL, cpf: uniqueCpf() },
     });
     expect(invitation.status()).toBe(201);
     expect(await invitation.json()).toMatchObject({ emailSent: true });
@@ -60,6 +61,15 @@ test.describe('Recuperação de acesso por email', () => {
     );
     expect(accepted.status()).toBe(200);
     firstSession = (await accepted.json()) as Session;
+  });
+
+  test('a tela consulta se a recuperação está disponível, e com email ela está', async ({
+    request,
+  }) => {
+    const response = await request.get('/api/v1/auth/password-reset');
+
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ available: true });
   });
 
   test('a resposta é a mesma para email sem conta, e nada é enviado', async ({ request }) => {

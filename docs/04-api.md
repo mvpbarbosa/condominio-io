@@ -86,6 +86,7 @@ produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 | POST   | `/auth/login`                  | público                 |
 | POST   | `/auth/refresh`                | público (refresh token) |
 | POST   | `/auth/logout`                 | público (refresh token) |
+| GET    | `/auth/password-reset`         | público                 |
 | POST   | `/auth/password-reset`         | público                 |
 | POST   | `/auth/password-reset/confirm` | público (token)         |
 | POST   | `/invitations/:token/accept`   | público (token)         |
@@ -126,6 +127,8 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
   errada responde 403 `CURRENT_PASSWORD_INVALID`, e não 401, porque quem chama já está autenticado.
 - `POST /auth/password-reset` recebe `{ email }` e responde 202 sempre, exista a conta ou não; só
   conta ativa de tenant ativo recebe o link por email, no máximo três por hora (ADR-0028).
+- `GET /auth/password-reset` responde `{ available }`: falso quando o ambiente não envia email, e a
+  tela de "Esqueci minha senha" avisa em vez de prometer o link (ADR-0035).
 - `POST /auth/password-reset/confirm` recebe `{ token, password }`, troca a senha, revoga todas as
   sessões do usuário e responde com uma sessão nova, no formato do login. Link desconhecido, vencido
   ou já usado responde 400 `PASSWORD_RESET_INVALID`; senha fora das regras, 400 `VALIDATION_ERROR`.
@@ -140,7 +143,7 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
 Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 
 `POST /invitations` exige `identity.invite` e o header `X-Condominium-Id`. Recebe
-`{ fullName, email, phone?, cpf?, channel?, context? }` e responde 201 com o convite mais o
+`{ fullName, email, cpf, phone?, channel?, context? }` e responde 201 com o convite mais o
 `token` em texto:
 
 ```json
@@ -160,8 +163,11 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 - O `token` volta uma única vez, para quem convidou repassar o link; o banco guarda só o hash. O
   envio automático por email ou WhatsApp depende do módulo de notificação (pendência aberta).
 - `channel` aceita `email` (padrão) ou `phone`; no canal `phone` o telefone é obrigatório.
-- Pessoa e acesso são reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um
-  acesso ainda `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`.
+- `cpf` é obrigatório e validado pelo dígito verificador (ADR-0031). Pessoa e acesso são
+  reaproveitados quando já existem no tenant (mesmo CPF, ou reconvite de um acesso ainda
+  `INVITED`). Email de usuário ativo responde 409 `EMAIL_ALREADY_REGISTERED`; CPF de quem já tem
+  acesso com outro email, 409 `PERSON_ALREADY_HAS_ACCESS`; reconvite com CPF diferente do da
+  pessoa, 409 `INVITATION_CPF_MISMATCH`.
 - `roleId` é opcional: é o papel do condomínio que o aceite concede. Convidar com papel exige
   `role.manage` (403 `ROLE_ASSIGNMENT_FORBIDDEN`), e papel de outro condomínio responde 400
   `ROLE_NOT_FOUND`. Sem `roleId`, o convidado entra como `morador` (ADR-0020).
@@ -174,14 +180,18 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 
 ## Condomínio / Estrutura
 
-| Método | Rota                       | Permissão                         |
-| ------ | -------------------------- | --------------------------------- |
-| POST   | `/condominiums`            | `platform.tenant.manage`          |
-| GET    | `/condominiums/:id`        | membership no condomínio          |
-| POST   | `/condominiums/:id/blocks` | `condominium.manage`              |
-| GET    | `/condominiums/:id/blocks` | `unit.read`                       |
-| POST   | `/condominiums/:id/units`  | `condominium.manage`              |
-| GET    | `/condominiums/:id/units`  | `unit.read` (paginado, `blockId`) |
+| Método | Rota                              | Permissão                         |
+| ------ | --------------------------------- | --------------------------------- |
+| POST   | `/condominiums`                   | `platform.tenant.manage`          |
+| GET    | `/condominiums/:id`               | membership no condomínio          |
+| POST   | `/condominiums/:id/blocks`        | `condominium.manage`              |
+| GET    | `/condominiums/:id/blocks`        | `unit.read`                       |
+| POST   | `/condominiums/:id/units`         | `condominium.manage`              |
+| POST   | `/condominiums/:id/units/bulk`    | `condominium.manage`              |
+| PATCH  | `/condominiums/:id/units/:unitId` | `condominium.manage`              |
+| POST   | `/condominiums/:id/units/delete`  | `condominium.manage`              |
+| DELETE | `/condominiums/:id/units/:unitId` | `condominium.manage`              |
+| GET    | `/condominiums/:id/units`         | `unit.read` (paginado, `blockId`) |
 
 Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 
@@ -199,12 +209,29 @@ Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 - Bloco com nome repetido responde 409 `BLOCK_NAME_TAKEN`; unidade com identificador repetido no
   mesmo bloco responde 409 `UNIT_IDENTIFIER_TAKEN`; bloco de outro condomínio responde 404
   `BLOCK_NOT_FOUND`. O identificador é normalizado em maiúsculas.
+- Com bloco no condomínio, unidade sem `blockId` responde 422 `UNIT_BLOCK_REQUIRED`. Criar o
+  primeiro bloco passa para ele as unidades que estavam sem bloco e responde `adoptedUnits` com a
+  quantidade (ADR-0029).
+- `POST /units/bulk` recebe `identifiers` (até 1000, repetidas contam uma vez), `blockIds` e
+  `type?`, e cria a mesma lista em cada bloco numa transação; responde 201 com `created` e
+  `skipped` (as que já existiam no bloco). Bloco de outro condomínio derruba o lote inteiro com
+  404 `BLOCK_NOT_FOUND`.
+- `PATCH /units/:unitId` com `{ blockId }` muda a unidade de bloco sem mudar o id; identificação
+  já usada no destino responde 409 `UNIT_IDENTIFIER_TAKEN`, e unidade de outro condomínio, 404
+  `UNIT_NOT_FOUND`.
+- `POST /units/delete` recebe `{ unitIds }` (até 1000) e apaga as unidades sem histórico; responde
+  200 com `deleted` (ids apagados) e `kept`, as que ficaram com os motivos: `RESIDENTS` (vínculo de
+  morador, aberto ou encerrado), `RESERVATIONS`, `VEHICLES`, `PARKING_SPACES` (vaga ligada agora) e
+  `COMMUNICATIONS` (público de comunicado). Unidade de outro condomínio derruba o pedido com 404
+  `UNIT_NOT_FOUND`. `DELETE /units/:unitId` faz o mesmo para uma, com 204, e a que tem histórico
+  responde 409 `UNIT_IN_USE` (ADR-0034).
 
 ## Pessoas
 
 | Método | Rota                         | Permissão                                                       |
 | ------ | ---------------------------- | --------------------------------------------------------------- |
 | POST   | `/residents`                 | `resident.create`                                               |
+| POST   | `/residents/lookup`          | `resident.create`                                               |
 | GET    | `/residents`                 | `resident.read` (paginado, filtra por unidade quando não-admin) |
 | POST   | `/residents/:id/link-unit`   | `resident.update`                                               |
 | POST   | `/residents/:id/unlink-unit` | `resident.update`                                               |
@@ -219,6 +246,10 @@ header `X-Condominium-Id`.
 - `POST /residents` recebe `{ fullName, unitId, relationType, phone?, cpf?, startDate? }` e
   responde 201 com o vínculo. `relationType` é `OWNER`, `RESIDENT`, `TENANT` ou `DEPENDENT`. Com
   CPF já cadastrado no tenant, a pessoa existente é reaproveitada.
+- `POST /residents/lookup` recebe `{ cpf }` e responde 200 com `{ personId, fullName, phone?,
+units: [{ unitId, identifier, blockId?, relationType }] }` de quem tem vínculo aberto neste
+  condomínio; sem isso, 404 `RESIDENT_NOT_FOUND`, mesmo que a pessoa exista em outro condomínio do
+  tenant. O CPF vai no corpo para não ficar em log de URL (ADR-0031).
 - Datas de vínculo são `YYYY-MM-DD`; sem data, vale o hoje do fuso do condomínio (ADR-0013).
 - Morar em duas unidades ao mesmo tempo responde 409 `PERSON_UNIT_CONFLICT` (RN-008); repetir o
   mesmo vínculo ativo responde 409 `PERSON_UNIT_DUPLICATED`. Proprietário pode ter várias unidades.
@@ -273,17 +304,24 @@ Detalhes e motivos em [ADR-0013](adr/0013-espacos-fuso-e-disponibilidade.md). To
 header `X-Condominium-Id`.
 
 - `POST /spaces` recebe `name`, `type` (texto livre), as regras (`capacity`, `guestLimit`,
-  `approvalRequired`, `reservationDuration`, `minimumAdvance`, `maximumAdvance`, todos em minutos
+  `approvalRequired`, `reservationMode?`, `reservationDuration?`, `minimumAdvance`,
+  `maximumAdvance`, todos em minutos
   quando são tempo, `cancellationPolicy: { allowCancellation, minimumCancellationAdvance }`,
   `reservationLimit?`, `fee?` como texto decimal) e `schedule?`. Regra incoerente, como limite de
   convidados acima da capacidade, responde 400 `VALIDATION_ERROR`; nome repetido no condomínio, sem
   diferenciar maiúsculas, responde 409 `SPACE_NAME_TAKEN`.
+- `reservationMode` é `FIXED` (padrão: blocos de `reservationDuration`, obrigatória) ou
+  `FULL_PERIOD` ("dia inteiro": cada faixa de funcionamento do dia é uma reserva só, sem
+  `reservationDuration`). Passar a `FULL_PERIOD` descarta a duração; voltar a `FIXED` exige
+  informá-la (ADR-0033).
 - `PATCH /spaces/:id` aceita qualquer subconjunto dos campos acima e `status` (`ACTIVE`,
   `INACTIVE`). Espaço inativo não oferece horário. Campo ausente fica como está; `null` em
   `reservationLimit` ou `fee` tira a regra, como no espaço criado sem ela.
 - `POST /spaces/:id/schedule` recebe `{ entries: [{ weekday, startTime, endTime }] }` e substitui a
-  grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`; faixas
-  do mesmo dia não se sobrepõem.
+  grade inteira. `weekday` vai de 0 (domingo) a 6; horários são `HH:MM` locais, até `24:00`. Fim
+  antes do início termina no dia seguinte (`12:00` às `02:00`), e a faixa pertence ao dia em que
+  começa; fim igual ao início é recusado. Faixas não se sobrepõem, nem a que passa da meia-noite
+  com a do dia seguinte.
 - `POST /spaces/:id/schedule-exceptions` recebe `{ date, isClosed, startTime?, endTime? }`; nova
   exceção para a mesma data substitui a anterior.
 - `POST /spaces/:id/block` recebe `{ startAt, endAt, reason }` em ISO 8601. Bloqueio que cobre
@@ -294,6 +332,7 @@ header `X-Condominium-Id`.
 {
   "date": "2026-10-10",
   "timeZone": "America/Sao_Paulo",
+  "reservationMode": "FIXED",
   "reservationDurationMinutes": 120,
   "openWindows": [{ "startAt": "2026-10-10T13:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],
   "freeWindows": [{ "startAt": "2026-10-10T17:00:00.000Z", "endAt": "2026-10-10T21:00:00.000Z" }],
@@ -350,13 +389,16 @@ o header `X-Condominium-Id`; "admin" aqui é quem tem `reservation.approve`.
 
 ## Comunicados
 
-| Método | Rota                          | Permissão                |
-| ------ | ----------------------------- | ------------------------ |
-| POST   | `/communications`             | `communication.create`   |
-| PATCH  | `/communications/:id`         | `communication.create`   |
-| POST   | `/communications/:id/publish` | `communication.publish`  |
-| GET    | `/communications`             | membership no condomínio |
-| GET    | `/communications/:id`         | membership no condomínio |
+| Método | Rota                                  | Permissão                |
+| ------ | ------------------------------------- | ------------------------ |
+| POST   | `/communications`                     | `communication.create`   |
+| PATCH  | `/communications/:id`                 | `communication.create`   |
+| POST   | `/communications/:id/publish`         | `communication.publish`  |
+| GET    | `/communications`                     | membership no condomínio |
+| GET    | `/communications/:id`                 | membership no condomínio |
+| POST   | `/communications/:id/images`          | `communication.create`   |
+| GET    | `/communications/:id/images`          | membership no condomínio |
+| DELETE | `/communications/:id/images/:imageId` | `communication.create`   |
 
 Detalhes e motivos em [ADR-0016](adr/0016-comunicados-e-publico-alvo.md). Todas as rotas usam o
 header `X-Condominium-Id`.
@@ -369,14 +411,24 @@ header `X-Condominium-Id`.
 - A resposta traz `status` `DRAFT` ou `PUBLISHED`. Quem tem `communication.create` lista todos,
   inclusive rascunhos; os demais listam só o publicado que os alcança, e fora disso o comunicado
   responde 404 `COMMUNICATION_NOT_FOUND`.
+- `POST /communications/:id/images` recebe o arquivo no corpo, em binário, com `Content-Type`
+  `image/jpeg`, `image/png` ou `image/webp`, até 1 MB, e responde 201 com `{ id, contentType,
+sizeBytes, createdAt }`. Tipo fora da lista, conteúdo que não é do tipo informado (SVG ou HTML
+  com nome de imagem) ou tamanho acima do limite respondem 400 `COMMUNICATION_IMAGE_INVALID`; a
+  sexta imagem, 409 `COMMUNICATION_IMAGE_LIMIT`. Só o rascunho recebe ou perde imagem: publicado
+  responde 409 `COMMUNICATION_ALREADY_PUBLISHED` (ADR-0032).
+- `GET /communications/:id/images` devolve as imagens na ordem em que entraram, cada uma com
+  `dataUrl` (`data:<tipo>;base64,...`), para quem vê o comunicado. `DELETE` responde 204; imagem de
+  outro comunicado, 404 `COMMUNICATION_IMAGE_NOT_FOUND`.
 
 ## Notificações
 
-| Método | Rota                      | Permissão   |
-| ------ | ------------------------- | ----------- |
-| GET    | `/notifications`          | autenticado |
-| POST   | `/notifications/:id/read` | autenticado |
-| POST   | `/notifications/read-all` | autenticado |
+| Método | Rota                              | Permissão   |
+| ------ | --------------------------------- | ----------- |
+| GET    | `/notifications`                  | autenticado |
+| POST   | `/notifications/:id/read`         | autenticado |
+| POST   | `/notifications/read-all`         | autenticado |
+| POST   | `/notifications/read-by-resource` | autenticado |
 
 Detalhes e motivos em [ADR-0017](adr/0017-notificacoes-no-app.md). Notificação é do usuário, então
 as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiumId`.
@@ -387,6 +439,9 @@ as rotas não usam `X-Condominium-Id`; o payload traz `resourceId` e `condominiu
   `people.request.created` e `people.request.reviewed`.
 - A notificação chega pela fila, alguns instantes depois do evento. Marcar notificação de outro
   usuário responde 404 `NOTIFICATION_NOT_FOUND`; `read-all` responde `{ updated }`.
+- `read-by-resource` recebe `{ resourceId }` e marca como lidas as notificações do usuário que vieram
+  daquele recurso, de qualquer tipo; a tela chama ao abrir o comunicado pela lista. Responde
+  `{ updated }`, zero quando não havia nada a ler.
 
 ## Administração / Auditoria / Plataforma
 
@@ -416,14 +471,16 @@ Matriz padrão e motivos em [ADR-0009](adr/0009-rbac-e-contexto-de-condominio.md
 ### Membros
 
 Detalhes e motivos em [ADR-0020](adr/0020-membros-e-capacidade-administrativa.md). As rotas usam o
-header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do síndico.
+header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do administrador
+(ADR-0030).
 
-| Método | Rota                      | Permissão     |
-| ------ | ------------------------- | ------------- |
-| GET    | `/members`                | `role.manage` |
-| PUT    | `/members/:id/roles`      | `role.manage` |
-| POST   | `/members/:id/suspend`    | `role.manage` |
-| POST   | `/members/:id/reactivate` | `role.manage` |
+| Método | Rota                          | Permissão     |
+| ------ | ----------------------------- | ------------- |
+| GET    | `/members`                    | `role.manage` |
+| PUT    | `/members/:id/roles`          | `role.manage` |
+| POST   | `/members/:id/suspend`        | `role.manage` |
+| POST   | `/members/:id/reactivate`     | `role.manage` |
+| POST   | `/members/:id/password-reset` | `role.manage` |
 
 - `GET /members` lista os membros do condomínio por nome, com `fullName`, `email`, `userStatus`,
   `status` (`ACTIVE` ou `SUSPENDED`), `roles` e `personId`, a pessoa do acesso, que é quem se vincula
@@ -434,6 +491,11 @@ header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do sín
   `MEMBER_NOT_FOUND`.
 - Membro suspenso perde o acesso só a este condomínio: as rotas dele respondem 403
   `MEMBERSHIP_REQUIRED` até a reativação.
+- `POST /members/:id/password-reset` manda ao membro o mesmo link de "Esqueci minha senha", para o
+  email do acesso dele, e responde `{ delivery }`: `SENT`, `EMAIL_DISABLED` (o ambiente não envia
+  email) ou `TOO_MANY_REQUESTS` (a conta já recebeu três links na última hora). A administração não
+  vê o link nem a senha. Membro suspenso ou de acesso inativo responde 409
+  `PASSWORD_RESET_NOT_ALLOWED`; o envio fica na auditoria (ADR-0035).
 - RN-065: troca de papéis, suspensão ou `PATCH /roles/:id/permissions` que deixaria o condomínio sem
   membro ativo com `role.manage` responde 409 `ADMINISTRATIVE_CAPACITY_REQUIRED`.
 
@@ -483,8 +545,9 @@ usam permissão de papel global (ADR-0009) e não têm `X-Condominium-Id`.
 - `PATCH /platform/subscriptions/:id` registra o que a cobrança externa informou: `status`,
   `currentPeriodEnd` e troca de `planId`. Não se volta a `TRIALING`, e cancelada não muda mais (409
   `SUBSCRIPTION_INVALID_TRANSITION`).
-- `POST /platform/condominiums/:condominiumId/invitations` recebe `{ fullName, email, phone?, cpf? }`
-  e convida o primeiro síndico: o aceite concede o papel `sindico`. Condomínio inexistente responde
+- `POST /platform/condominiums/:condominiumId/invitations` recebe `{ fullName, email, cpf, phone? }`
+  e convida o primeiro administrador: o aceite concede o papel `administrador`, que convida o
+  síndico (ADR-0030). Condomínio inexistente responde
   404 `CONDOMINIUM_NOT_FOUND`; tenant que não está ativo, 409 `TENANT_NOT_ACTIVE`. A plataforma não
   ganha acesso ao condomínio (RN-071).
 

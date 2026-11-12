@@ -5,6 +5,7 @@ import {
   ListMyNotificationsUseCase,
   MarkAllNotificationsReadUseCase,
   MarkNotificationReadUseCase,
+  MarkResourceNotificationsReadUseCase,
 } from './application/notification.use-cases';
 import {
   NOTIFICATION_DISPATCHER,
@@ -26,6 +27,7 @@ import { NotificationsController } from './presentation/notifications.controller
     ListMyNotificationsUseCase,
     MarkNotificationReadUseCase,
     MarkAllNotificationsReadUseCase,
+    MarkResourceNotificationsReadUseCase,
     NotificationEventsListener,
     NotificationsProcessor,
     { provide: NOTIFICATION_REPOSITORY, useClass: PrismaNotificationRepository },

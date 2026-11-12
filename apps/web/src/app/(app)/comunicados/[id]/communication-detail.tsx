@@ -1,11 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { CommunicationImages } from './communication-images';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge, Card, LoadingState, RetryAlert } from '@/components/ui/surface';
 import { ApiError, errorMessage } from '@/lib/api/client';
-import { useCommunication, usePublishCommunication } from '@/lib/api/community';
+import {
+  useCommunication,
+  useMarkResourceRead,
+  usePublishCommunication,
+} from '@/lib/api/community';
 import { useCondominium } from '@/lib/condominium-context';
 import { formatDateTime } from '@/lib/format';
 
@@ -20,7 +26,13 @@ export function CommunicationDetailView({ id }: { id: string }) {
   const timeZone = membership?.timezone ?? 'America/Sao_Paulo';
   const communication = useCommunication(condominiumId, id);
   const publish = usePublishCommunication(condominiumId);
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
+  const { mutate: markRead } = useMarkResourceRead();
+  const published = communication.data?.status === 'PUBLISHED';
+
+  useEffect(() => {
+    if (published) markRead(id);
+  }, [published, id, markRead]);
 
   if (communication.isPending) return <LoadingState />;
   if (!communication.data) {
@@ -57,6 +69,11 @@ export function CommunicationDetailView({ id }: { id: string }) {
             : `Publicado em ${formatDateTime(item.publishedAt ?? item.createdAt, timeZone)}`}
         </p>
         <p className="whitespace-pre-line leading-relaxed">{item.body}</p>
+        <CommunicationImages
+          condominiumId={condominiumId}
+          communicationId={item.id}
+          editable={draft && can('communication.create')}
+        />
       </Card>
 
       {draft && can('communication.create') ? (
@@ -68,19 +85,22 @@ export function CommunicationDetailView({ id }: { id: string }) {
             Editar
           </Link>
           {can('communication.publish') ? (
-            confirming ? (
-              <>
-                <span className="text-sm">Depois de publicado, o comunicado não muda mais.</span>
-                <Button loading={publish.isPending} onClick={() => publish.mutate(item.id)}>
-                  Publicar agora
-                </Button>
-                <Button variant="secondary" onClick={() => setConfirming(false)}>
-                  Não
-                </Button>
-              </>
-            ) : (
-              <Button onClick={() => setConfirming(true)}>Publicar</Button>
-            )
+            <Button
+              loading={publish.isPending}
+              onClick={() =>
+                void confirm({
+                  title: 'Publicar o comunicado?',
+                  description:
+                    'Quem está no público recebe a notificação, e depois de publicado o comunicado não muda mais.',
+                  confirmLabel: 'Publicar agora',
+                  tone: 'primary',
+                }).then((confirmed) => {
+                  if (confirmed) publish.mutate(item.id);
+                })
+              }
+            >
+              Publicar
+            </Button>
           ) : null}
         </div>
       ) : null}

@@ -29,7 +29,7 @@ export interface CreateUnitInput {
   type?: UnitType;
 }
 
-function assertIdentifier(value: string): string {
+export function normalizeUnitIdentifier(value: string): string {
   const normalized = value.trim().replace(/\s+/g, ' ').toUpperCase();
   if (normalized.length === 0 || normalized.length > MAX_IDENTIFIER_LENGTH) {
     throw new InvalidValueError('identifier', 'tamanho fora do permitido');
@@ -50,7 +50,7 @@ export class Unit extends Entity {
     return new Unit(input.id ?? randomUUID(), {
       condominiumId: input.condominiumId,
       blockId: input.blockId,
-      identifier: assertIdentifier(input.identifier),
+      identifier: normalizeUnitIdentifier(input.identifier),
       type: input.type ?? UnitType.Apartment,
       status: UnitStatus.Active,
     });
@@ -66,6 +66,10 @@ export class Unit extends Entity {
 
   reactivate(): void {
     this.props = { ...this.props, status: UnitStatus.Active };
+  }
+
+  moveTo(blockId: string): void {
+    this.props = { ...this.props, blockId };
   }
 
   get isActive(): boolean {

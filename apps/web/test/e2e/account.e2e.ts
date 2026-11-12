@@ -6,6 +6,7 @@ import {
   loadAuthFixtures,
 } from '../../../api/test/e2e/support/fixtures';
 import { apiSession, apiUrl, signIn } from './support/flows';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 
 // Conta própria do arquivo: trocar a senha de uma conta compartilhada derrubaria os outros testes.
 const EMAIL = `conta-web-${Date.now() % 1_000_000}@condominio.io`;
@@ -27,7 +28,7 @@ test.describe('Minha conta no navegador', () => {
     const token = await apiSession(request, E2E_SINDICO_EMAIL);
     const invitation = await request.post(apiUrl('invitations'), {
       headers: { authorization: `Bearer ${token}`, 'x-condominium-id': condominiumId },
-      data: { fullName: 'Conta Web E2E', email: EMAIL },
+      data: { fullName: 'Conta Web E2E', email: EMAIL, cpf: uniqueCpf() },
     });
     const invitationToken = ((await invitation.json()) as { token: string }).token;
     const accepted = await request.post(apiUrl(`invitations/${invitationToken}/accept`), {

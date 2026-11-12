@@ -7,6 +7,7 @@ import {
 } from '../../../api/test/e2e/support/fixtures';
 import { linkToken, waitForMail } from '../../../api/test/e2e/support/mail';
 import { apiSession, apiUrl, signIn } from './support/flows';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 
 // Conta própria do arquivo, criada por convite: a recuperação troca a senha dela.
 const EMAIL = `esqueci-web-${Date.now() % 1_000_000}@condominio.io`;
@@ -28,7 +29,7 @@ test.describe('Recuperação de acesso no navegador', () => {
     const token = await apiSession(request, E2E_SINDICO_EMAIL);
     const invitation = await request.post(apiUrl('invitations'), {
       headers: { authorization: `Bearer ${token}`, 'x-condominium-id': condominiumId },
-      data: { fullName: 'Esqueci Web E2E', email: EMAIL },
+      data: { fullName: 'Esqueci Web E2E', email: EMAIL, cpf: uniqueCpf() },
     });
     const invitationToken = ((await invitation.json()) as { token: string }).token;
     const accepted = await request.post(apiUrl(`invitations/${invitationToken}/accept`), {

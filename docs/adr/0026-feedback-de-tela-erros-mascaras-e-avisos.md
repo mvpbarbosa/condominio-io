@@ -31,8 +31,11 @@ envio.
 5. **Ação que grava avisa quando dá certo.** A mutation declara `meta.success`, um texto ou uma
    função das variáveis, e o `MutationCache` mostra o aviso (toast) ao terminar. Quem já mostra um
    resultado na própria tela, como o link de convite, não declara aviso. Botão de ação em andamento
-   mostra o indicador e não aceita outro clique (`loading`). Remover veículo pede confirmação, como
-   as outras ações que tiram algo.
+   mostra o indicador e não aceita outro clique (`loading`). Ação que tira algo ou não se desfaz
+   (remover veículo, suspender, cancelar reserva, publicar comunicado) pede confirmação num modal:
+   `useConfirm()` abre o `<dialog>` nativo, que prende o foco e volta com Esc, com um título que diz
+   o que vai acontecer e o botão de confirmar repetindo a ação ("Suspender", "Cancelar reserva"),
+   nunca um "Sim" solto ao lado da linha.
 6. **Campo com formato tem máscara e é validado antes do envio.** `MaskedInput` com as máscaras de
    `lib/masks.ts` mostra o valor formatado e mantém o cursor de quem corrige no meio. A tela manda
    só os dígitos (a API aceita com ou sem máscara) e confere CPF e CNPJ pelo dígito verificador, UF,

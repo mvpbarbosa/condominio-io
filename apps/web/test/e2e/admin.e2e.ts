@@ -1,12 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
+import { uniqueCpf } from '../../../api/test/e2e/support/cpf';
 import { E2E_EMAIL, E2E_SINDICO_EMAIL } from '../../../api/test/e2e/support/fixtures';
-import { signedIn } from './support/flows';
+import { confirmDialog, signedIn } from './support/flows';
 
 const run = `${Date.now() % 1_000_000}`;
 const ROLE = `Portaria ${run}`;
 const GUEST_NAME = `Convidada Web ${run}`;
 const GUEST_EMAIL = `convidada-web-${run}@condominio.io`;
 const SPACE = `Quadra Web ${run}`;
+const NIGHT_SPACE = `Salão da Noite ${run}`;
 
 async function openFromMenu(page: Page, label: string): Promise<void> {
   await page
@@ -46,10 +48,14 @@ test.describe('Administração no navegador', () => {
     await signedIn(page, E2E_SINDICO_EMAIL);
     await openFromMenu(page, 'Convites');
 
+    await page.getByLabel('CPF').fill(uniqueCpf());
     await page.getByLabel('Nome completo').fill(GUEST_NAME);
     await page.getByLabel('Email').fill(GUEST_EMAIL);
     await page.getByLabel('Papel').selectOption({ label: ROLE });
     await page.getByRole('button', { name: 'Convidar' }).click();
+    // Papel além de morador é confirmado antes: é acesso de gestão.
+    await expect(page.getByRole('dialog')).toContainText(`como ${ROLE}`);
+    await confirmDialog(page, 'Convidar');
     const link = await page.getByLabel('Link do convite').inputValue();
     await expect(page.getByRole('main').getByText(GUEST_EMAIL, { exact: true })).toBeVisible();
 
@@ -74,7 +80,7 @@ test.describe('Administração no navegador', () => {
     const row = page.getByRole('listitem').filter({ hasText: GUEST_EMAIL });
     await expect(row.getByText(ROLE)).toBeVisible();
     await row.getByRole('button', { name: 'Suspender' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Suspender');
     await expect(row.getByText('Suspenso', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: 'Reativar' }).click();
     await expect(row.getByText('Ativo', { exact: true })).toBeVisible();
@@ -103,14 +109,41 @@ test.describe('Administração no navegador', () => {
     await page.getByRole('checkbox', { name: 'Sábado' }).check();
     await page.getByLabel('Abertura de Sábado').fill('08:00');
     await page.getByLabel('Fechamento de Sábado').fill('12:00');
-    await expect(page.getByText('4 horário(s) de 1 hora')).toBeVisible();
+    await expect(
+      page.getByText('Horários: 08:00 às 09:00, 09:00 às 10:00, 10:00 às 11:00, 11:00 às 12:00'),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Criar espaço' }).click();
 
     await expect(page).toHaveURL(/\/espacos$/);
     const row = page.getByRole('listitem').filter({ hasText: SPACE });
     await expect(row).toContainText('Sáb 08:00 às 12:00');
     await row.getByRole('button', { name: 'Desativar' }).click();
-    await row.getByRole('button', { name: 'Sim' }).click();
+    await confirmDialog(page, 'Desativar');
     await expect(row.getByText('Inativo', { exact: true })).toBeVisible();
+  });
+
+  test('síndico cria o salão de dia inteiro, de sábado ao meio-dia até as 2h de domingo', async ({
+    page,
+  }) => {
+    await signedIn(page, E2E_SINDICO_EMAIL);
+    await openFromMenu(page, 'Espaços');
+    await page.getByRole('link', { name: 'Novo espaço' }).click();
+
+    await page.getByLabel('Nome', { exact: true }).fill(NIGHT_SPACE);
+    await page.getByLabel('Capacidade (pessoas)').fill('80');
+    await page.getByLabel('Duração de cada reserva').selectOption({ label: 'Dia inteiro' });
+    await page.getByRole('checkbox', { name: 'Sábado' }).check();
+    await expect(page.getByText('O dia todo, de 00:00 a 24:00')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Horário próprio' }).check();
+    await page.getByLabel('Abertura de Sábado').fill('12:00');
+    await page.getByLabel('Fechamento de Sábado').fill('02:00');
+    await expect(page.getByText('termina no dia seguinte', { exact: true })).toBeVisible();
+    await expect(page.getByText('Uma reserva: 12:00 às 02:00 do dia seguinte')).toBeVisible();
+    await page.getByRole('button', { name: 'Criar espaço' }).click();
+
+    await expect(page).toHaveURL(/\/espacos$/);
+    const row = page.getByRole('listitem').filter({ hasText: NIGHT_SPACE });
+    await expect(row).toContainText('Sáb 12:00 às 02:00 do dia seguinte');
+    await expect(row).toContainText('reserva do dia inteiro');
   });
 });

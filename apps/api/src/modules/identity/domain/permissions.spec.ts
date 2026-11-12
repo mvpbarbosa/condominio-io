@@ -29,22 +29,27 @@ describe('catálogo de permissões', () => {
 });
 
 describe('roles padrão', () => {
-  it('dá ao síndico todas as permissões do condomínio', () => {
-    expect(DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.sindico]).toEqual(CONDOMINIUM_PERMISSION_KEYS);
+  it('dá ao administrador todas as permissões do condomínio (ADR-0030)', () => {
+    expect(DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.administrador]).toEqual(
+      CONDOMINIUM_PERMISSION_KEYS,
+    );
+  });
+
+  it('o administrador tem mais que o síndico: só ele decide papéis', () => {
+    const sindico = DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.sindico];
+    const administrador = DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.administrador];
+
+    expect(sindico.every((key) => administrador.includes(key))).toBe(true);
+    expect(sindico).not.toContain(PERMISSIONS.roleManage);
+    expect(sindico).toContain(PERMISSIONS.condominiumManage);
+    expect(sindico).toContain(PERMISSIONS.auditRead);
+    expect(sindico).toContain(PERMISSIONS.identityInvite);
   });
 
   it('não dá permissão de plataforma a nenhum papel de condomínio', () => {
     for (const permissions of Object.values(DEFAULT_CONDOMINIUM_ROLES)) {
       expect(permissions.some((key) => key.startsWith('platform.'))).toBe(false);
     }
-  });
-
-  it('mantém administrador fora de papéis, auditoria e configuração do condomínio', () => {
-    const administrador = DEFAULT_CONDOMINIUM_ROLES[SYSTEM_ROLES.administrador];
-
-    expect(administrador).not.toContain(PERMISSIONS.roleManage);
-    expect(administrador).not.toContain(PERMISSIONS.auditRead);
-    expect(administrador).not.toContain(PERMISSIONS.condominiumManage);
   });
 
   it('dá ao morador apenas autoatendimento, sem aprovar reserva', () => {

@@ -149,7 +149,7 @@ export function useTenantActions(tenantId?: string) {
       mutationFn: (condominium: NewCondominium) =>
         api<{ id: string }>('condominiums', { method: 'POST', body: condominium }),
       onSuccess: refresh,
-      meta: { success: 'Condomínio criado. Agora convide o primeiro síndico.' },
+      meta: { success: 'Condomínio criado. Agora convide o primeiro administrador.' },
     }),
     inviteManager: useMutation({
       mutationFn: ({
@@ -159,6 +159,7 @@ export function useTenantActions(tenantId?: string) {
         condominiumId: string;
         fullName: string;
         email: string;
+        cpf: string;
       }) =>
         api<CreatedInvitation>(`platform/condominiums/${condominiumId}/invitations`, {
           method: 'POST',

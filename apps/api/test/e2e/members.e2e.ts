@@ -6,6 +6,8 @@ import {
   E2E_SINDICO_EMAIL,
   loadAuthFixtures,
 } from './support/fixtures';
+import { uniqueCpf } from './support/cpf';
+import { linkToken, mailsTo, waitForMail } from './support/mail';
 import { authHeaders, login, type Session } from './support/session';
 
 interface MemberBody {
@@ -27,7 +29,7 @@ async function invite(
 ) {
   return request.post('/api/v1/invitations', {
     headers: authHeaders(inviter, condominiumId),
-    data,
+    data: { ...data, cpf: uniqueCpf() },
   });
 }
 
@@ -181,7 +183,7 @@ test.describe('Membros', () => {
     ]);
   });
 
-  test('o único síndico não se rebaixa nem se suspende (RN-065)', async ({ request }) => {
+  test('o único administrador não se rebaixa nem se suspende (RN-065)', async ({ request }) => {
     const sindico = await login(request, E2E_SINDICO_EMAIL);
     const headers = authHeaders(sindico, condominiumId);
     const own = await memberByEmail(request, sindico, condominiumId, E2E_SINDICO_EMAIL);
@@ -202,6 +204,46 @@ test.describe('Membros', () => {
     const still = await memberByEmail(request, sindico, condominiumId, E2E_SINDICO_EMAIL);
     expect(still?.status).toBe('ACTIVE');
     expect(still?.roles.map((role) => role.id)).toContain(sindicoRoleId);
+  });
+
+  test('o administrador manda o link de nova senha, e o membro troca a senha por ele', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico, condominiumId);
+    const member = await memberByEmail(request, sindico, condominiumId, gestorEmail);
+    const before = (await mailsTo(gestorEmail)).length;
+
+    const sent = await request.post(`/api/v1/members/${member?.membershipId}/password-reset`, {
+      headers,
+    });
+
+    expect(sent.status()).toBe(200);
+    expect(await sent.json()).toEqual({ delivery: 'SENT' });
+    const token = linkToken(await waitForMail(gestorEmail, before + 1), 'redefinir-senha');
+    const confirmed = await request.post('/api/v1/auth/password-reset/confirm', {
+      data: { token, password: 'senha-senha-do-gestor' },
+    });
+    expect(confirmed.status()).toBe(200);
+    const relogin = await request.post('/api/v1/auth/login', {
+      data: { email: gestorEmail, password: 'senha-senha-do-gestor' },
+    });
+    expect(relogin.status()).toBe(200);
+
+    const trail = await request.get('/api/v1/audit-logs', {
+      headers,
+      params: { resourceId: member?.membershipId ?? '', limit: 100 },
+    });
+    const actions = ((await trail.json()) as { data: { action: string }[] }).data.map(
+      (entry) => entry.action,
+    );
+    expect(actions).toContain('identity.membership.password-reset-sent');
+
+    const morador = await login(request, E2E_EMAIL);
+    const forbidden = await request.post(`/api/v1/members/${member?.membershipId}/password-reset`, {
+      headers: authHeaders(morador, condominiumId),
+    });
+    expect(forbidden.status()).toBe(403);
   });
 
   test('membro desconhecido responde 404 e morador não gere membros', async ({ request }) => {
