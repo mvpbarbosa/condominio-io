@@ -71,6 +71,11 @@ export function useResidentLookup(condominiumId: string | undefined) {
   });
 }
 
+export interface DeletedUnits {
+  deleted: string[];
+  kept: { unitId: string; identifier: string; blockId?: string; reasons: string[] }[];
+}
+
 export interface BulkUnitsResult {
   created: UnitRow[];
   skipped: { blockId?: string; identifier: string }[];
@@ -108,6 +113,15 @@ export function useStructureActions(condominiumId: string | undefined) {
         api<BulkUnitsResult>(`condominiums/${condominiumId}/units/bulk`, {
           method: 'POST',
           body: batch,
+        }),
+      onSuccess: refreshUnits,
+    }),
+    // O resultado diz quais saíram e quais ficaram com o motivo: a tela mostra, sem aviso solto.
+    deleteUnits: useMutation({
+      mutationFn: (unitIds: string[]) =>
+        api<DeletedUnits>(`condominiums/${condominiumId}/units/delete`, {
+          method: 'POST',
+          body: { unitIds },
         }),
       onSuccess: refreshUnits,
     }),

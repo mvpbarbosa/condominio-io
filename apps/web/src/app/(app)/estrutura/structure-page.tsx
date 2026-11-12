@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/people';
 import { type UnitRow, unitLabel } from '@/lib/api/units';
 import { useCondominium } from '@/lib/condominium-context';
+import { cn } from '@/lib/utils';
 import {
   batchError,
   floorPatternError,
@@ -101,28 +102,86 @@ function BlocksCard({
   );
 }
 
-function UnitGrid({ title, units }: { title: string; units: UnitRow[] }) {
+const REASONS: Record<string, string> = {
+  RESIDENTS: 'moradores',
+  RESERVATIONS: 'reservas',
+  VEHICLES: 'veículos',
+  PARKING_SPACES: 'vaga ligada',
+  COMMUNICATIONS: 'comunicados',
+};
+
+function UnitGrid({
+  title,
+  units,
+  selection,
+}: {
+  title: string;
+  units: UnitRow[];
+  // Ligada no modo de excluir: a unidade vira um botão que entra e sai da seleção.
+  selection?: { selected: Set<string>; toggle: (ids: string[], on: boolean) => void };
+}) {
+  const allSelected = units.length > 0 && units.every((unit) => selection?.selected.has(unit.id));
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">
-        {title} <span className="font-normal text-muted-foreground">({units.length})</span>
-      </h3>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="text-sm font-semibold">
+          {title} <span className="font-normal text-muted-foreground">({units.length})</span>
+        </h3>
+        {selection ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              selection.toggle(
+                units.map((unit) => unit.id),
+                !allSelected,
+              )
+            }
+          >
+            {allSelected ? `Desmarcar ${title}` : `Marcar todas de ${title}`}
+          </Button>
+        ) : null}
+      </div>
       <ul
         aria-label={`Unidades de ${title}`}
         className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5"
       >
-        {units.map((unit) => (
-          <li
-            key={unit.id}
-            className={
-              unit.status === 'ACTIVE'
-                ? 'rounded-md border border-border bg-muted/40 px-2 py-1 text-center font-mono text-sm'
-                : 'rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-center font-mono text-sm text-destructive'
-            }
-          >
-            {unit.identifier}
-          </li>
-        ))}
+        {units.map((unit) => {
+          const inactive = unit.status !== 'ACTIVE';
+          const chip = cn(
+            'rounded-md border px-2 py-1 text-center font-mono text-sm',
+            inactive
+              ? 'border-destructive/30 bg-destructive/10 text-destructive'
+              : 'border-border bg-muted/40',
+          );
+          if (!selection) {
+            return (
+              <li key={unit.id} className={chip}>
+                {unit.identifier}
+              </li>
+            );
+          }
+          const selected = selection.selected.has(unit.id);
+          return (
+            <li key={unit.id}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${unit.identifier} de ${title}`}
+                onClick={() => selection.toggle([unit.id], !selected)}
+                className={cn(
+                  chip,
+                  'w-full',
+                  selected
+                    ? 'border-destructive bg-destructive text-destructive-foreground'
+                    : 'hover:bg-muted',
+                )}
+              >
+                {unit.identifier}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -141,7 +200,52 @@ function UnitsCard({
   blockNames: Map<string, string>;
   loading: boolean;
 }) {
-  const { createUnit, moveUnit } = useStructureActions(condominiumId);
+  const { createUnit, moveUnit, deleteUnits } = useStructureActions(condominiumId);
+  const confirm = useConfirm();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deletion, setDeletion] = useState<{ deleted: number; kept: string[] }>();
+  const [deleteFailure, setDeleteFailure] = useState<string>();
+  const toggle = (ids: string[], on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const selection = selecting ? { selected, toggle } : undefined;
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+
+  const removeSelected = async () => {
+    const count = selected.size;
+    const confirmed = await confirm({
+      title: count === 1 ? 'Excluir 1 unidade?' : `Excluir ${count} unidades?`,
+      description:
+        'Só sai a unidade que nunca teve morador, reserva, veículo, vaga ou comunicado; as outras ficam, e a tela diz por quê. A exclusão não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+    });
+    if (!confirmed) return;
+    setDeleteFailure(undefined);
+    setDeletion(undefined);
+    try {
+      const result = await deleteUnits.mutateAsync([...selected]);
+      setDeletion({
+        deleted: result.deleted.length,
+        kept: result.kept.map(
+          (unit) =>
+            `${unitLabel(unit, blockNames)} (${unit.reasons.map((reason) => REASONS[reason] ?? reason).join(', ')})`,
+        ),
+      });
+      stopSelecting();
+    } catch (error) {
+      setDeleteFailure(errorMessage(error, 'Não foi possível excluir as unidades.'));
+    }
+  };
   const [filter, setFilter] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [blockId, setBlockId] = useState('');
@@ -202,22 +306,71 @@ function UnitsCard({
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle>Unidades</CardTitle>
-        {hasBlocks ? (
-          <Select
-            aria-label="Filtrar por bloco"
-            className="w-48"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="">Todos os blocos</option>
-            {blocks.map((block) => (
-              <option key={block.id} value={block.id}>
-                {block.name}
-              </option>
-            ))}
-          </Select>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasBlocks ? (
+            <Select
+              aria-label="Filtrar por bloco"
+              className="w-48"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            >
+              <option value="">Todos os blocos</option>
+              {blocks.map((block) => (
+                <option key={block.id} value={block.id}>
+                  {block.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          {units.length > 0 && !selecting ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setDeletion(undefined);
+                setSelecting(true);
+              }}
+            >
+              Excluir unidades
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {selecting ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="text-sm">
+            {selected.size === 0
+              ? 'Toque nas unidades criadas por engano para marcar.'
+              : `${selected.size} unidade(s) marcada(s).`}
+          </p>
+          <div className="ml-auto flex gap-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={selected.size === 0}
+              loading={deleteUnits.isPending}
+              onClick={() => void removeSelected()}
+            >
+              Excluir marcadas
+            </Button>
+            <Button size="sm" variant="secondary" onClick={stopSelecting}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {deleteFailure ? <Alert tone="error">{deleteFailure}</Alert> : null}
+      {deletion ? (
+        <Alert tone={deletion.kept.length > 0 ? 'info' : 'success'}>
+          {deletion.deleted === 1
+            ? '1 unidade excluída.'
+            : `${deletion.deleted} unidades excluídas.`}
+          {deletion.kept.length > 0
+            ? ` Ficaram, porque já têm histórico: ${deletion.kept.join('; ')}.`
+            : ''}
+        </Alert>
+      ) : null}
 
       {hasBlocks && withoutBlock.length > 0 ? (
         <Alert>
@@ -232,11 +385,16 @@ function UnitsCard({
         hasBlocks ? (
           <div className="flex flex-col gap-4">
             {groups.map((group) => (
-              <UnitGrid key={group.key} title={group.title} units={group.units} />
+              <UnitGrid
+                key={group.key}
+                title={group.title}
+                units={group.units}
+                selection={selection}
+              />
             ))}
           </div>
         ) : (
-          <UnitGrid title="Todas" units={units} />
+          <UnitGrid title="Todas" units={units} selection={selection} />
         )
       ) : (
         <ListStatus pending={loading} failed={false} empty="Nenhuma unidade." />

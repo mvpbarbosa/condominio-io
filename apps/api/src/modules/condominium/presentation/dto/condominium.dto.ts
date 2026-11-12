@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PageMetaDto, PageQueryDto } from '../../../../core/pagination/page.dto';
+import { UnitUsageReason } from '../../application/ports/unit-usage';
 import { UnitType } from '../../domain/entities/unit';
 
 export class AddressDto {
@@ -162,6 +163,37 @@ export class CreateUnitsInBulkDto {
   @IsOptional()
   @IsEnum(UnitType)
   type?: UnitType;
+}
+
+export class DeleteUnitsDto {
+  @ApiProperty({ type: [String], description: 'Unidades a apagar, até 1000' })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(1000)
+  @IsUUID('all', { each: true })
+  unitIds!: string[];
+}
+
+export class KeptUnitDto {
+  @ApiProperty()
+  unitId!: string;
+
+  @ApiProperty({ example: '101' })
+  identifier!: string;
+
+  @ApiPropertyOptional()
+  blockId?: string;
+
+  @ApiProperty({ enum: UnitUsageReason, isArray: true, description: 'Por que a unidade ficou' })
+  reasons!: UnitUsageReason[];
+}
+
+export class DeleteUnitsResponseDto {
+  @ApiProperty({ type: [String], description: 'Unidades apagadas' })
+  deleted!: string[];
+
+  @ApiProperty({ type: () => [KeptUnitDto] })
+  kept!: KeptUnitDto[];
 }
 
 export class MoveUnitDto {

@@ -56,6 +56,15 @@ export class UnitNotFoundError extends DomainError {
   }
 }
 
+export class UnitInUseError extends DomainError {
+  readonly code = 'UNIT_IN_USE';
+  override readonly field = 'unitIds';
+
+  constructor() {
+    super('Unit has residents, reservations, vehicles, parking or communications and stays');
+  }
+}
+
 export class UnitIdentifierTakenError extends DomainError {
   readonly code = 'UNIT_IDENTIFIER_TAKEN';
 

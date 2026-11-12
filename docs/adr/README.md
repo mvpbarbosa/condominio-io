@@ -39,6 +39,7 @@ como `Substituído por ADR-XXXX`).
 | [0031](0031-cpf-obrigatorio-no-acesso-e-cadastro-unico.md)    | CPF obrigatório no acesso e cadastro único          | Aceito |
 | [0032](0032-imagens-de-comunicado-em-base64.md)               | Imagens de comunicado em base64 no banco            | Aceito |
 | [0033](0033-dia-inteiro-e-horario-que-passa-da-meia-noite.md) | Dia inteiro e horário que passa da meia-noite       | Aceito |
+| [0034](0034-excluir-unidade-sem-historico.md)                 | Excluir só a unidade sem histórico                  | Aceito |
 
 ## Template
 

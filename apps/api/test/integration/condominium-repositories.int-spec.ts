@@ -7,6 +7,11 @@ import { CreateBlockUseCase } from '../../src/modules/condominium/application/us
 import { CreateCondominiumUseCase } from '../../src/modules/condominium/application/use-cases/create-condominium.use-case';
 import { CreateUnitUseCase } from '../../src/modules/condominium/application/use-cases/create-unit.use-case';
 import { CreateUnitsInBulkUseCase } from '../../src/modules/condominium/application/use-cases/create-units-in-bulk.use-case';
+import { DeleteUnitsUseCase } from '../../src/modules/condominium/application/use-cases/delete-units.use-case';
+import { UnitUsageReason } from '../../src/modules/condominium/application/ports/unit-usage';
+import { PrismaUnitUsage } from '../../src/modules/condominium/infrastructure/prisma/prisma-unit-usage';
+import { FixedClock } from '../../src/modules/identity/application/use-cases/identity.fixtures';
+import { RecordingEventPublisher } from '../../src/modules/identity/application/use-cases/invitation.fixtures';
 import { Block } from '../../src/modules/condominium/domain/entities/block';
 import { Unit } from '../../src/modules/condominium/domain/entities/unit';
 import { IdentityRoleProvisioner } from '../../src/modules/condominium/infrastructure/identity-role-provisioner';
@@ -44,6 +49,13 @@ const createCondominium = new CreateCondominiumUseCase(
 const createBlock = new CreateBlockUseCase(blocks, units, transaction);
 const createUnit = new CreateUnitUseCase(units, blocks, transaction);
 const createUnits = new CreateUnitsInBulkUseCase(units, blocks, transaction);
+const deleteUnits = new DeleteUnitsUseCase(
+  units,
+  new PrismaUnitUsage(prisma),
+  transaction,
+  new RecordingEventPublisher(),
+  new FixedClock(new Date('2026-11-12T12:00:00Z')),
+);
 
 const ADDRESS = {
   street: 'Rua das Palmeiras',
@@ -264,6 +276,88 @@ describe('condomínio no Postgres', () => {
         expect(result.reason).toMatchObject({ code: 'UNIT_BLOCK_REQUIRED' });
       }
     }
+  });
+
+  it('apaga só a unidade sem histórico, e diz o motivo das que ficam', async () => {
+    const tenantId = await createTenant('apagar');
+    const condominium = await createCondominium.execute(command(tenantId));
+    const tower = await createBlock.execute({ condominiumId: condominium.id, name: 'Torre A' });
+    const created = await createUnits.execute({
+      condominiumId: condominium.id,
+      blockIds: [tower.block.id],
+      identifiers: ['101', '102', '103', '104', '105', '106'],
+    });
+    const [free, resident, reserved, withVehicle, withParking, inAudience] = created.created;
+
+    const person = await prisma.person.create({ data: { tenantId, fullName: 'Ex-morador' } });
+    await prisma.personUnit.create({
+      data: {
+        personId: person.id,
+        unitId: resident.id,
+        relationType: 'RESIDENT',
+        startDate: new Date('2025-01-01T00:00:00Z'),
+        endDate: new Date('2025-06-01T00:00:00Z'),
+      },
+    });
+    const user = await prisma.user.create({
+      data: { tenantId, personId: person.id, email: 'ex-morador@condominio.io', status: 'ACTIVE' },
+    });
+    const space = await prisma.space.create({
+      data: {
+        condominiumId: condominium.id,
+        name: 'Salão',
+        type: 'party_hall',
+        capacity: 10,
+        guestLimit: 0,
+        reservationDuration: 60,
+        minimumAdvance: 0,
+        maximumAdvance: 60,
+      },
+    });
+    await prisma.reservation.create({
+      data: {
+        condominiumId: condominium.id,
+        spaceId: space.id,
+        unitId: reserved.id,
+        requestedByUserId: user.id,
+        status: 'CANCELLED',
+        startAt: new Date('2025-02-01T13:00:00Z'),
+        endAt: new Date('2025-02-01T14:00:00Z'),
+      },
+    });
+    await prisma.vehicle.create({ data: { unitId: withVehicle.id, plate: 'ABC1D23' } });
+    await prisma.parkingSpace.create({
+      data: { condominiumId: condominium.id, unitId: withParking.id, identifier: 'G1' },
+    });
+    await prisma.communication.create({
+      data: {
+        condominiumId: condominium.id,
+        title: 'Aviso',
+        body: 'Texto',
+        createdBy: user.id,
+        audiences: { create: [{ scope: 'UNIT', targetId: inAudience.id }] },
+      },
+    });
+
+    const result = await deleteUnits.execute({
+      condominiumId: condominium.id,
+      unitIds: created.created.map((unit) => unit.id),
+    });
+
+    expect(result.deleted.map((unit) => unit.id)).toEqual([free.id]);
+    expect(Object.fromEntries(result.kept.map((unit) => [unit.identifier, unit.reasons]))).toEqual({
+      '102': [UnitUsageReason.Residents],
+      '103': [UnitUsageReason.Reservations],
+      '104': [UnitUsageReason.Vehicles],
+      '105': [UnitUsageReason.ParkingSpaces],
+      '106': [UnitUsageReason.Communications],
+    });
+    expect(await prisma.unit.count({ where: { condominiumId: condominium.id } })).toBe(5);
+
+    // Se o uso aparecer entre a checagem e a exclusão, a chave estrangeira segura.
+    await expect(units.deleteMany([resident.id], condominium.id)).rejects.toMatchObject({
+      code: 'UNIT_IN_USE',
+    });
   });
 
   it('lote cria a grade em vários blocos numa transação e pula o que já existe', async () => {
