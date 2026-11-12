@@ -86,6 +86,7 @@ produção e desabilitado por padrão em produção (`SWAGGER_ENABLED`).
 | POST   | `/auth/login`                  | público                 |
 | POST   | `/auth/refresh`                | público (refresh token) |
 | POST   | `/auth/logout`                 | público (refresh token) |
+| GET    | `/auth/password-reset`         | público                 |
 | POST   | `/auth/password-reset`         | público                 |
 | POST   | `/auth/password-reset/confirm` | público (token)         |
 | POST   | `/invitations/:token/accept`   | público (token)         |
@@ -126,6 +127,8 @@ Detalhes e motivos em [ADR-0008](adr/0008-autenticacao-e-sessao.md).
   errada responde 403 `CURRENT_PASSWORD_INVALID`, e não 401, porque quem chama já está autenticado.
 - `POST /auth/password-reset` recebe `{ email }` e responde 202 sempre, exista a conta ou não; só
   conta ativa de tenant ativo recebe o link por email, no máximo três por hora (ADR-0028).
+- `GET /auth/password-reset` responde `{ available }`: falso quando o ambiente não envia email, e a
+  tela de "Esqueci minha senha" avisa em vez de prometer o link (ADR-0035).
 - `POST /auth/password-reset/confirm` recebe `{ token, password }`, troca a senha, revoga todas as
   sessões do usuário e responde com uma sessão nova, no formato do login. Link desconhecido, vencido
   ou já usado responde 400 `PASSWORD_RESET_INVALID`; senha fora das regras, 400 `VALIDATION_ERROR`.
@@ -471,12 +474,13 @@ Detalhes e motivos em [ADR-0020](adr/0020-membros-e-capacidade-administrativa.md
 header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do administrador
 (ADR-0030).
 
-| Método | Rota                      | Permissão     |
-| ------ | ------------------------- | ------------- |
-| GET    | `/members`                | `role.manage` |
-| PUT    | `/members/:id/roles`      | `role.manage` |
-| POST   | `/members/:id/suspend`    | `role.manage` |
-| POST   | `/members/:id/reactivate` | `role.manage` |
+| Método | Rota                          | Permissão     |
+| ------ | ----------------------------- | ------------- |
+| GET    | `/members`                    | `role.manage` |
+| PUT    | `/members/:id/roles`          | `role.manage` |
+| POST   | `/members/:id/suspend`        | `role.manage` |
+| POST   | `/members/:id/reactivate`     | `role.manage` |
+| POST   | `/members/:id/password-reset` | `role.manage` |
 
 - `GET /members` lista os membros do condomínio por nome, com `fullName`, `email`, `userStatus`,
   `status` (`ACTIVE` ou `SUSPENDED`), `roles` e `personId`, a pessoa do acesso, que é quem se vincula
@@ -487,6 +491,11 @@ header `X-Condominium-Id` e exigem `role.manage`, que por padrão é só do admi
   `MEMBER_NOT_FOUND`.
 - Membro suspenso perde o acesso só a este condomínio: as rotas dele respondem 403
   `MEMBERSHIP_REQUIRED` até a reativação.
+- `POST /members/:id/password-reset` manda ao membro o mesmo link de "Esqueci minha senha", para o
+  email do acesso dele, e responde `{ delivery }`: `SENT`, `EMAIL_DISABLED` (o ambiente não envia
+  email) ou `TOO_MANY_REQUESTS` (a conta já recebeu três links na última hora). A administração não
+  vê o link nem a senha. Membro suspenso ou de acesso inativo responde 409
+  `PASSWORD_RESET_NOT_ALLOWED`; o envio fica na auditoria (ADR-0035).
 - RN-065: troca de papéis, suspensão ou `PATCH /roles/:id/permissions` que deixaria o condomínio sem
   membro ativo com `role.manage` responde 409 `ADMINISTRATIVE_CAPACITY_REQUIRED`.
 

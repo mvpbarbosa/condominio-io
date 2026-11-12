@@ -36,6 +36,8 @@ const MESSAGES: Record<string, string> = {
   BLOCK_NOT_FOUND: 'Este bloco não existe mais. Atualize a página.',
   UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação neste bloco.',
   UNIT_BLOCK_REQUIRED: 'Este condomínio tem blocos: escolha o bloco da unidade.',
+  PASSWORD_RESET_NOT_ALLOWED:
+    'Esta pessoa não tem acesso ativo com senha: quem ainda não aceitou o convite entra pelo convite.',
   UNIT_IN_USE:
     'A unidade já tem histórico (moradores, reservas, veículos, vaga ou comunicados) e não pode ser excluída.',
   COMMUNICATION_IMAGE_INVALID: 'A imagem não foi aceita: use JPEG, PNG ou WebP de até 1 MB.',

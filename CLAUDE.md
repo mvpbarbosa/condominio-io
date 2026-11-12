@@ -148,7 +148,9 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   Ver ADR-0011 e ADR-0012.
 - Email sai pela porta `MAIL_SENDER` (`shared/application/mail-sender.ts`), nunca pelo `nodemailer`
   direto; sem `SMTP_HOST` nada é enviado. Link em email aponta para `APP_URL` e leva token opaco
-  guardado só como hash. Ver ADR-0028.
+  guardado só como hash. Ver ADR-0028. Link de nova senha sai sempre por `PasswordResetIssuer`
+  (pedido da pessoa ou da administração, mesmo limite por conta); a administração nunca vê link nem
+  senha. Ver ADR-0035.
 - Sessão: access token JWT curto (só usuário e tenant nas claims) e refresh token opaco com rotação, família e detecção de reuso. Ver ADR-0008.
 - Use case que escreve em mais de uma tabela roda dentro de `TransactionRunner`, e os repositórios
   usam `PrismaService.client()` para seguir a transação corrente. Eventos de domínio são publicados

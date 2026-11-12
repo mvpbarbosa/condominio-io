@@ -63,6 +63,15 @@ test.describe('Recuperação de acesso por email', () => {
     firstSession = (await accepted.json()) as Session;
   });
 
+  test('a tela consulta se a recuperação está disponível, e com email ela está', async ({
+    request,
+  }) => {
+    const response = await request.get('/api/v1/auth/password-reset');
+
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ available: true });
+  });
+
   test('a resposta é a mesma para email sem conta, e nada é enviado', async ({ request }) => {
     const unknown = `ninguem-${Date.now()}@condominio.io`;
 

@@ -69,6 +69,7 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'people.person-unit.unlinked': 'Vínculo com unidade encerrado',
   'communication.published': 'Comunicado publicado',
   'condominium.unit.deleted': 'Unidade excluída',
+  'identity.membership.password-reset-sent': 'Link de nova senha enviado',
   'parking.space.created': 'Vaga criada',
   'parking.space.assigned': 'Vaga ligada a unidade',
   'parking.vehicle.registered': 'Veículo cadastrado',
