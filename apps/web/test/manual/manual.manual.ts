@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cpfFrom } from '../../../api/test/e2e/support/cpf';
-import { E2E_PLATFORM_EMAIL } from '../../../api/test/e2e/support/fixtures';
+import { E2E_PASSWORD, E2E_PLATFORM_EMAIL } from '../../../api/test/e2e/support/fixtures';
 import { linkToken, mailsTo, waitForMail } from '../../../api/test/e2e/support/mail';
 import { signedIn } from '../e2e/support/flows';
 import { MANUAL_CLIENT, MANUAL_PLAN } from './story';
@@ -17,20 +17,20 @@ const CONDOMINIUM = 'Residencial Jardim das Flores';
 const ADMIN = {
   name: 'Ana Ribeiro',
   email: 'ana.ribeiro@horizonte.example',
-  password: 'senha-da-ana-123',
+  password: E2E_PASSWORD,
   cpf: cpfFrom('321456987'),
 };
 const SINDICO = {
   name: 'Roberto Lima',
   email: 'roberto.lima@horizonte.example',
-  password: 'senha-do-roberto-123',
+  password: E2E_PASSWORD,
   cpf: cpfFrom('456789123'),
 };
 const RESIDENT = {
   name: 'Carlos Mendes',
   email: 'carlos.mendes@exemplo.com',
-  password: 'senha-do-carlos-123',
-  newPassword: 'senha-nova-do-carlos',
+  password: E2E_PASSWORD,
+  newPassword: `${E2E_PASSWORD}-nova`,
   cpf: cpfFrom('789123456'),
 };
 const OWNER = { name: 'Juliana Costa', cpf: cpfFrom('654987321') };
