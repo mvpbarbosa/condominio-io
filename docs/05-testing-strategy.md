@@ -17,6 +17,7 @@
 | E2E         | `apps/api/test/e2e`                 | `*.e2e.ts`      | `npm run test:e2e`         |
 | Unit (web)  | `apps/web/test/unit`                | `*.spec.ts(x)`  | `npm run test:unit`        |
 | E2E (web)   | `apps/web/test/e2e`                 | `*.e2e.ts`      | `npm run test:e2e`         |
+| Manual      | `apps/web/test/manual`              | `*.manual.ts`   | `npm run manual`           |
 
 - Vitest usa `unplugin-swc` para manter `emitDecoratorMetadata` (DI do NestJS em testes).
 - O Playwright builda a API e sobe `node dist/main.js` na porta 3100; os E2E da API usam o fixture
@@ -26,6 +27,9 @@
   campo, e `feedback.spec.tsx` os avisos de sucesso e os estados de carregando, falhou e vazio;
   `session-proxy.spec.ts` confere que API fora do ar responde 503 sem derrubar a sessão (ADR-0026)
   e os limites do proxy, e `csp.spec.ts` o nonce novo a cada página (ADR-0027).
+- O roteiro do manual do usuário (`apps/web/test/manual`) roda na pilha do E2E web e grava as
+  capturas e os GIFs de `docs/manual`. Ele conta um condomínio do zero, apaga o cliente da geração
+  anterior no preparo e não roda nos hooks nem no CI: só quando uma tela do manual muda.
 - Onde cada camada roda localmente: `pre-commit` (unit + build) e `pre-push` (integration + E2E)
   — ver [ADR-0002](adr/0002-estrategia-de-testes-e-hooks.md) e `docs/08-engineering-workflow.md`.
 
