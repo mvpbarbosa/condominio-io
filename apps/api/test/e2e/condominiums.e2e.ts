@@ -60,6 +60,7 @@ test.describe.configure({ mode: 'serial' });
 test.describe('Condomínio, blocos e unidades', () => {
   let tenantId: string;
   let condominiumId: string;
+  let personId: string;
   let blockId: string;
   let otherCondominiumId: string;
 
@@ -69,6 +70,7 @@ test.describe('Condomínio, blocos e unidades', () => {
       const fixtures = await loadAuthFixtures(prisma);
       tenantId = fixtures.tenantId;
       condominiumId = fixtures.condominiumId;
+      personId = fixtures.personId;
       blockId = fixtures.blockId;
       otherCondominiumId = fixtures.otherCondominiumId;
     } finally {
@@ -271,6 +273,68 @@ test.describe('Condomínio, blocos e unidades', () => {
       data: { identifiers: ['X1'], blockIds: [blockId] },
     });
     expect(forbidden.status()).toBe(403);
+  });
+
+  test('apaga a unidade criada por engano e mantém a que tem morador, com o motivo', async ({
+    request,
+  }) => {
+    const sindico = await login(request, E2E_SINDICO_EMAIL);
+    const headers = authHeaders(sindico);
+    const suffix = Date.now() % 1_000_000;
+    const bulk = await request.post(`/api/v1/condominiums/${condominiumId}/units/bulk`, {
+      headers,
+      data: { identifiers: [`X${suffix}1`, `X${suffix}2`], blockIds: [blockId] },
+    });
+    const [mistake, occupied] = ((await bulk.json()) as { created: UnitBody[] }).created;
+    const linked = await request.post(`/api/v1/residents/${personId}/link-unit`, {
+      headers: authHeaders(sindico, condominiumId),
+      data: { unitId: occupied.id, relationType: 'OWNER' },
+    });
+    expect(linked.status()).toBe(201);
+
+    const morador = await login(request, E2E_EMAIL);
+    const forbidden = await request.post(`/api/v1/condominiums/${condominiumId}/units/delete`, {
+      headers: authHeaders(morador),
+      data: { unitIds: [mistake.id] },
+    });
+    expect(forbidden.status()).toBe(403);
+
+    const response = await request.post(`/api/v1/condominiums/${condominiumId}/units/delete`, {
+      headers,
+      data: { unitIds: [mistake.id, occupied.id] },
+    });
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: [mistake.id],
+      kept: [
+        {
+          unitId: occupied.id,
+          identifier: occupied.identifier,
+          blockId,
+          reasons: ['RESIDENTS'],
+        },
+      ],
+    });
+
+    const single = await request.delete(
+      `/api/v1/condominiums/${condominiumId}/units/${occupied.id}`,
+      { headers },
+    );
+    expect(single.status()).toBe(409);
+    expect(((await single.json()) as ErrorBody).code).toBe('UNIT_IN_USE');
+    const gone = await request.delete(`/api/v1/condominiums/${condominiumId}/units/${mistake.id}`, {
+      headers,
+    });
+    expect(gone.status()).toBe(404);
+
+    const trail = await request.get('/api/v1/audit-logs', {
+      headers: authHeaders(sindico, condominiumId),
+      params: { resourceId: mistake.id },
+    });
+    const actions = ((await trail.json()) as { data: { action: string }[] }).data.map(
+      (entry) => entry.action,
+    );
+    expect(actions).toEqual(['condominium.unit.deleted']);
   });
 
   test('bloco de outro condomínio não pode receber unidade', async ({ request }) => {

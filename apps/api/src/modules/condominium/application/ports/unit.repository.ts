@@ -10,6 +10,7 @@ export interface UnitFilter {
 
 export interface UnitRepository {
   findByIdForCondominium(id: string, condominiumId: string): Promise<Unit | null>;
+  findManyForCondominium(ids: string[], condominiumId: string): Promise<Unit[]>;
   // Identificador repete entre blocos diferentes, nunca dentro do mesmo bloco (nem entre as
   // unidades sem bloco).
   existsWithIdentifier(
@@ -30,4 +31,7 @@ export interface UnitRepository {
   assignUnitsWithoutBlock(condominiumId: string, blockId: string): Promise<number>;
   save(unit: Unit): Promise<void>;
   saveMany(units: Unit[]): Promise<void>;
+  // Unidade que ganhou vínculo, vaga, veículo ou reserva no meio do caminho não sai: a chave
+  // estrangeira recusa, e o erro vira UnitInUseError.
+  deleteMany(ids: string[], condominiumId: string): Promise<void>;
 }

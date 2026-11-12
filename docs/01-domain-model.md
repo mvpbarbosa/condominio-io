@@ -73,7 +73,9 @@ modificada diretamente por um Use Case — sempre passa pelo root (ex.: não exi
   `America/Sao_Paulo`) e é o que interpreta toda hora local do condomínio (ADR-0013).
 - **Block**(id, condominiumId, name): opcional para o condomínio, mas, a partir do primeiro bloco,
   toda Unit fica em um (`UNIT_BLOCK_REQUIRED`). O primeiro bloco recebe as unidades que estavam sem
-  bloco, e a unidade muda de bloco sem mudar de id (ADR-0029).
+  bloco, e a unidade muda de bloco sem mudar de id (ADR-0029). Só a unidade sem histórico (nunca teve
+  morador, reserva nem veículo, sem vaga ligada e fora do público de comunicados) pode ser
+  excluída, e a exclusão é auditada (ADR-0034).
 - **Unit**(id, condominiumId, blockId?, identifier[ex. "101"], type[APARTMENT default], status, createdAt)
   O identificador repete entre blocos diferentes, nunca dentro do mesmo bloco, e as unidades sem
   bloco disputam o mesmo espaço de identificadores (`NULLS NOT DISTINCT`, ADR-0004). A estrutura

@@ -3,7 +3,12 @@ import { PrismaService } from '../../../../core/database/prisma.service';
 import { type Page, type PageRequest, pageOffset, toPage } from '../../../../core/pagination/page';
 import type { UnitFilter, UnitRepository } from '../../application/ports/unit.repository';
 import type { Unit } from '../../domain/entities/unit';
+import { UnitInUseError } from '../../domain/errors';
 import { toUnit } from '../persistence-mappers/condominium.mappers';
+
+function isForeignKeyViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2003';
+}
 
 export function structureLockKey(condominiumId: string): string {
   return `condominium-structure:${condominiumId}`;
@@ -16,6 +21,14 @@ export class PrismaUnitRepository implements UnitRepository {
   async findByIdForCondominium(id: string, condominiumId: string): Promise<Unit | null> {
     const row = await this.prisma.client().unit.findFirst({ where: { id, condominiumId } });
     return row ? toUnit(row) : null;
+  }
+
+  async findManyForCondominium(ids: string[], condominiumId: string): Promise<Unit[]> {
+    const rows = await this.prisma.client().unit.findMany({
+      where: { id: { in: ids }, condominiumId },
+      orderBy: [{ identifier: 'asc' }],
+    });
+    return rows.map(toUnit);
   }
 
   async existsWithIdentifier(
@@ -91,6 +104,16 @@ export class PrismaUnitRepository implements UnitRepository {
       },
       update: { identifier: unit.identifier, blockId: unit.blockId ?? null, type, status },
     });
+  }
+
+  async deleteMany(ids: string[], condominiumId: string): Promise<void> {
+    if (ids.length === 0) return;
+    try {
+      await this.prisma.client().unit.deleteMany({ where: { id: { in: ids }, condominiumId } });
+    } catch (error) {
+      if (isForeignKeyViolation(error)) throw new UnitInUseError();
+      throw error;
+    }
   }
 
   async saveMany(units: Unit[]): Promise<void> {

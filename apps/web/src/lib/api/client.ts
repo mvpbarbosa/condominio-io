@@ -36,6 +36,8 @@ const MESSAGES: Record<string, string> = {
   BLOCK_NOT_FOUND: 'Este bloco não existe mais. Atualize a página.',
   UNIT_IDENTIFIER_TAKEN: 'Já existe uma unidade com esta identificação neste bloco.',
   UNIT_BLOCK_REQUIRED: 'Este condomínio tem blocos: escolha o bloco da unidade.',
+  UNIT_IN_USE:
+    'A unidade já tem histórico (moradores, reservas, veículos, vaga ou comunicados) e não pode ser excluída.',
   COMMUNICATION_IMAGE_INVALID: 'A imagem não foi aceita: use JPEG, PNG ou WebP de até 1 MB.',
   COMMUNICATION_IMAGE_LIMIT: 'O comunicado já tem o máximo de 5 imagens.',
   COMMUNICATION_IMAGE_NOT_FOUND: 'Esta imagem já foi retirada. Atualize a página.',

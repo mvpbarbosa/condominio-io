@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -14,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -35,6 +39,7 @@ import { CreateBlockUseCase } from '../../application/use-cases/create-block.use
 import { CreateCondominiumUseCase } from '../../application/use-cases/create-condominium.use-case';
 import { CreateUnitUseCase } from '../../application/use-cases/create-unit.use-case';
 import { CreateUnitsInBulkUseCase } from '../../application/use-cases/create-units-in-bulk.use-case';
+import { DeleteUnitsUseCase } from '../../application/use-cases/delete-units.use-case';
 import { GetCondominiumUseCase } from '../../application/use-cases/get-condominium.use-case';
 import { ListBlocksUseCase } from '../../application/use-cases/list-blocks.use-case';
 import { ListUnitsUseCase } from '../../application/use-cases/list-units.use-case';
@@ -42,6 +47,7 @@ import { MoveUnitUseCase } from '../../application/use-cases/move-unit.use-case'
 import type { Block } from '../../domain/entities/block';
 import type { Condominium } from '../../domain/entities/condominium';
 import type { Unit } from '../../domain/entities/unit';
+import { UnitInUseError } from '../../domain/errors';
 import {
   BlockResponseDto,
   BulkUnitsResponseDto,
@@ -51,6 +57,8 @@ import {
   CreatedBlockResponseDto,
   CreateUnitDto,
   CreateUnitsInBulkDto,
+  DeleteUnitsDto,
+  DeleteUnitsResponseDto,
   ListUnitsQueryDto,
   MoveUnitDto,
   PaginatedUnitsResponseDto,
@@ -101,6 +109,7 @@ export class CondominiumsController {
     private readonly createUnit: CreateUnitUseCase,
     private readonly createUnitsInBulk: CreateUnitsInBulkUseCase,
     private readonly moveUnit: MoveUnitUseCase,
+    private readonly deleteUnitsUseCase: DeleteUnitsUseCase,
     private readonly listUnits: ListUnitsUseCase,
   ) {}
 
@@ -200,6 +209,45 @@ export class CondominiumsController {
       type: body.type,
     });
     return { created: result.created.map(toUnitResponse), skipped: result.skipped };
+  }
+
+  @Post(':condominiumId/units/delete')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({
+    summary: 'Apaga unidades sem histórico; as que têm uso ficam, com o motivo',
+  })
+  @ApiOkResponse({ type: DeleteUnitsResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  async deleteUnits(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Body() body: DeleteUnitsDto,
+  ): Promise<DeleteUnitsResponseDto> {
+    const result = await this.deleteUnitsUseCase.execute({
+      condominiumId: condominium.condominiumId,
+      unitIds: body.unitIds,
+    });
+    return { deleted: result.deleted.map((unit) => unit.id), kept: result.kept };
+  }
+
+  @Delete(':condominiumId/units/:unitId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard, CondominiumContextGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.condominiumManage)
+  @ApiOperation({ summary: 'Apaga a unidade criada por engano' })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  async deleteUnit(
+    @CurrentCondominium() condominium: CondominiumAccess,
+    @Param('unitId', ParseUUIDPipe) unitId: string,
+  ): Promise<void> {
+    const result = await this.deleteUnitsUseCase.execute({
+      condominiumId: condominium.condominiumId,
+      unitIds: [unitId],
+    });
+    if (result.kept.length > 0) throw new UnitInUseError();
   }
 
   @Patch(':condominiumId/units/:unitId')

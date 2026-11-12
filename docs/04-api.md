@@ -186,6 +186,8 @@ Detalhes e motivos em [ADR-0010](adr/0010-convites-eventos-e-transacoes.md).
 | POST   | `/condominiums/:id/units`         | `condominium.manage`              |
 | POST   | `/condominiums/:id/units/bulk`    | `condominium.manage`              |
 | PATCH  | `/condominiums/:id/units/:unitId` | `condominium.manage`              |
+| POST   | `/condominiums/:id/units/delete`  | `condominium.manage`              |
+| DELETE | `/condominiums/:id/units/:unitId` | `condominium.manage`              |
 | GET    | `/condominiums/:id/units`         | `unit.read` (paginado, `blockId`) |
 
 Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
@@ -214,6 +216,12 @@ Detalhes e motivos em [ADR-0011](adr/0011-modulo-condominio-e-paginacao.md).
 - `PATCH /units/:unitId` com `{ blockId }` muda a unidade de bloco sem mudar o id; identificação
   já usada no destino responde 409 `UNIT_IDENTIFIER_TAKEN`, e unidade de outro condomínio, 404
   `UNIT_NOT_FOUND`.
+- `POST /units/delete` recebe `{ unitIds }` (até 1000) e apaga as unidades sem histórico; responde
+  200 com `deleted` (ids apagados) e `kept`, as que ficaram com os motivos: `RESIDENTS` (vínculo de
+  morador, aberto ou encerrado), `RESERVATIONS`, `VEHICLES`, `PARKING_SPACES` (vaga ligada agora) e
+  `COMMUNICATIONS` (público de comunicado). Unidade de outro condomínio derruba o pedido com 404
+  `UNIT_NOT_FOUND`. `DELETE /units/:unitId` faz o mesmo para uma, com 204, e a que tem histórico
+  responde 409 `UNIT_IN_USE` (ADR-0034).
 
 ## Pessoas
 

@@ -96,6 +96,35 @@ test.describe('Estrutura e moradores no navegador', () => {
     ).toBeVisible();
   });
 
+  test('síndico exclui as unidades geradas a mais, e a que tem vaga fica com o motivo', async ({
+    page,
+  }) => {
+    await signedIn(page, E2E_SINDICO_EMAIL);
+    await openFromMenu(page, 'Estrutura');
+
+    await page.getByRole('button', { name: 'Excluir unidades' }).click();
+    await page.getByRole('button', { name: `Marcar todas de ${COPY_BLOCK}` }).click();
+    await expect(page.getByText('5 unidade(s) marcada(s).')).toBeVisible();
+    await page.getByRole('button', { name: 'Excluir marcadas' }).click();
+    await confirmDialog(page, 'Excluir');
+    await expect(page.getByText('5 unidades excluídas.')).toBeVisible();
+    await expect(page.getByRole('list', { name: `Unidades de ${COPY_BLOCK}` })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Excluir unidades' }).click();
+    await page.getByRole('button', { name: `202 de ${BLOCK}` }).click();
+    await page.getByRole('button', { name: `${UNIT} de ${BLOCK}` }).click();
+    await page.getByRole('button', { name: 'Excluir marcadas' }).click();
+    await confirmDialog(page, 'Excluir');
+    await expect(
+      page.getByText(
+        `1 unidade excluída. Ficaram, porque já têm histórico: ${UNIT_LABEL} (vaga ligada).`,
+      ),
+    ).toBeVisible();
+    const grid = page.getByRole('list', { name: `Unidades de ${BLOCK}` });
+    await expect(grid.getByText(UNIT, { exact: true })).toBeVisible();
+    await expect(grid.getByText('202', { exact: true })).toHaveCount(0);
+  });
+
   test('síndico cadastra a moradora com CPF na unidade', async ({ page }) => {
     await signedIn(page, E2E_SINDICO_EMAIL);
     await openFromMenu(page, 'Moradores');

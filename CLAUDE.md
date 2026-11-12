@@ -128,7 +128,8 @@ Fluxo recomendado por feature: `domain-architect` → `database-architect` →
   decide a pessoa (um acesso por pessoa). Ver ADR-0030 e ADR-0031.
 - Estrutura: condomínio com bloco não tem unidade sem bloco, e o primeiro bloco recebe as que
   existiam. Criar bloco ou unidade e mudar unidade de bloco pegam `UnitRepository.lockStructure` na
-  transação. Ver ADR-0029.
+  transação. Ver ADR-0029. Unidade só é excluída sem histórico (vínculo, reserva, veículo, vaga ou
+  comunicado), e a chave estrangeira segura a corrida. Ver ADR-0034.
 - Imagem de comunicado: chega em binário em `POST /communications/:id/images` (só os tipos de
   imagem têm parser binário), é conferida pela assinatura do arquivo, fica em base64 em
   `communication_images` e só muda no rascunho, sob a trava do comunicado. Ver ADR-0032.

@@ -107,6 +107,20 @@ export class InMemoryUnitRepository implements UnitRepository {
     return Promise.resolve(found ?? null);
   }
 
+  findManyForCondominium(ids: string[], condominiumId: string): Promise<Unit[]> {
+    return Promise.resolve(
+      this.units.filter((unit) => ids.includes(unit.id) && unit.condominiumId === condominiumId),
+    );
+  }
+
+  deleteMany(ids: string[], condominiumId: string): Promise<void> {
+    const remaining = this.units.filter(
+      (unit) => !(ids.includes(unit.id) && unit.condominiumId === condominiumId),
+    );
+    this.units.splice(0, this.units.length, ...remaining);
+    return Promise.resolve();
+  }
+
   existsWithIdentifier(
     condominiumId: string,
     blockId: string | undefined,
