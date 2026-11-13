@@ -2,7 +2,10 @@
 
 SaaS multi-tenant de gestão de condomínios: identidade e acesso, onboarding por convite,
 condomínios/blocos/unidades, pessoas e vínculos, veículos, espaços reserváveis, reservas,
-comunicados, notificações, solicitações e auditoria.
+comunicados com imagens, notificações, solicitações e auditoria.
+
+Para quem usa o sistema: [manual do usuário](docs/manual/README.md), com as telas e GIFs de cada
+fluxo.
 
 Arquitetura: **Modular Monolith** com camadas Presentation → Application → Domain ← Infrastructure.
 
@@ -36,12 +39,12 @@ condominio-io/
 │   │       └── e2e/
 │   └── web/                 ← frontend Next.js (telas e sessão no servidor)
 │       ├── src/app/         ← páginas e rotas /api do BFF
-│       └── test/            ← unit (Vitest) e e2e (Playwright com navegador)
-├── docs/                    ← documentação técnica + ADRs + fontes (.docx)
+│       └── test/            ← unit (Vitest), e2e (Playwright) e manual (capturas do manual)
+├── docs/                    ← documentação técnica + ADRs + manual do usuário + fontes (.docx)
 ├── scripts/git/             ← validações usadas pelos git hooks
 ├── .claude/                 ← agents e skills do projeto
 ├── .github/                 ← CI e template de PR
-└── docker-compose.yml       ← Postgres + Redis locais
+└── docker-compose.yml       ← Postgres, Redis, Jaeger e Mailpit (caixa de email) locais
 ```
 
 ## Começando
@@ -64,23 +67,25 @@ Instalação nova não tem nenhuma conta: crie o primeiro admin da plataforma co
 
 O menu mostra a cada pessoa só o que as permissões do papel dela permitem (ADR-0009).
 
-| Perfil                  | O que faz pela tela                                                                                                                                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Morador                 | Painel, reservas (pedir e cancelar), comunicados, notificações, veículos das próprias unidades e pedidos de alteração dos próprios dados                                                                                   |
-| Síndico e administração | Além disso: aprovar reservas e pedidos, publicar comunicados, estrutura (blocos, unidades e vagas), moradores e vínculos, espaços (regras, grade, exceções e bloqueios), convites, membros, papéis e a trilha de auditoria |
-| Admin da plataforma     | Planos, clientes, assinaturas, condomínios e o convite do primeiro síndico                                                                                                                                                 |
+| Perfil              | O que faz pela tela                                                                                                                                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Morador             | Painel, reservas (pedir e cancelar), comunicados, notificações, veículos das próprias unidades, pedidos de alteração dos próprios dados e troca e recuperação de senha                                                                                   |
+| Síndico             | Além disso: aprovar reservas e pedidos, publicar comunicados com imagens, estrutura (blocos, unidades geradas em lote, exclusão e vagas), moradores com convite, espaços (blocos ou dia inteiro, exceções e bloqueios), convites e a trilha de auditoria |
+| Administrador       | Tudo do síndico, mais membros (papéis, suspensão e link de nova senha) e papéis                                                                                                                                                                          |
+| Admin da plataforma | Planos, clientes, assinaturas, condomínios e o convite do primeiro administrador                                                                                                                                                                         |
 
 ## Comandos
 
-| Comando                    | O que faz                                |
-| -------------------------- | ---------------------------------------- |
-| `npm run lint`             | ESLint em todo o monorepo                |
-| `npm run typecheck`        | `tsc --noEmit` em todos os workspaces    |
-| `npm run test:unit`        | Testes unitários (Vitest)                |
-| `npm run test:integration` | Testes de integração (Vitest + Postgres) |
-| `npm run test:e2e`         | Build + testes E2E (Playwright)          |
-| `npm run build`            | Build de todos os workspaces             |
-| `npm run format`           | Prettier em todo o repositório           |
+| Comando                      | O que faz                                        |
+| ---------------------------- | ------------------------------------------------ |
+| `npm run lint`               | ESLint em todo o monorepo                        |
+| `npm run typecheck`          | `tsc --noEmit` em todos os workspaces            |
+| `npm run test:unit`          | Testes unitários (Vitest)                        |
+| `npm run test:integration`   | Testes de integração (Vitest + Postgres)         |
+| `npm run test:e2e`           | Build + testes E2E (Playwright)                  |
+| `npm run build`              | Build de todos os workspaces                     |
+| `npm run format`             | Prettier em todo o repositório                   |
+| `npm run manual -w apps/web` | Refaz as capturas e GIFs do manual (docs/manual) |
 
 ## Documentação
 
@@ -94,6 +99,7 @@ O menu mostra a cada pessoa só o que as permissões do papel dela permitem (ADR
 8. [Workflow de engenharia](docs/08-engineering-workflow.md)
 9. [Setup local](docs/09-local-setup.md)
 10. [ADRs](docs/adr/README.md)
+11. [Manual do usuário](docs/manual/README.md)
 
 ## Contribuindo
 
