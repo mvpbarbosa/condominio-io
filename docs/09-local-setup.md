@@ -144,11 +144,13 @@ Com a API e o frontend no ar, entre em `http://localhost:3001` com esse email e 
 
 1. Em **Planos**, crie um plano.
 2. Em **Clientes**, crie o cliente, abra a assinatura e cadastre o condomínio.
-3. No condomínio, **Convidar síndico** mostra o link de primeiro acesso. Sem provedor de email
-   (pendência do docs/07), o link é copiado e enviado à pessoa, que define a senha e entra já
-   administrando o condomínio.
-4. O síndico monta a **Estrutura** (blocos, unidades e vagas), os **Espaços** e os **Moradores**, e
-   convida as pessoas em **Convites**.
+3. No condomínio, **Convidar administrador** pede nome, email e CPF e mostra o link de primeiro
+   acesso, que também vai por email (no ambiente local, para o Mailpit em http://localhost:8025). A
+   pessoa define a senha e entra administrando o condomínio (ADR-0030).
+4. A administração monta a **Estrutura** (blocos e unidades geradas por andar), os **Espaços** e os
+   **Moradores** (com email, o convite de acesso sai junto), e convida o síndico em **Convites**.
+
+O passo a passo de cada tela, com capturas, está no [manual do usuário](manual/README.md).
 
 ## Testes
 
@@ -161,6 +163,18 @@ npm run test:e2e            # build + Playwright sobe a API na porta 3100
 Os testes E2E da API usam o fixture `request` do Playwright e não precisam de navegador. Os do
 frontend dirigem um Chromium de verdade contra a API buildada (portas 3110 e 3120); na primeira vez,
 rode `npx playwright install chromium`.
+
+As capturas e os GIFs do [manual do usuário](manual/README.md) saem de um roteiro Playwright na
+mesma pilha do E2E (`apps/web/test/manual`), que monta um condomínio do zero:
+
+```bash
+npm run build --workspace @condominio/api
+npm run build --workspace @condominio/web
+npm run manual --workspace @condominio/web    # grava em docs/manual/img e docs/manual/gif
+```
+
+Os GIFs são capturas da tela em intervalos durante cada passo, montadas em JavaScript (`gifenc`),
+sem ferramenta externa. O roteiro não roda nos hooks nem no CI: rode quando uma tela do manual mudar.
 
 O E2E tem banco e Redis próprios, para nunca disputar dados nem fila com a API de desenvolvimento
 aberta: `E2E_DATABASE_URL` (padrão `condominio_e2e`, criado na primeira execução e aceito só com nome

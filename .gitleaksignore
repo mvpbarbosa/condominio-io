@@ -1,0 +1,4 @@
+# Falsos positivos revisados: senhas de contas fictícias do banco de E2E, no roteiro do manual
+# (docs/manual). O roteiro passou a usar E2E_PASSWORD; estas linhas ficam só no commit antigo.
+795aa6efd05640eca7c5f8ac448c13bd85b1bf77:apps/web/test/manual/manual.manual.ts:generic-api-key:26
+795aa6efd05640eca7c5f8ac448c13bd85b1bf77:apps/web/test/manual/manual.manual.ts:generic-api-key:32

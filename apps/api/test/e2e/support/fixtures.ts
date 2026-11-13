@@ -77,7 +77,7 @@ async function removeOnboardingData(prisma: PrismaClient): Promise<void> {
   await prisma.plan.deleteMany({ where: { name: { startsWith: E2E_PLAN_PREFIX } } });
 }
 
-async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise<void> {
+export async function removeTenantById(prisma: PrismaClient, tenantId: string): Promise<void> {
   await prisma.subscription.deleteMany({ where: { tenantId } });
   await prisma.refreshToken.deleteMany({ where: { user: { tenantId } } });
   await prisma.passwordResetToken.deleteMany({ where: { user: { tenantId } } });
