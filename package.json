@@ -24,7 +24,8 @@
     "@types/node": "^24.13.4",
     "deepmerge-ts": "^8.0.2",
     "multer": "^2.4.0",
-    "mysql2": "^3.24.4"
+    "mysql2": "^3.24.4",
+    "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",
